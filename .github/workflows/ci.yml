@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run on macOS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Version
+        run: python -m lastro --version
+      - name: Relate opens a Markdown vault
+        run: python -c "import os, tempfile, relate; os.environ['RELATE_SNAPSHOT_FORMAT'] = 'markdown'; c = relate.connect(tempfile.mkdtemp()); print(c.execute('RETURN 1 AS ok').fetchall()); c.close()"
+      - name: Tests
+        run: python -m pytest
+      - name: Leak scan
+        run: python tools/leakscan.py --tree
+
+  # macOS minutes cost ten times more while the repository is private,
+  # so this job only runs when asked for.
+  smoke-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m lastro --version
+      - run: python -m pytest

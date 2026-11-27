@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Lastro state that is derived from the vault (lock file, index.json)
+.lastro/
+
+# Relate engine state. The notes and ontology.yaml are the store; the
+# write-ahead log, manifest and lock files are rebuilt on first open.
+vault/.relate/
+vault/.cypherlite.*
+
+# Pages Relate regenerates at every checkpoint. Their content depends on the
+# order of the last writes, so they would show up as noise in every diff.
+vault/index.md
+vault/log.md
+vault/*/index.md
+
+# Local agent settings and editor noise
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

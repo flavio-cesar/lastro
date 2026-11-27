@@ -1,0 +1,5 @@
+#!/bin/sh
+# Same check as pre-commit, applied to the commit message itself.
+root=$(git rev-parse --show-toplevel) || exit 2
+if python -c "" >/dev/null 2>&1; then py=python; else py=python3; fi
+exec "$py" -I "$root/tools/leakscan.py" --message-file "$1"

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lastro"
+description = "Rule memory for coding agents. Every rule keeps the incident behind it and knows when it stops holding. The store is a Relate Markdown vault you can open in Obsidian."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Flavio Cesar" }]
+keywords = ["relate", "agents", "memory", "knowledge-graph", "obsidian", "mcp"]
+dynamic = ["version"]
+
+# The core needs only the Relate engine. Versions are pinned on purpose:
+# Relate is young and has shipped breaking changes in patch releases.
+dependencies = ["relate-db==1.4.0"]
+
+[project.optional-dependencies]
+# The MCP server that agents talk to. Kept out of the core so the demo
+# installs with a single prebuilt wheel on any supported Python.
+mcp = ["mcp==2.3.0"]
+dev = ["pytest>=8", "mcp==2.3.0"]
+
+[project.scripts]
+lastro = "lastro.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "lastro.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: takes more than a few seconds (process spawning, concurrency)"]

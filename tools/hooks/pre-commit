@@ -1,0 +1,7 @@
+#!/bin/sh
+# Refuses a commit that carries a private term, a personal path, an e-mail
+# address outside the allowlist or something shaped like a secret.
+# Enable once per clone:  git config core.hooksPath tools/hooks
+root=$(git rev-parse --show-toplevel) || exit 2
+if python -c "" >/dev/null 2>&1; then py=python; else py=python3; fi
+exec "$py" -I "$root/tools/leakscan.py" --staged
