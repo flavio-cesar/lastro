@@ -1,10 +1,255 @@
-"""Command line for Lastro."""
+"""Command line for Lastro.
+
+Every command opens the vault through `lastro.store.Store`, does one thing and
+closes it again, so a person can keep the same vault open in Obsidian.
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
 
-from lastro import __version__
+from lastro import __version__, queries
+from lastro.guard import GuardError
+
+
+def resolve_vault(value: str | None) -> Path:
+    """--vault, then LASTRO_VAULT, then ./vault, then the vault of this clone."""
+    if value:
+        return Path(value)
+    from_env = os.environ.get("LASTRO_VAULT", "").strip()
+    if from_env:
+        return Path(from_env)
+    local = Path.cwd() / "vault"
+    if (local / "ontology.yaml").is_file():
+        return local
+    return queries.directory().parent / "vault"
+
+
+def _store(args: argparse.Namespace) -> Any:
+    from lastro.store import Store
+
+    return Store(resolve_vault(args.vault))
+
+
+def _emit(args: argparse.Namespace, data: Any) -> bool:
+    if getattr(args, "json", False):
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return True
+    return False
+
+
+def _scope_text(row: dict[str, Any]) -> str:
+    parts = []
+    for label, key in (("project", "projects"), ("tool", "tools"), ("task", "task_kinds")):
+        if row[key]:
+            parts.append(f"{label}: {', '.join(row[key])}")
+    return "; ".join(parts) or "applies everywhere"
+
+
+# --- commands ---------------------------------------------------------------
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    from lastro import demo
+
+    return demo.run(vault=Path(args.vault) if args.vault else None, keep=args.keep)
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    counts = _store(args).stats()
+    if _emit(args, counts):
+        return 0
+    print("notes:         " + ", ".join(f"{n} {label}" for label, n in counts["nodes"].items()))
+    print("rules:         " + ", ".join(f"{n} {status}" for status, n in counts["rules_by_status"].items()))
+    print("relationships: " + ", ".join(f"{n} {kind}" for kind, n in counts["relationships"].items()))
+    return 0
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    store = _store(args)
+    counts = store.sync()
+    if _emit(args, {"index": str(store.index_path), **counts}):
+        return 0
+    print(f"vault read, manual edits absorbed, index refreshed: {store.index_path}")
+    print("rules: " + ", ".join(f"{n} {status}" for status, n in counts["rules_by_status"].items()))
+    return 0
+
+
+def cmd_rules_for(args: argparse.Namespace) -> int:
+    found = _store(args).rules_for(args.project, args.tool, args.task, strict=args.strict)
+    if _emit(args, found):
+        return 0
+    if not found["in_force"] and not found["under_review"]:
+        print("no rule applies to this situation")
+        return 0
+    if found["in_force"]:
+        print("In force")
+        for row in found["in_force"]:
+            print(f"  [{row['severity'] or 'medium'}] {row['rule']}  ({_scope_text(row)})")
+            print(f"      {row['text']}")
+            if row["why"]:
+                print(f"      why: {row['why']}")
+    if found["under_review"]:
+        print("Under review (what they depended on changed; a person has to decide)")
+        for row in found["under_review"]:
+            print(f"  {row['rule']}  ({_scope_text(row)})")
+            if row["review_reason"]:
+                print(f"      {row['review_reason']}")
+    return 0
+
+
+def cmd_why(args: argparse.Namespace) -> int:
+    reason = _store(args).why(args.rule)
+    if _emit(args, reason):
+        return 0
+    print(f"{reason['rule']}  [{reason['status']}]  {reason['title']}")
+    print(f"  rule: {reason['text']}")
+    if reason["why"]:
+        print(f"  why:  {reason['why']}")
+    if reason["how_to_apply"]:
+        print(f"  how:  {reason['how_to_apply']}")
+    if reason["review_reason"]:
+        print(f"  under review: {reason['review_reason']}")
+    if not reason["incidents"]:
+        print("  no incident is recorded for this rule")
+    for incident in reason["incidents"]:
+        print(f"  born from: {incident['title']} ({incident['happened_on'] or 'no date'})")
+        if incident["what_happened"]:
+            print(f"      {incident['what_happened']}")
+    if reason["families"]:
+        print(f"  family: {', '.join(reason['families'])}")
+    return 0
+
+
+def cmd_chain(args: argparse.Namespace) -> int:
+    chains = _store(args).supersession_chain(args.rule)
+    if _emit(args, chains):
+        return 0
+    if not chains:
+        print("no rule has been superseded" if not args.rule else f"'{args.rule}' is not part of a supersession chain")
+        return 0
+    for chain in chains:
+        steps = [f"{name} ({status})" for name, status in zip(chain["chain"], chain["statuses"])]
+        print("  replaced  ".join(steps))
+    return 0
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    from lastro import anchors
+
+    store = _store(args)
+    report = anchors.check(store, Path(args.root) if args.root else None)
+    if _emit(args, report):
+        return 0
+    if not report:
+        print("the vault has no anchors")
+        return 0
+    for entry in report:
+        line = f"{entry['state']:8} {entry['name']}  ({entry['target']})"
+        if entry["detail"]:
+            line += f": {entry['detail']}"
+        print(line)
+        for rule in entry["demoted"]:
+            print(f"         sent to review: {rule}")
+    return 0
+
+
+def cmd_draft(args: argparse.Namespace) -> int:
+    from lastro.guard import slugify
+    from lastro.model import RuleDraft
+
+    name = args.name or slugify(args.title)
+    if not name:
+        raise GuardError("give the rule a --name, or a --title with at least two letters or digits")
+    saved = _store(args).draft_rule(
+        RuleDraft(
+            name=name,
+            title=args.title,
+            rule=args.rule,
+            why=args.why or "",
+            how_to_apply=args.how or "",
+            origin="human",
+            severity=args.severity,
+            projects=tuple(args.project or ()),
+            tools=tuple(args.tool or ()),
+            task_kinds=tuple(args.task or ()),
+            family=args.family or "",
+        )
+    )
+    if _emit(args, saved):
+        return 0
+    print(f"draft saved: {saved['note']}")
+    print("it is not in force yet. Promote it in Obsidian (status: active) or with `lastro promote`.")
+    return 0
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    if not sys.stdin.isatty():
+        print(
+            "Promotion needs a person at the keyboard. Run this in a terminal, "
+            "or open the note in Obsidian and change `status` to active.",
+            file=sys.stderr,
+        )
+        return 2
+    store = _store(args)
+    reason = store.why(args.rule)
+    print(f"{reason['rule']}  [{reason['status']}]")
+    print(f"  {reason['text']}")
+    typed = input("Type the name of the rule to make it active: ").strip()
+    if typed != args.rule:
+        print("The names do not match. Nothing changed.")
+        return 1
+    result = store.promote(args.rule)
+    if not result["changed"]:
+        print("That rule is already active.")
+        return 0
+    print(f"'{args.rule}' is now active.")
+    for old in result["superseded"]:
+        print(f"'{old}' is now superseded and stays in the vault.")
+    return 0
+
+
+def cmd_query(args: argparse.Namespace) -> int:
+    if not args.name:
+        for name in queries.names():
+            print(name)
+        return 0
+    params: dict[str, Any] = {}
+    for item in args.param or ():
+        key, sep, value = item.partition("=")
+        if not sep:
+            raise GuardError(f"--param expects key=value, got '{item}'")
+        try:
+            params[key] = json.loads(value)
+        except ValueError:
+            params[key] = value
+    rows = _store(args).query(args.name, params)
+    if _emit(args, rows):
+        return 0
+    for row in rows:
+        print(json.dumps(row, ensure_ascii=False))
+    print(f"({len(rows)} rows)")
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    from lastro import mcp_server
+
+    store = _store(args)
+    store.sync()  # fail early if the vault cannot be opened, and refresh the index
+    url = f"http://{args.host}:{args.port}{mcp_server.MCP_PATH}"
+    print(f"Lastro MCP server on {url}  (Ctrl+C to stop)", file=sys.stderr)
+    print(f"vault: {store.vault}", file=sys.stderr)
+    mcp_server.serve(store, host=args.host, port=args.port)
+    return 0
+
+
+# --- parser -----------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -13,11 +258,85 @@ def build_parser() -> argparse.ArgumentParser:
         description="Rule memory for coding agents, stored in a Relate Markdown vault.",
     )
     parser.add_argument("--version", action="version", version=f"lastro {__version__}")
+    parser.add_argument("--vault", metavar="DIR", help="vault folder (default: LASTRO_VAULT, ./vault, or this clone's vault)")
+    commands = parser.add_subparsers(dest="command", metavar="command")
+
+    def add(name: str, func: Any, help_text: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=help_text, description=help_text)
+        sub.set_defaults(func=func)
+        return sub
+
+    def with_json(sub: argparse.ArgumentParser) -> argparse.ArgumentParser:
+        sub.add_argument("--json", action="store_true", help="print JSON instead of text")
+        return sub
+
+    demo = add("demo", cmd_demo, "walk through the whole idea on a temporary copy of the vault")
+    demo.add_argument("--keep", action="store_true", help="keep the temporary copy and print where it is")
+
+    with_json(add("stats", cmd_stats, "count notes, rules by status and relationships"))
+    with_json(add("sync", cmd_sync, "absorb edits made in Obsidian and refresh index.json"))
+
+    rules_for = with_json(add("rules-for", cmd_rules_for, "rules in force for a project AND a tool AND a kind of task"))
+    rules_for.add_argument("--project")
+    rules_for.add_argument("--tool")
+    rules_for.add_argument("--task", help="kind of task, for example push or install")
+    rules_for.add_argument("--strict", action="store_true", help="an axis you leave out only matches rules that do not restrict it")
+
+    why = with_json(add("why", cmd_why, "show a rule with the incident that created it"))
+    why.add_argument("rule")
+
+    chain = with_json(add("chain", cmd_chain, "show which rule replaced which"))
+    chain.add_argument("rule", nargs="?", help="a rule anywhere in a chain (default: every chain)")
+
+    check = with_json(add("check", cmd_check, "check every anchor and send rules behind a broken one to review"))
+    check.add_argument("--root", metavar="DIR", help="workspace the anchor paths are relative to (default: the folder holding the vault)")
+
+    draft = with_json(add("draft", cmd_draft, "write a draft rule (a person promotes it later)"))
+    draft.add_argument("--title", required=True)
+    draft.add_argument("--rule", required=True, help="what to do, or what never to do")
+    draft.add_argument("--why", help="the reason, in plain words")
+    draft.add_argument("--how", help="what to do in practice")
+    draft.add_argument("--name", help="file name of the note (default: made from the title)")
+    draft.add_argument("--severity", choices=("low", "medium", "high"), default="medium")
+    draft.add_argument("--project", action="append")
+    draft.add_argument("--tool", action="append")
+    draft.add_argument("--task", action="append")
+    draft.add_argument("--family")
+
+    promote = add("promote", cmd_promote, "make a rule active (asks you to type its name)")
+    promote.add_argument("rule")
+
+    query = with_json(add("query", cmd_query, "run a named query from queries/ (no name: list them)"))
+    query.add_argument("name", nargs="?")
+    query.add_argument("--param", action="append", metavar="KEY=VALUE", help="query parameter; the value is read as JSON when it parses")
+
+    serve = add("serve", cmd_serve, "run the MCP server agents connect to")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=17717)
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()
-    parser.parse_args(argv)
-    parser.print_help()
-    return 0
+    args = parser.parse_args(argv)
+    if not getattr(args, "func", None):
+        parser.print_help()
+        return 0
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        return 130
+    except (GuardError, FileNotFoundError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        from lastro.store import VaultError
+
+        if isinstance(exc, VaultError):
+            print(f"lastro: {exc}", file=sys.stderr)
+            return 1
+        raise

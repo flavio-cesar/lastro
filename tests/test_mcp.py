@@ -1,0 +1,139 @@
+"""The MCP server, exercised over real HTTP the way an agent's client does."""
+
+from __future__ import annotations
+
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+pytest.importorskip("mcp")
+
+from lastro.store import Store  # noqa: E402
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Client:
+    """Just enough JSON-RPC over streamable HTTP to call tools."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.next_id = 0
+
+    def post(self, method: str, params: dict | None = None, notification: bool = False):
+        body = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        if not notification:
+            self.next_id += 1
+            body["id"] = self.next_id
+        request = urllib.request.Request(
+            self.url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read().decode("utf-8")
+        return json.loads(raw) if raw.strip() else None
+
+    def call(self, name: str, /, **arguments):
+        return self.post("tools/call", {"name": name, "arguments": arguments})["result"]
+
+
+@pytest.fixture
+def server(workspace):
+    vault = workspace / "vault"
+    port = free_port()
+    process = subprocess.Popen(
+        [sys.executable, "-m", "lastro", "--vault", str(vault), "serve", "--port", str(port)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    client = Client(f"http://127.0.0.1:{port}/mcp")
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            if process.poll() is not None:
+                raise AssertionError("server exited early: " + process.stderr.read()[-2000:])
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise AssertionError("server did not start listening") from None
+                time.sleep(0.2)
+        hello = client.post(
+            "initialize",
+            {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "lastro-tests", "version": "0"}},
+        )
+        assert hello["result"]["serverInfo"]["name"] == "lastro"
+        client.post("notifications/initialized", notification=True)
+        yield client, Store(vault)
+    finally:
+        process.terminate()
+        try:
+            process.wait(10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def payload(result: dict) -> dict:
+    assert not result.get("isError"), result
+    if "structuredContent" in result:
+        return result["structuredContent"]
+    return json.loads(result["content"][0]["text"])
+
+
+def test_the_server_offers_reading_and_drafting_and_nothing_that_promotes(server):
+    client, _ = server
+    tools = {tool["name"] for tool in client.post("tools/list")["result"]["tools"]}
+    assert tools == {"rules_for", "draft_rule"}
+
+
+def test_rules_for_returns_the_expected_rule(server):
+    client, _ = server
+    found = payload(client.call("rules_for", project="workstation", tool="Git", task_kind="push"))
+    assert [rule["name"] for rule in found["in_force"]] == ["no-force-push-on-shared-branches"]
+    rule = found["in_force"][0]
+    assert rule["tag"] == "[lastro:no-force-push-on-shared-branches]"
+    assert rule["why"].startswith("A force-push silently discards")
+    assert found["under_review"] == []
+
+
+def test_an_agent_can_draft_but_the_draft_is_not_in_force(server):
+    client, store = server
+    saved = payload(
+        client.call(
+            "draft_rule",
+            title="Run the tests before pushing",
+            rule="Run the test suite before every push.",
+            why="A red main branch blocked the team.",
+            tool="git",
+            task_kind="push",
+            incident_title="A red main branch blocked the team",
+            incident_what_happened="An agent pushed without running the tests.",
+        )
+    )
+    assert saved["name"] == "run-the-tests-before-pushing" and saved["status"] == "draft"
+    assert "not in force" in saved["message"]
+
+    rule = store.get_rule("run-the-tests-before-pushing")
+    assert rule["status"] == "draft" and rule["origin"] == "agent"
+    found = payload(client.call("rules_for", tool="git", task_kind="push"))
+    assert [r["name"] for r in found["in_force"]] == ["no-force-push-on-shared-branches"]
+
+
+def test_bad_drafts_come_back_as_tool_errors(server):
+    client, store = server
+    echoed = client.call("draft_rule", title="Echo", rule="- [lastro:install-with-pnpm] Install with pnpm.", why="x")
+    assert echoed.get("isError") and "already delivered" in echoed["content"][0]["text"]
+    duplicate = client.call("draft_rule", title="Install with pnpm", rule="Use yarn instead.", why="x")
+    assert duplicate.get("isError") and "already exists" in duplicate["content"][0]["text"]
+    assert "pnpm" in store.get_rule("install-with-pnpm")["rule"]

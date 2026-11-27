@@ -1,0 +1,87 @@
+# The contract of this vault. Relate reads this file on every open and
+# enforces the keys, the property types and the endpoints of each relationship.
+# `pattern` and `one_of` are documentation for Relate; Lastro checks them
+# itself before it writes (src/lastro/guard.py).
+#
+# One folder per label. The file name of a note is its `name`.
+schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json
+id: lastro
+version: "1"
+name: Lastro
+description: >-
+  Rules for coding agents. Every rule keeps the incident that created it,
+  where it applies and the anchors it depends on.
+
+nodes:
+  Rule:
+    label: Rule
+    description: "Something an agent must do, or must never do."
+    properties:
+      name: {type: STRING, key: true, pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$"}
+      title: {type: STRING, description: "Readable name of the rule."}
+      status: {type: STRING, one_of: [draft, active, under_review, superseded, archived]}
+      rule: {type: STRING, description: "The rule itself. Lives in the body of the note."}
+      why: {type: STRING, description: "The reason in plain words. Body section."}
+      how_to_apply: {type: STRING, description: "What to do in practice. Body section."}
+      origin: {type: STRING, one_of: [human, agent, importer, hook, test]}
+      created_on: {type: STRING, description: "ISO date."}
+      confirmed_on: {type: STRING, description: "ISO date a person last said this rule holds."}
+      valid_until: {type: STRING, description: "ISO date after which the rule stops applying."}
+      severity: {type: STRING, one_of: [low, medium, high]}
+      enforce: {type: STRING, description: "Either none, or deny followed by a pattern."}
+      original_pt: {type: STRING, description: "The original sentence in Portuguese."}
+      review_reason: {type: STRING, description: "Why the rule dropped to under_review."}
+  Incident:
+    label: Incident
+    description: "What went wrong, once, and what it cost."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      happened_on: {type: STRING, description: "ISO date."}
+      what_happened: {type: STRING, description: "The story. Body section."}
+  Anchor:
+    label: Anchor
+    description: "A fact a rule depends on. When it changes, the rule goes under review."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      kind: {type: STRING, one_of: [file, tool, version, date]}
+      target: {type: STRING, description: "What to look at. For a file: a path relative to the workspace."}
+      expect: {type: STRING, description: "One of: exists, absent, or contains: followed by text."}
+      state: {type: STRING, one_of: [ok, broken, unknown]}
+      detail: {type: STRING, description: "What the last check found when it was not ok."}
+      checked_on: {type: STRING, description: "ISO date of the last change of state."}
+  Family:
+    label: Family
+    description: "A kind of mistake that keeps coming back."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      description: {type: STRING}
+  Project:
+    label: Project
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+  Tool:
+    label: Tool
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+  TaskKind:
+    label: TaskKind
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+
+# Every relationship leaves the Rule note, as a plain list of wikilinks in its
+# frontmatter. A scope axis with no APPLIES_TO link means "any".
+relationships:
+  BORN_FROM: {type: BORN_FROM, from: {node: Rule}, to: {node: Incident}}
+  APPLIES_TO_PROJECT: {type: APPLIES_TO, from: {node: Rule}, to: {node: Project}}
+  APPLIES_TO_TOOL: {type: APPLIES_TO, from: {node: Rule}, to: {node: Tool}}
+  APPLIES_TO_TASK_KIND: {type: APPLIES_TO, from: {node: Rule}, to: {node: TaskKind}}
+  ANCHORED_ON: {type: ANCHORED_ON, from: {node: Rule}, to: {node: Anchor}}
+  IN_FAMILY: {type: IN_FAMILY, from: {node: Rule}, to: {node: Family}}
+  SUPERSEDES: {type: SUPERSEDES, from: {node: Rule}, to: {node: Rule}}
+  CONFLICTS_WITH: {type: CONFLICTS_WITH, from: {node: Rule}, to: {node: Rule}}

@@ -1,0 +1,41 @@
+"""Shared fixtures. Every test works on a private copy of the example vault."""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+from pathlib import Path
+
+import pytest
+
+from lastro.demo import copy_vault
+from lastro.store import Store
+
+REPO = Path(__file__).resolve().parents[1]
+TODAY = "2026-12-01"
+
+
+def note_hashes(vault: Path) -> dict[str, str]:
+    """Hash of every file git would track in a vault: the ontology and the notes."""
+    hashes = {}
+    for path in sorted(vault.rglob("*")):
+        relative = path.relative_to(vault)
+        if not path.is_file() or any(part.startswith(".") for part in relative.parts):
+            continue
+        if path.name in ("index.md", "log.md"):
+            continue
+        hashes[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Path:
+    """A copy of the example vault and the example project, in a folder of its own."""
+    copy_vault(REPO / "vault", tmp_path / "vault")
+    shutil.copytree(REPO / "sandbox", tmp_path / "sandbox")
+    return tmp_path
+
+
+@pytest.fixture
+def store(workspace: Path) -> Store:
+    return Store(workspace / "vault", today=lambda: TODAY)

@@ -1,0 +1,201 @@
+"""`python -m lastro demo`: the whole idea in one run, on a throwaway copy of the vault.
+
+Nothing here touches the vault in the repository. The demo copies the notes
+and the example project to a temporary folder, works there and removes it.
+Every step checks its own result, so the demo doubles as a smoke test: it
+exits with 0 only if everything behaved as described.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any, Callable
+
+from lastro import anchors, queries
+from lastro.export import CONTEXT_LIMIT, read_index, render_context
+from lastro.model import IncidentDraft, RuleDraft
+from lastro.select import from_index
+from lastro.store import Store
+
+GENERATED = ("index.md", "log.md")
+
+
+class DemoFailure(AssertionError):
+    """A step did not produce what it promises."""
+
+
+def default_vault() -> Path:
+    return queries.directory().parent / "vault"
+
+
+def copy_vault(source: Path, target: Path) -> Path:
+    """Copy the notes and the ontology, leaving engine state and generated files behind."""
+
+    def skip(folder: str, names: list[str]) -> list[str]:
+        return [n for n in names if n.startswith(".") or n in GENERATED]
+
+    shutil.copytree(source, target, ignore=skip)
+    return target
+
+
+def edit_status_in_note(note: Path, old: str, new: str) -> None:
+    """Change the status line of a note, the way a person does in Obsidian's Properties panel."""
+    text = note.read_text(encoding="utf-8")
+    changed, count = re.subn(rf"(?m)^status: {re.escape(old)}$", f"status: {new}", text, count=1)
+    if count != 1:
+        raise DemoFailure(f"{note.name} has no 'status: {old}' line")
+    note.write_bytes(changed.encode("utf-8"))
+
+
+def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None] = print) -> int:
+    source = (vault or default_vault()).resolve()
+    if not (source / "ontology.yaml").is_file():
+        say(f"No vault at {source}. Run the demo from a clone of the repository.")
+        return 2
+    sandbox = source.parent / "sandbox"
+    if not sandbox.is_dir():
+        say(f"The example project is missing ({sandbox}). Run the demo from a clone of the repository.")
+        return 2
+
+    workdir = Path(tempfile.mkdtemp(prefix="lastro-demo-"))
+    checks = 0
+
+    def expect(condition: Any, message: str) -> None:
+        nonlocal checks
+        if not condition:
+            raise DemoFailure(message)
+        checks += 1
+
+    def names(rows: list[dict[str, Any]]) -> list[str]:
+        return [row["rule"] for row in rows]
+
+    try:
+        copy_vault(source, workdir / "vault")
+        shutil.copytree(sandbox, workdir / "sandbox")
+        store = Store(workdir / "vault")
+        package_json = workdir / "sandbox" / "workstation" / "package.json"
+
+        say("Lastro demo. Everything below runs on a temporary copy of the vault.")
+
+        say("\n1. The vault is a folder of notes that Relate reads as a graph")
+        counts = store.stats()
+        say("   " + ", ".join(f"{n} {label}" for label, n in counts["nodes"].items()))
+        say("   rules by status: " + ", ".join(f"{n} {status}" for status, n in counts["rules_by_status"].items()))
+        expect(counts["nodes"].get("Rule") == 5, "the example vault should hold 5 rules")
+
+        say("\n2. What holds here and now: project AND tool AND kind of task")
+        pushing = store.rules_for(project="workstation", tool="git", task_kind="push")
+        say("   pushing with git in 'workstation':")
+        for row in pushing["in_force"]:
+            say(f"     [{row['severity']}] {row['rule']}: {row['text']}")
+        expect(names(pushing["in_force"]) == ["no-force-push-on-shared-branches"], "one rule should apply to a git push")
+        installing = store.rules_for(project="workstation", task_kind="install")
+        say("   installing dependencies in 'workstation':")
+        for row in installing["in_force"]:
+            say(f"     [{row['severity']}] {row['rule']}: {row['text']}")
+        expect(names(installing["in_force"]) == ["install-with-pnpm"], "only the current install rule should be in force")
+        elsewhere = store.rules_for(project="another-project", task_kind="install")
+        say(f"   installing in another project: {len(elsewhere['in_force'])} rules, because that rule is tied to 'workstation'")
+        expect(names(elsewhere["in_force"]) == [], "a project rule must not leak into another project")
+
+        say("\n3. Why a rule exists: the incident behind it")
+        reason = store.why("no-force-push-on-shared-branches")
+        for incident in reason["incidents"]:
+            say(f"   {incident['happened_on']}  {incident['title']}")
+            say(f"   {incident['what_happened']}")
+        expect(len(reason["incidents"]) == 1, "the rule should point at one incident")
+
+        say("\n4. Nothing is deleted, only superseded")
+        chains = store.supersession_chain("install-with-npm")
+        for chain in chains:
+            steps = [f"{name} ({status})" for name, status in zip(chain["chain"], chain["statuses"])]
+            say("   " + "  replaced  ".join(steps))
+        expect(
+            chains and chains[0]["chain"] == ["install-with-pnpm", "install-with-npm"],
+            "the old install rule should still be reachable from the new one",
+        )
+
+        say("\n5. Agents only draft. A person promotes")
+        draft = store.draft_rule(
+            RuleDraft(
+                name="run-the-tests-before-pushing",
+                title="Run the tests before pushing",
+                rule="Run the test suite before every push and do not push while it fails.",
+                why="A push with failing tests blocked everyone who pulled that afternoon.",
+                origin="agent",
+                tools=("git",),
+                task_kinds=("push",),
+                incident=IncidentDraft(
+                    name="red-main-blocked-the-team",
+                    title="A red main branch blocked the team",
+                    what_happened="An agent pushed without running the tests. Main stayed red for three hours.",
+                    happened_on="2026-11-20",
+                ),
+            )
+        )
+        say(f"   the agent drafted '{draft['name']}' (status: {draft['status']})")
+        still = store.rules_for(project="workstation", tool="git", task_kind="push")
+        say(f"   rules in force for a git push: {len(still['in_force'])}. The draft does not count")
+        expect(names(still["in_force"]) == ["no-force-push-on-shared-branches"], "a draft must not be in force")
+
+        note = store.note_path("Rule", draft["name"])
+        expect(note.is_file(), "the draft should be a note on disk")
+        edit_status_in_note(note, "draft", "active")
+        say(f"   a person opens {note.parent.name}/{note.name} in Obsidian and changes status to active")
+        after = store.rules_for(project="workstation", tool="git", task_kind="push")
+        say(f"   rules in force for a git push: {len(after['in_force'])}")
+        expect(
+            sorted(names(after["in_force"])) == ["no-force-push-on-shared-branches", "run-the-tests-before-pushing"],
+            "the promoted rule should now be in force",
+        )
+        promoted = store.get_rule(draft["name"])
+        say(f"   Lastro noticed the edit and recorded confirmed_on = {promoted.get('confirmed_on')}")
+        expect(promoted.get("confirmed_on") == store.today(), "the promotion date should be recorded")
+
+        say("\n6. A rule that knows when it stops holding")
+        first = anchors.check(store, workdir)
+        say(f"   anchor '{first[0]['name']}' looks at {first[0]['target']}: {first[0]['state']}")
+        expect([a["state"] for a in first] == ["ok"], "the anchor should hold at the start")
+
+        original = package_json.read_text(encoding="utf-8")
+        package_json.write_text(original.replace('"pnpm@9.12.0"', '"npm@10.9.0"'), encoding="utf-8")
+        say("   the project switches its package manager: package.json now says npm")
+        broken = anchors.check(store, workdir)
+        say(f"   anchor: {broken[0]['state']} ({broken[0]['detail']})")
+        say(f"   sent to review: {', '.join(broken[0]['demoted'])}")
+        expect(broken[0]["state"] == "broken" and broken[0]["demoted"] == ["install-with-pnpm"], "the rule should drop to review")
+        now = store.rules_for(project="workstation", task_kind="install")
+        say(f"   installing in 'workstation': {len(now['in_force'])} in force, {len(now['under_review'])} under review")
+        expect(names(now["in_force"]) == [] and names(now["under_review"]) == ["install-with-pnpm"], "the rule should be under review, not in force")
+        say(f"   reason kept in the note: {now['under_review'][0]['review_reason']}")
+
+        package_json.write_text(original, encoding="utf-8")
+        restored = anchors.check(store, workdir)
+        again = store.rules_for(project="workstation", task_kind="install")
+        say(f"   package.json goes back to pnpm: anchor {restored[0]['state']}, rule still under review")
+        say("   it does not come back on its own. A person decides whether it still holds")
+        expect(restored[0]["state"] == "ok" and names(again["under_review"]) == ["install-with-pnpm"], "a recovered anchor must not restore the rule")
+
+        say("\n7. What an agent's hook reads: a file, never the database")
+        index = read_index(store.index_path)
+        active, review = from_index(index, project="workstation")
+        block = render_context(active, review)
+        for line in block.splitlines():
+            say("   " + line)
+        say(f"   ({len(block)} characters, limit {CONTEXT_LIMIT})")
+        expect(0 < len(block) <= CONTEXT_LIMIT, "the injected block should fit the limit")
+        expect("[lastro:no-force-push-on-shared-branches]" in block, "delivered rules should carry their tag")
+
+        say(f"\nDemo finished: {checks} checks passed. The vault in the repository was not touched.")
+        if keep:
+            say(f"The copy was kept at {workdir}")
+        return 0
+    except DemoFailure as failure:
+        say(f"\nDemo FAILED: {failure}")
+        return 1
+    finally:
+        if not keep:
+            shutil.rmtree(workdir, ignore_errors=True)

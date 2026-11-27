@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I .claude/hooks/lastro_session_start.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

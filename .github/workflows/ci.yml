@@ -31,8 +31,11 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Version
         run: python -m lastro --version
-      - name: Relate opens a Markdown vault
-        run: python -c "import os, tempfile, relate; os.environ['RELATE_SNAPSHOT_FORMAT'] = 'markdown'; c = relate.connect(tempfile.mkdtemp()); print(c.execute('RETURN 1 AS ok').fetchall()); c.close()"
+      - name: Demo
+        run: python -m lastro demo
+      - name: Demo left the repository untouched
+        run: git diff --exit-code && test -z "$(git status --porcelain)"
+        shell: bash
       - name: Tests
         run: python -m pytest
       - name: Leak scan
@@ -50,4 +53,5 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]"
       - run: python -m lastro --version
+      - run: python -m lastro demo
       - run: python -m pytest

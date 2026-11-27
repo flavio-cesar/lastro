@@ -1,0 +1,559 @@
+"""The only module that opens the Relate vault.
+
+Relate allows one writer per store, and in the Markdown format a second
+process that merely opens the vault while the writer is checkpointing makes
+the writer fail. So every operation here follows the same steps:
+
+    take the lock -> open -> work -> flush -> refresh index.json -> close -> release
+
+The lock is a file next to the vault, held across threads and processes.
+Because the store is closed between operations, a person can edit any note in
+Obsidian in the meantime; the edit is picked up by the next open.
+
+Nothing in this module removes a node. A rule that stops holding changes
+status and stays in the vault.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from datetime import date
+from pathlib import Path
+from typing import Any, Callable, Iterator
+
+import relate
+
+from lastro import guard, queries
+from lastro.export import INDEX_QUERY, build_index, write_index
+from lastro.guard import GuardError
+from lastro.model import (
+    ANCHOR_STATES,
+    BODY_PROPERTIES,
+    LABELS,
+    ORIGINS,
+    RELATIONSHIPS,
+    SEVERITIES,
+    STATUSES,
+    IncidentDraft,
+    RuleDraft,
+)
+
+# How Relate must read and write this store. Set on every open: the engine
+# does not remember these between sessions.
+RELATE_ENV = {
+    "RELATE_SNAPSHOT_FORMAT": "markdown",
+    "RELATE_MARKDOWN_BODY_PROPERTIES": ",".join(BODY_PROPERTIES),
+}
+
+
+class VaultError(RuntimeError):
+    """The vault could not complete the operation. The message says what to do."""
+
+
+class VaultBusy(VaultError):
+    """Someone else holds the vault and did not let go in time."""
+
+
+class NotFound(VaultError):
+    """The named note does not exist."""
+
+
+# --- one opener at a time ---------------------------------------------------
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock_file(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock_file(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock_file(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock_file(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+class VaultLock:
+    """Exclusive access to one vault, across threads and across processes.
+
+    The operating system drops the file lock if the holder dies, so a crash
+    never leaves the vault locked.
+    """
+
+    _threads: dict[str, threading.Lock] = {}
+    _registry = threading.Lock()
+
+    def __init__(self, path: Path, timeout: float = 60.0) -> None:
+        self.path = path
+        self.timeout = timeout
+        self._fd: int | None = None
+        self._thread_lock: threading.Lock | None = None
+
+    def __enter__(self) -> "VaultLock":
+        deadline = time.monotonic() + self.timeout
+        with VaultLock._registry:
+            thread_lock = VaultLock._threads.setdefault(str(self.path), threading.Lock())
+        if not thread_lock.acquire(timeout=self.timeout):
+            raise VaultBusy(f"another thread held the vault for more than {self.timeout:.0f} s")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT)
+            try:
+                while True:
+                    try:
+                        _lock_file(fd)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise VaultBusy(
+                                f"another process held the vault for more than {self.timeout:.0f} s"
+                            ) from None
+                        time.sleep(0.02)
+            except BaseException:
+                os.close(fd)
+                raise
+        except BaseException:
+            thread_lock.release()
+            raise
+        self._fd = fd
+        self._thread_lock = thread_lock
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        assert self._fd is not None and self._thread_lock is not None
+        try:
+            _unlock_file(self._fd)
+        finally:
+            os.close(self._fd)
+            self._fd = None
+            self._thread_lock.release()
+            self._thread_lock = None
+
+
+# --- one open store ---------------------------------------------------------
+
+
+class Session:
+    """A store that is open right now. Only `Store` creates these."""
+
+    def __init__(self, conn: "relate.Connection") -> None:
+        self._conn = conn
+        self.dirty = False
+
+    def read(self, query: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        return [dict(row) for row in self._conn.execute(query, params or {}).fetchall()]
+
+    def write(self, query: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Run a statement that may change the graph. Returns its rows, if it returns any."""
+        cursor = self._conn.execute(query, params or {})
+        rows = [dict(row) for row in cursor.fetchall()]
+        if any((cursor.stats or {}).values()):
+            self.dirty = True
+        return rows
+
+    @contextmanager
+    def atomic(self) -> Iterator[None]:
+        """Group statements: all of them land, or none."""
+        self._conn.autocommit = False
+        try:
+            yield
+            self._conn.commit()
+        except BaseException:
+            self._conn.rollback()
+            raise
+        finally:
+            self._conn.autocommit = True
+
+
+def _link_statement(relationship: str, target_label: str) -> str:
+    if target_label not in RELATIONSHIPS.get(relationship, ()):
+        raise GuardError(f"{relationship} cannot point at {target_label}")
+    return (
+        f"MATCH (rule:Rule {{name: $rule}}), (target:{target_label} {{name: $target}}) "
+        f"MERGE (rule)-[:{relationship}]->(target) "
+        "RETURN target.name AS name"
+    )
+
+
+class Store:
+    """A Lastro vault: a folder of notes that Relate reads as a graph."""
+
+    def __init__(
+        self,
+        vault: str | os.PathLike[str],
+        state_dir: str | os.PathLike[str] | None = None,
+        today: Callable[[], str] | None = None,
+        lock_timeout: float = 60.0,
+    ) -> None:
+        self.vault = Path(vault).resolve()
+        self.state_dir = Path(state_dir).resolve() if state_dir else self.vault.parent / ".lastro"
+        self.index_path = self.state_dir / "index.json"
+        self.lock_timeout = lock_timeout
+        self._today = today or (lambda: date.today().isoformat())
+
+    # -- session plumbing --
+
+    def today(self) -> str:
+        return self._today()
+
+    def _connect(self) -> "relate.Connection":
+        os.environ.update(RELATE_ENV)
+        deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                return relate.connect(str(self.vault))
+            except relate.Error as exc:
+                if "storage locked" not in str(exc) or time.monotonic() >= deadline:
+                    raise self._explain(exc) from exc
+                time.sleep(0.1)  # a foreign opener may be on its way out
+
+    def _explain(self, exc: Exception) -> VaultError:
+        """Turn an engine error into a sentence a person can act on."""
+        text = str(exc).replace("\\\\?\\", "")
+        if "storage locked" in text:
+            return VaultBusy(
+                "another program has the vault open. Lastro must be its only opener: "
+                "close that program, or explore a copy with `lastro explore`"
+            )
+        if "appears twice" in text or "re-split" in text:
+            detail = text.split("storage error:", 1)[-1].strip()
+            return VaultError(
+                f"a note repeats a section heading ({detail}). Open that note, merge the "
+                "duplicated '## ...' sections into one and try again"
+            )
+        if "ConstraintValidationFailed" in text and "property type" in text:
+            return VaultError(
+                "a note holds a value the ontology does not accept, usually a number or a checkbox "
+                f"where text is expected. Fix the note and try again ({text})"
+            )
+        return VaultError(text)
+
+    @contextmanager
+    def _session(self) -> Iterator[Session]:
+        if not (self.vault / "ontology.yaml").is_file():
+            raise VaultError(f"no vault at {self.vault}: ontology.yaml is missing")
+        with VaultLock(self.state_dir / "vault.lock", self.lock_timeout):
+            conn = self._connect()
+            session = Session(conn)
+            try:
+                self._reconcile(session)
+                yield session
+                if session.dirty:
+                    conn.flush()
+                write_index(self.index_path, build_index(session.read(INDEX_QUERY)))
+            except relate.Error as exc:
+                raise self._explain(exc) from exc
+            finally:
+                try:
+                    conn.close()
+                except relate.Error as exc:
+                    if sys.exc_info()[0] is None:
+                        raise self._explain(exc) from exc
+
+    def _reconcile(self, session: Session) -> None:
+        """Absorb what a person did in Obsidian since the last open."""
+        today = self.today()
+        # A note created by hand has no status yet: it is a draft until someone says otherwise.
+        session.write(
+            "MATCH (r:Rule) WHERE r.status IS NULL "
+            "SET r.status = 'draft', r.origin = coalesce(r.origin, 'human'), "
+            "r.created_on = coalesce(r.created_on, $today)",
+            {"today": today},
+        )
+        # A status flipped to active in the note is a promotion: record when it happened.
+        session.write(
+            "MATCH (r:Rule) WHERE r.status = 'active' AND r.confirmed_on IS NULL SET r.confirmed_on = $today",
+            {"today": today},
+        )
+
+    # -- reading --
+
+    def sync(self) -> dict[str, Any]:
+        """Open, absorb manual edits, refresh index.json. Returns the counts."""
+        return self.stats()
+
+    def stats(self) -> dict[str, Any]:
+        with self._session() as s:
+            labels = s.read("MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n")
+            statuses = s.read("MATCH (r:Rule) RETURN r.status AS status, count(*) AS n")
+            links = s.read("MATCH ()-[x]->() RETURN type(x) AS type, count(*) AS n")
+        return {
+            "nodes": {row["label"]: row["n"] for row in sorted(labels, key=lambda r: str(r["label"]))},
+            "rules_by_status": {str(row["status"]): row["n"] for row in sorted(statuses, key=lambda r: str(r["status"]))},
+            "relationships": {row["type"]: row["n"] for row in sorted(links, key=lambda r: r["type"])},
+        }
+
+    def query(self, name: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Run one of the named queries in `queries/` and return its rows."""
+        text = queries.load(name)
+        with self._session() as s:
+            return s.read(text, params or {})
+
+    def rules_for(
+        self,
+        project: str | None = None,
+        tool: str | None = None,
+        task_kind: str | None = None,
+        strict: bool = False,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Rules that apply to this project AND this tool AND this kind of task."""
+        text = queries.load("in-force")
+        params = {
+            "project": project or None,
+            "tool": tool or None,
+            "task_kind": task_kind or None,
+            "strict": bool(strict),
+            "today": self.today(),
+        }
+        with self._session() as s:
+            in_force = s.read(text, {**params, "status": "active"})
+            under_review = s.read(text, {**params, "status": "under_review"})
+        for row in in_force + under_review:
+            for axis in ("projects", "tools", "task_kinds"):
+                row[axis] = sorted(row[axis])
+        return {"in_force": in_force, "under_review": under_review}
+
+    def why(self, rule: str) -> dict[str, Any]:
+        """A rule together with the incidents that created it."""
+        rows = self.query("why", {"rule": rule})
+        if not rows:
+            raise NotFound(f"no rule named '{rule}'")
+        first = rows[0]
+        incidents = []
+        families = []
+        for row in rows:
+            if row["incident"] and all(i["name"] != row["incident"] for i in incidents):
+                incidents.append(
+                    {
+                        "name": row["incident"],
+                        "title": row["incident_title"],
+                        "happened_on": row["happened_on"],
+                        "what_happened": row["what_happened"],
+                    }
+                )
+            if row["family"] and row["family"] not in families:
+                families.append(row["family"])
+        keep = ("rule", "title", "status", "text", "why", "how_to_apply", "origin", "created_on", "confirmed_on", "review_reason")
+        return {**{key: first[key] for key in keep}, "incidents": incidents, "families": families}
+
+    def supersession_chain(self, rule: str | None = None) -> list[dict[str, Any]]:
+        """Each chain of rules that replaced one another, newest first."""
+        return self.query("supersession-chain", {"rule": rule or None})
+
+    def get_rule(self, rule: str) -> dict[str, Any]:
+        with self._session() as s:
+            rows = s.read("MATCH (r:Rule {name: $rule}) RETURN properties(r) AS props", {"rule": rule})
+        if not rows:
+            raise NotFound(f"no rule named '{rule}'")
+        return dict(rows[0]["props"])
+
+    def note_path(self, label: str, name: str) -> Path:
+        return self.vault / guard.check_label(label) / f"{name}.md"
+
+    # -- writing --
+
+    def ensure_node(self, label: str, name: str, **props: str) -> str:
+        """Create a node if no node of that label has the name, in any letter case."""
+        with self._session() as s:
+            return self._ensure(s, label, name, props)
+
+    def _ensure(self, s: Session, label: str, name: str, props: dict[str, Any] | None = None) -> str:
+        guard.check_label(label)
+        existing = s.read(
+            f"MATCH (n:{label}) WHERE toLower(n.name) = toLower($name) RETURN n.name AS name", {"name": name}
+        )
+        if existing:
+            return existing[0]["name"]
+        guard.check_name(name)
+        clean = {key: guard.clean_text(value) for key, value in (props or {}).items() if value}
+        created = s.write(guard.create_statement(label), {"name": name, "props": clean})
+        if not created:
+            raise GuardError(f"could not create {label} '{name}': the name is not allowed or just appeared")
+        return name
+
+    def _link(self, s: Session, rule: str, relationship: str, label: str, target: str) -> None:
+        if not s.write(_link_statement(relationship, label), {"rule": rule, "target": target}):
+            raise NotFound(f"cannot link '{rule}' with {relationship}: no {label} named '{target}'")
+
+    def draft_rule(self, draft: RuleDraft) -> dict[str, Any]:
+        """Record a proposed rule. It stays a draft until a person promotes it."""
+        return self._record(draft, status="draft", confirmed_on="")
+
+    def record_rule(self, draft: RuleDraft, status: str, confirmed_on: str = "") -> dict[str, Any]:
+        """Record a rule with a chosen status.
+
+        For trusted callers only: seed scripts and tools a person runs on purpose.
+        Agents reach the vault through `draft_rule`, which cannot set a status.
+        """
+        return self._record(draft, status=status, confirmed_on=confirmed_on)
+
+    def _record(self, draft: RuleDraft, status: str, confirmed_on: str) -> dict[str, Any]:
+        name = guard.check_name(draft.name)
+        if status not in STATUSES:
+            raise GuardError(f"'{status}' is not a status (known: {', '.join(STATUSES)})")
+        if draft.origin not in ORIGINS:
+            raise GuardError(f"'{draft.origin}' is not an origin (known: {', '.join(ORIGINS)})")
+        if draft.severity not in SEVERITIES:
+            raise GuardError(f"'{draft.severity}' is not a severity (known: {', '.join(SEVERITIES)})")
+        text = guard.clean_text(draft.rule)
+        if not text:
+            raise GuardError("a rule needs its text: say what to do or what never to do")
+        why = guard.clean_text(draft.why)
+        how = guard.clean_text(draft.how_to_apply)
+        title = guard.clean_text(draft.title).replace("\n", " ") or name
+        guard.refuse_echo(title, text, why, how)
+
+        props: dict[str, Any] = {
+            "title": title,
+            "status": status,
+            "rule": text,
+            "origin": draft.origin,
+            "severity": draft.severity,
+            "enforce": guard.clean_text(draft.enforce) or "none",
+            "created_on": draft.created_on or self.today(),
+        }
+        optional = {
+            "why": why,
+            "how_to_apply": how,
+            "confirmed_on": confirmed_on,
+            "valid_until": draft.valid_until,
+            "original_pt": guard.clean_text(draft.original_pt),
+        }
+        props.update({key: value for key, value in optional.items() if value})
+        for key, value in draft.extra.items():
+            if key in props or key == "name":
+                raise GuardError(f"'{key}' is set by Lastro and cannot be passed as an extra field")
+            props[key] = guard.clean_text(value)
+
+        with self._session() as s:
+            with s.atomic():
+                if not s.write(guard.create_statement("Rule"), {"name": name, "props": props}):
+                    raise GuardError(f"a rule named '{name}' already exists. Drafts never overwrite: pick another name")
+                scope = (("Project", draft.projects), ("Tool", draft.tools), ("TaskKind", draft.task_kinds))
+                for label, targets in scope:
+                    for target in targets:
+                        self._link(s, name, "APPLIES_TO", label, self._ensure(s, label, target, {"title": target}))
+                if draft.family:
+                    self._link(s, name, "IN_FAMILY", "Family", self._ensure(s, "Family", draft.family, {"title": draft.family}))
+                if draft.incident:
+                    self._link(s, name, "BORN_FROM", "Incident", self._ensure_incident(s, draft.incident))
+                for anchor in draft.anchors:
+                    self._link(s, name, "ANCHORED_ON", "Anchor", anchor)
+                for other in draft.supersedes:
+                    self._link(s, name, "SUPERSEDES", "Rule", other)
+                for other in draft.conflicts_with:
+                    self._link(s, name, "CONFLICTS_WITH", "Rule", other)
+        return {"name": name, "status": status, "note": f"Rule/{name}.md"}
+
+    def _ensure_incident(self, s: Session, incident: IncidentDraft) -> str:
+        return self._ensure(
+            s,
+            "Incident",
+            incident.name,
+            {
+                "title": incident.title or incident.name,
+                "what_happened": incident.what_happened,
+                "happened_on": incident.happened_on,
+            },
+        )
+
+    def record_incident(self, incident: IncidentDraft) -> str:
+        with self._session() as s:
+            return self._ensure_incident(s, incident)
+
+    def record_anchor(self, name: str, kind: str, target: str, expect: str = "exists", title: str = "") -> str:
+        """Declare something a rule depends on: a file, a tool, a version or a date."""
+        with self._session() as s:
+            return self._ensure(
+                s, "Anchor", name, {"title": title or name, "kind": kind, "target": target, "expect": expect, "state": "unknown"}
+            )
+
+    def promote(self, rule: str) -> dict[str, Any]:
+        """Make a rule active. Only a person calls this (see `lastro promote`).
+
+        Rules the promoted one supersedes stop being in force, and stay in the vault.
+        """
+        with self._session() as s:
+            rows = s.read("MATCH (r:Rule {name: $rule}) RETURN r.status AS status, r.rule AS text", {"rule": rule})
+            if not rows:
+                raise NotFound(f"no rule named '{rule}'")
+            status, text = rows[0]["status"], rows[0]["text"]
+            if status == "active":
+                return {"name": rule, "status": "active", "changed": False, "superseded": []}
+            if status not in ("draft", "under_review"):
+                raise VaultError(f"'{rule}' is {status}: only a draft or a rule under review can be promoted")
+            if not (text or "").strip():
+                raise VaultError(f"'{rule}' has no rule text yet. Write it in the note first")
+            with s.atomic():
+                s.write(
+                    "MATCH (r:Rule {name: $rule}) SET r.status = 'active', r.confirmed_on = $today, r.review_reason = null",
+                    {"rule": rule, "today": self.today()},
+                )
+                replaced = s.write(
+                    "MATCH (:Rule {name: $rule})-[:SUPERSEDES]->(old:Rule) "
+                    "WHERE old.status IN ['active', 'under_review'] "
+                    "SET old.status = 'superseded' RETURN old.name AS name",
+                    {"rule": rule},
+                )
+        return {"name": rule, "status": "active", "changed": True, "superseded": sorted(r["name"] for r in replaced)}
+
+    # -- anchors --
+
+    def anchors(self) -> list[dict[str, Any]]:
+        """Every anchor with the rules that depend on it."""
+        with self._session() as s:
+            rows = s.read(
+                "MATCH (a:Anchor) OPTIONAL MATCH (r:Rule)-[:ANCHORED_ON]->(a) "
+                "RETURN a.name AS name, a.kind AS kind, a.target AS target, a.expect AS expect, "
+                "a.state AS state, a.detail AS detail, collect(r.name) AS rules"
+            )
+        for row in rows:
+            row["rules"] = sorted(row["rules"])
+        return sorted(rows, key=lambda row: row["name"])
+
+    def apply_anchor_states(self, results: list[dict[str, str]]) -> list[dict[str, Any]]:
+        """Store what an anchor check found and demote the rules behind a broken anchor.
+
+        `results` holds one {"name", "state", "detail"} per anchor. A rule that
+        goes under review does not come back on its own when the anchor recovers.
+        """
+        today = self.today()
+        report = []
+        with self._session() as s:
+            for result in results:
+                state = result["state"]
+                if state not in ANCHOR_STATES:
+                    raise GuardError(f"'{state}' is not an anchor state")
+                detail = guard.clean_text(result.get("detail", ""))
+                # Touch the note only when the verdict changed, so a routine check leaves no diff.
+                s.write(
+                    "MATCH (a:Anchor {name: $name}) "
+                    "WHERE coalesce(a.state, '') <> $state OR coalesce(a.detail, '') <> $detail "
+                    "SET a.state = $state, a.checked_on = $today, "
+                    "a.detail = CASE WHEN $detail = '' THEN null ELSE $detail END",
+                    {"name": result["name"], "state": state, "detail": detail, "today": today},
+                )
+                demoted: list[dict[str, Any]] = []
+                if state == "broken":
+                    demoted = s.write(
+                        "MATCH (r:Rule)-[:ANCHORED_ON]->(:Anchor {name: $name}) WHERE r.status = 'active' "
+                        "SET r.status = 'under_review', r.review_reason = $reason RETURN r.name AS name",
+                        {"name": result["name"], "reason": f"anchor {result['name']} broke on {today}: {detail}"},
+                    )
+                report.append({**result, "demoted": sorted(row["name"] for row in demoted)})
+        return report
+
+
+__all__ = ["LABELS", "NotFound", "Session", "Store", "VaultBusy", "VaultError", "VaultLock"]
