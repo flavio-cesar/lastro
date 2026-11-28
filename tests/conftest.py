@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,9 @@ from lastro.demo import copy_vault
 from lastro.store import Store
 
 REPO = Path(__file__).resolve().parents[1]
+
+# The coexistence harness doubles as a set of runnable scripts, so it lives in a folder of its own.
+sys.path.insert(0, str(REPO / "tests" / "coexistence"))
 TODAY = "2026-12-01"
 
 

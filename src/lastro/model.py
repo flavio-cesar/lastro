@@ -30,6 +30,22 @@ RELATIONSHIPS: dict[str, tuple[str, ...]] = {
     "CONFLICTS_WITH": ("Rule",),
 }
 
+# Properties the ontology declares as text, per label. A note that holds a
+# number or a checkbox in one of them still opens, but every later write to
+# that note fails, so `lastro doctor` looks for those values.
+TEXT_PROPERTIES: dict[str, tuple[str, ...]] = {
+    "Rule": (
+        "name", "title", "status", "rule", "why", "how_to_apply", "origin", "created_on",
+        "confirmed_on", "valid_until", "severity", "enforce", "original_pt", "review_reason",
+    ),
+    "Incident": ("name", "title", "happened_on", "what_happened"),
+    "Anchor": ("name", "title", "kind", "target", "expect", "state", "detail", "checked_on"),
+    "Family": ("name", "title", "description"),
+    "Project": ("name", "title"),
+    "Tool": ("name", "title"),
+    "TaskKind": ("name", "title"),
+}
+
 # Text that lives in the body of a note instead of its frontmatter, so a rule
 # reads like a document in Obsidian. The first one is the lead text; each of
 # the others becomes a "## name" section.

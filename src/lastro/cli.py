@@ -237,6 +237,54 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from lastro import doctor
+
+    report = doctor.diagnose(_store(args), open_vault=not args.no_open)
+    if _emit(args, report):
+        return 0 if report["healthy"] else 1
+    notes = ", ".join(f"{n} {folder or '(vault root)'}" for folder, n in report["notes_on_disk"].items())
+    print(f"vault: {report['vault']}")
+    print(f"notes on disk: {notes or 'none'}")
+    if report["opened"] is None:
+        print("store: not opened (--no-open)")
+    else:
+        print("store: opens" if report["opened"] else "store: DOES NOT OPEN")
+    for finding in report["findings"]:
+        where = f"  {finding['note']}" if finding["note"] else ""
+        print(f"\n{finding['level']:8}{finding['code']}{where}")
+        print(f"        {finding['message']}")
+        if finding["fix"]:
+            print(f"        fix: {finding['fix']}")
+    totals = report["totals"]
+    print()
+    if not report["findings"]:
+        print("Nothing to report.")
+    else:
+        print(f"{totals['error']} error(s), {totals['warning']} warning(s), {totals['info']} note(s).")
+    return 0 if report["healthy"] else 1
+
+
+def cmd_repair(args: argparse.Namespace) -> int:
+    from lastro import repair
+
+    report = repair.repair(_store(args), discard_unsaved=args.discard_unsaved, dry_run=args.dry_run)
+    ok = report["status"] in ("healthy", "repaired", "would-repair")
+    if _emit(args, report):
+        return 0 if ok else 1
+    print(f"{report['status']}: {report['message']}")
+    for action in report["actions"]:
+        line = f"  {action['action']:26} {action['note']}"
+        if action.get("kept_in"):
+            line += f"  (your version: {action['kept_in']})"
+        print(line.rstrip())
+    if report["status"] in ("repaired", "healthy"):
+        print(f"notes on disk: {report['notes_before']} before, {report['notes_after']} after")
+    if report["backup"]:
+        print(f"backup folder: {report['backup']}")
+    return 0 if ok else 1
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from lastro import mcp_server
 
@@ -309,6 +357,18 @@ def build_parser() -> argparse.ArgumentParser:
     query = with_json(add("query", cmd_query, "run a named query from queries/ (no name: list them)"))
     query.add_argument("name", nargs="?")
     query.add_argument("--param", action="append", metavar="KEY=VALUE", help="query parameter; the value is read as JSON when it parses")
+
+    doctor = with_json(add("doctor", cmd_doctor, "say what is wrong with the vault and how to fix it"))
+    doctor.add_argument("--no-open", action="store_true", help="only read the files: do not open the store, change nothing")
+
+    repair = with_json(add("repair", cmd_repair, "get a vault that refuses to open working again, keeping every edit"))
+    repair.add_argument("--dry-run", action="store_true", help="say what would be done and touch nothing")
+    repair.add_argument(
+        "--discard-unsaved",
+        action="store_true",
+        help="when a changed note has no known earlier version: keep the notes as they are on disk "
+        "and set the write that was never saved aside",
+    )
 
     serve = add("serve", cmd_serve, "run the MCP server agents connect to")
     serve.add_argument("--host", default="127.0.0.1")

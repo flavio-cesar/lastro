@@ -153,6 +153,41 @@ def test_the_lock_admits_one_holder_at_a_time(tmp_path):
     thread.join(5)
     assert order == ["first", "second"]
 
+    outcome = []
+
+    def impatient():
+        try:
+            with VaultLock(path, timeout=0.2):
+                outcome.append("entered")
+        except VaultBusy:
+            outcome.append("busy")
+
     with VaultLock(path, timeout=5):
-        with pytest.raises(VaultBusy):
-            VaultLock(path, timeout=0.2).__enter__()
+        thread = threading.Thread(target=impatient)
+        thread.start()
+        thread.join(5)
+    assert outcome == ["busy"]
+
+
+def test_the_holder_may_take_the_lock_again(tmp_path):
+    path = tmp_path / "state" / "vault.lock"
+    outcome = []
+
+    def other(label):
+        try:
+            with VaultLock(path, timeout=0.2):
+                outcome.append(f"{label}: entered")
+        except VaultBusy:
+            outcome.append(f"{label}: busy")
+
+    def from_another_thread(label):
+        thread = threading.Thread(target=other, args=(label,))
+        thread.start()
+        thread.join(5)
+
+    with VaultLock(path, timeout=1):
+        with VaultLock(path, timeout=1):
+            pass
+        from_another_thread("inner block left")  # the outer block still holds the vault
+    from_another_thread("released")
+    assert outcome == ["inner block left: busy", "released: entered"]

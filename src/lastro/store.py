@@ -10,6 +10,10 @@ The lock is a file next to the vault, held across threads and processes.
 Because the store is closed between operations, a person can edit any note in
 Obsidian in the meantime; the edit is picked up by the next open.
 
+After each operation that ends cleanly, the notes are copied to
+`.lastro/last-good/`. `lastro repair` restores from that copy when Relate
+refuses to open the vault.
+
 Nothing in this module removes a node. A rule that stops holding changes
 status and stays in the vault.
 """
@@ -27,7 +31,7 @@ from typing import Any, Callable, Iterator
 
 import relate
 
-from lastro import guard, queries
+from lastro import guard, queries, vaultfiles
 from lastro.export import INDEX_QUERY, build_index, write_index
 from lastro.guard import GuardError
 from lastro.model import (
@@ -58,8 +62,16 @@ class VaultBusy(VaultError):
     """Someone else holds the vault and did not let go in time."""
 
 
+class VaultChanged(VaultError):
+    """Notes changed on disk while an earlier write was still unsaved. `lastro repair` sorts it out."""
+
+
 class NotFound(VaultError):
     """The named note does not exist."""
+
+
+# A checkpoint that another opener broke is tried again this many times.
+FLUSH_ATTEMPTS = 6
 
 
 # --- one opener at a time ---------------------------------------------------
@@ -89,55 +101,67 @@ class VaultLock:
     """Exclusive access to one vault, across threads and across processes.
 
     The operating system drops the file lock if the holder dies, so a crash
-    never leaves the vault locked.
+    never leaves the vault locked. The thread that holds the lock may take it
+    again: `repair` holds it across several opens.
     """
 
-    _threads: dict[str, threading.Lock] = {}
+    _threads: dict[str, threading.RLock] = {}
+    _held: dict[str, list[int]] = {}  # path -> [file descriptor, depth], touched only by the holder
     _registry = threading.Lock()
 
     def __init__(self, path: Path, timeout: float = 60.0) -> None:
         self.path = path
         self.timeout = timeout
-        self._fd: int | None = None
-        self._thread_lock: threading.Lock | None = None
+        self._thread_lock: threading.RLock | None = None
 
     def __enter__(self) -> "VaultLock":
         deadline = time.monotonic() + self.timeout
+        key = str(self.path)
         with VaultLock._registry:
-            thread_lock = VaultLock._threads.setdefault(str(self.path), threading.Lock())
+            thread_lock = VaultLock._threads.setdefault(key, threading.RLock())
         if not thread_lock.acquire(timeout=self.timeout):
             raise VaultBusy(f"another thread held the vault for more than {self.timeout:.0f} s")
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            fd = os.open(self.path, os.O_RDWR | os.O_CREAT)
-            try:
-                while True:
-                    try:
-                        _lock_file(fd)
-                        break
-                    except OSError:
-                        if time.monotonic() >= deadline:
-                            raise VaultBusy(
-                                f"another process held the vault for more than {self.timeout:.0f} s"
-                            ) from None
-                        time.sleep(0.02)
-            except BaseException:
-                os.close(fd)
-                raise
+            held = VaultLock._held.get(key)
+            if held:
+                held[1] += 1
+            else:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(self.path, os.O_RDWR | os.O_CREAT)
+                try:
+                    while True:
+                        try:
+                            _lock_file(fd)
+                            break
+                        except OSError:
+                            if time.monotonic() >= deadline:
+                                raise VaultBusy(
+                                    f"another process held the vault for more than {self.timeout:.0f} s"
+                                ) from None
+                            time.sleep(0.02)
+                except BaseException:
+                    os.close(fd)
+                    raise
+                VaultLock._held[key] = [fd, 1]
         except BaseException:
             thread_lock.release()
             raise
-        self._fd = fd
         self._thread_lock = thread_lock
         return self
 
     def __exit__(self, *exc_info: object) -> None:
-        assert self._fd is not None and self._thread_lock is not None
+        assert self._thread_lock is not None
+        key = str(self.path)
+        held = VaultLock._held[key]
+        held[1] -= 1
         try:
-            _unlock_file(self._fd)
+            if held[1] == 0:
+                del VaultLock._held[key]
+                try:
+                    _unlock_file(held[0])
+                finally:
+                    os.close(held[0])
         finally:
-            os.close(self._fd)
-            self._fd = None
             self._thread_lock.release()
             self._thread_lock = None
 
@@ -227,6 +251,11 @@ class Store:
                 "another program has the vault open. Lastro must be its only opener: "
                 "close that program, or explore a copy with `lastro explore`"
             )
+        if "changed on disk while uncheckpointed writes were pending" in text:
+            return VaultChanged(
+                "notes changed on disk while an earlier write was still unsaved, so Relate will not open "
+                "the vault. Run `lastro doctor` to see which notes, then `lastro repair`"
+            )
         if "appears twice" in text or "re-split" in text:
             detail = text.split("storage error:", 1)[-1].strip()
             return VaultError(
@@ -240,18 +269,50 @@ class Store:
             )
         return VaultError(text)
 
+    def lock(self) -> VaultLock:
+        """The lock every operation takes. Hold it to keep the vault across several operations."""
+        return VaultLock(self.state_dir / "vault.lock", self.lock_timeout)
+
+    def _flush(self, conn: "relate.Connection") -> None:
+        """Write the notes to disk, trying again when another opener broke the checkpoint.
+
+        In relate-db 1.4.0 a second process that opens a Markdown vault during
+        a checkpoint removes the writer's journal, and the checkpoint fails
+        with an I/O error. The writes are still in the log, so the same flush
+        works once that process is gone.
+        """
+        delay = 0.05
+        for attempt in range(1, FLUSH_ATTEMPTS + 1):
+            try:
+                conn.flush()
+                return
+            except relate.Error as exc:
+                text = str(exc)
+                if not text.startswith("io error"):
+                    raise
+                if attempt == 1:
+                    vaultfiles.record_event(self.state_dir, "checkpoint-interrupted", vaultfiles.short_error(text))
+                if attempt == FLUSH_ATTEMPTS:
+                    raise VaultBusy(
+                        "another program kept opening the vault while Lastro was saving. Nothing is lost: "
+                        "the write is in the log and the next operation saves it. Close that program, "
+                        "Lastro has to be the only opener"
+                    ) from exc
+                time.sleep(delay)
+                delay *= 2
+
     @contextmanager
     def _session(self) -> Iterator[Session]:
         if not (self.vault / "ontology.yaml").is_file():
             raise VaultError(f"no vault at {self.vault}: ontology.yaml is missing")
-        with VaultLock(self.state_dir / "vault.lock", self.lock_timeout):
+        with self.lock():
             conn = self._connect()
             session = Session(conn)
             try:
                 self._reconcile(session)
                 yield session
                 if session.dirty:
-                    conn.flush()
+                    self._flush(conn)
                 write_index(self.index_path, build_index(session.read(INDEX_QUERY)))
             except relate.Error as exc:
                 raise self._explain(exc) from exc
@@ -261,6 +322,11 @@ class Store:
                 except relate.Error as exc:
                     if sys.exc_info()[0] is None:
                         raise self._explain(exc) from exc
+            # Reached only when everything above worked: the disk and the engine agree.
+            try:
+                vaultfiles.remember(self.vault, self.state_dir)
+            except OSError as exc:
+                vaultfiles.record_event(self.state_dir, "last-good-not-saved", exc.strerror or type(exc).__name__)
 
     def _reconcile(self, session: Session) -> None:
         """Absorb what a person did in Obsidian since the last open."""
@@ -556,4 +622,4 @@ class Store:
         return report
 
 
-__all__ = ["LABELS", "NotFound", "Session", "Store", "VaultBusy", "VaultError", "VaultLock"]
+__all__ = ["LABELS", "NotFound", "Session", "Store", "VaultBusy", "VaultChanged", "VaultError", "VaultLock"]
