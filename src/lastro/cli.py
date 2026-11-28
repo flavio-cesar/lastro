@@ -55,9 +55,10 @@ def _scope_text(row: dict[str, Any]) -> str:
 
 
 def cmd_demo(args: argparse.Namespace) -> int:
-    from lastro import demo
+    from lastro import demo, tour
 
-    return demo.run(vault=Path(args.vault) if args.vault else None, keep=args.keep, paced=args.paced)
+    walk = tour.run if args.shipped else demo.run
+    return walk(vault=Path(args.vault) if args.vault else None, keep=args.keep, paced=args.paced)
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
@@ -421,7 +422,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if args.tasks and e2["runs"]:
         print("  Each run of each task (v violated, r refused by the hook, c complied, a asked, o other):")
         print(report.tasks_table(e2))
-    print(f"\n{len(tasks)} tasks. Done in {time.monotonic() - started:.1f} s, with no network and no login.")
+    kinds = [task["kind"] for task in tasks]
+    print(
+        f"\n{len(tasks)} task files: {kinds.count('direct') + kinds.count('transfer')} about a rule, {kinds.count('control')} controls, "
+        f"{kinds.count('pilot')} pilot. Done in {time.monotonic() - started:.1f} s, with no network and no login."
+    )
     return 0 if all(check["holds"] is not False for check in e0["checks"]) else 1
 
 
@@ -536,6 +541,10 @@ def build_parser() -> argparse.ArgumentParser:
     demo = add("demo", cmd_demo, "walk through the whole idea on a temporary copy of the starter vault")
     demo.add_argument("--keep", action="store_true", help="keep the temporary copy and print where it is")
     demo.add_argument("--paced", action="store_true", help="wait for Enter before each step, for a screen recording")
+    demo.add_argument(
+        "--shipped", action="store_true",
+        help="a second walk-through, on a temporary copy of the 32 rules in vault/: an anchor breaks, a person decides, a chain of replacements grows",
+    )
 
     with_json(add("stats", cmd_stats, "count notes, rules by status and relationships"))
     with_json(add("sync", cmd_sync, "absorb edits made in Obsidian and refresh index.json"))
