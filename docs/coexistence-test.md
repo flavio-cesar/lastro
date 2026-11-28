@@ -2,7 +2,7 @@
 
 Lastro keeps its rules in a Relate Markdown vault, and a person opens the same folder in Obsidian. This page records what was done to find out whether the two can share it, what broke, and what Lastro does when it breaks.
 
-The scripted part can be repeated with two commands. One session was done by hand in the real Obsidian. What still needs macOS, a full run on Linux and other agents is listed under "Not tested yet", and nothing on this page is a claim about those.
+The scripted part can be repeated with two commands. One session was done by hand in the real Obsidian. What still needs a full run on Linux and other agents is listed under "Not tested yet", and nothing on this page is a claim about those.
 
 ## Setup
 
@@ -76,7 +76,7 @@ This was one session with five edits. It does not cover every property type (a c
 
 ### Automated tests
 
-`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 28 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run. The whole suite (119 tests) passed in CI on Ubuntu and Windows, with Python 3.10 and 3.13, on the same day.
+`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 28 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run. The whole suite (119 tests) passed in CI on the same day: on Ubuntu and Windows with Python 3.10 and 3.13, and on macOS with Python 3.13. The macOS job is started by hand, because the author has no Mac and it runs on a hosted one.
 
 ### One live agent
 
@@ -109,8 +109,7 @@ Each line was measured on a throwaway copy of the example vault.
 
 | What | Why it matters | How it will be checked |
 |---|---|---|
-| The 20 rounds and the three faults on Linux | The test suite passed on Ubuntu in CI. The two scripts above have only run on Windows. | `sh tools/linux_check.sh` in a clone |
-| Anything on macOS | relate-db ships a macOS build that was never run here. | the manual macOS job of the CI workflow |
+| The 20 rounds and the three faults outside Windows | The test suite passed on Ubuntu and macOS in CI. It holds a five-round run and the fault tests, but the second-opener test skips itself when the race does not happen, and the CI logs were not read to see whether it did. The two full scripts above have only run on Windows. | `sh tools/linux_check.sh` in a clone |
 | A checkbox or a list added in Obsidian's Properties panel | Scripted edits show that a checkbox in a property declared as text breaks later writes. The real panel was not tried with one. | another `obsidian_session.py` run with the optional sixth edit |
 | Codex and Antigravity calling the MCP server | Claude Code is the only agent tested live so far. | one call to `rules_for` from each, with the server passed to that run only |
 | Obsidian left open on the vault for hours, with sync plugins | File watchers and sync tools write on their own schedule. | not planned for the first version |
