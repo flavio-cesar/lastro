@@ -6,12 +6,51 @@ The full run is `python tests/coexistence/run_cycles.py` (20 rounds) and
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 pytest.importorskip("mcp")
 
+import harness  # noqa: E402
+import obsidian_session  # noqa: E402
 import run_cycles  # noqa: E402
 import run_faults  # noqa: E402
+
+
+def edit_the_way_the_session_asks(vault) -> None:
+    """The five edits of obsidian_session.EDITS plus the optional sixth, made by a script."""
+    rule = vault / "Rule"
+    harness.edit_note(rule / "ask-before-cleaning-untracked-files.md", lambda t: t.replace("severity: medium", "severity: high"))
+    harness.edit_note(rule / "rehearse-migrations-on-a-copy.md", lambda t: re.sub(r"(?m)^title: (.*)$", r"title: \1 first", t))
+    harness.edit_note(rule / "install-with-npm.md", lambda t: t.replace("status: superseded", "status: archived"))
+    harness.edit_note(rule / "no-force-push-on-shared-branches.md", lambda t: t.replace("\ntitle:", "\nvalid_until: 2027-06-30\ntitle:", 1))
+    harness.edit_note(rule / "install-with-pnpm.md", lambda t: t.replace("\ntitle:", "\nreviewed: true\ntitle:", 1))
+    harness.edit_note(vault / "Anchor" / "workstation-package-manager.md", lambda t: re.sub(r"(?m)^title: .*$", "title: Which package manager", t))
+    (vault / ".obsidian").mkdir()
+    (vault / ".obsidian" / "app.json").write_text("{}", encoding="utf-8")
+    (vault / ".obsidian" / "workspace.json").write_text('{"main": {}}', encoding="utf-8")
+
+
+def test_the_obsidian_session_checker_accepts_a_vault_that_survived(tmp_path):
+    folder = obsidian_session.prepare(tmp_path / "session")
+    edit_the_way_the_session_asks(folder / "vault")
+    report = obsidian_session.verify(folder)
+    assert report["ok"], [entry for entry in report["checks"] if not entry["passed"]]
+    assert len(report["checks"]) >= 14 and len(report["changed_properties"]) == 6
+    assert "Rule/install-with-pnpm.reviewed" in report["changed_properties"]
+
+
+def test_the_obsidian_session_checker_notices_a_lost_relationship(tmp_path):
+    folder = obsidian_session.prepare(tmp_path / "session")
+    edit_the_way_the_session_asks(folder / "vault")
+    harness.edit_note(
+        folder / "vault" / "Rule" / "install-with-pnpm.md",
+        lambda t: t.replace('BORN_FROM:\n  - "[[Incident/two-lockfiles-broke-the-build]]"\n', ""),
+    )
+    report = obsidian_session.verify(folder)
+    failed = [entry["check"] for entry in report["checks"] if not entry["passed"]]
+    assert not report["ok"] and failed == ["every relationship is still there"]
 
 
 @pytest.mark.slow

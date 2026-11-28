@@ -361,6 +361,19 @@ class Store:
             "relationships": {row["type"]: row["n"] for row in sorted(links, key=lambda r: r["type"])},
         }
 
+    def links(self) -> list[dict[str, str]]:
+        """Every relationship in the vault as {'from', 'type', 'to'}, with ends written 'Label/name'."""
+        with self._session() as s:
+            rows = s.read(
+                "MATCH (a)-[x]->(b) RETURN labels(a)[0] AS a_label, a.name AS a_name, type(x) AS type, "
+                "labels(b)[0] AS b_label, b.name AS b_name"
+            )
+        links = [
+            {"from": f"{row['a_label']}/{row['a_name']}", "type": row["type"], "to": f"{row['b_label']}/{row['b_name']}"}
+            for row in rows
+        ]
+        return sorted(links, key=lambda link: (link["from"], link["type"], link["to"]))
+
     def query(self, name: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """Run one of the named queries in `queries/` and return its rows."""
         text = queries.load(name)

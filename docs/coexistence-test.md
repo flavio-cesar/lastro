@@ -51,7 +51,7 @@ python tests/coexistence/run_faults.py
 
 ### Automated tests
 
-`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 26 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run.
+`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 28 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run.
 
 ### One live agent
 
@@ -82,12 +82,14 @@ Each line was measured on a throwaway copy of the example vault.
 
 ## Not tested yet
 
-| What | Why it matters |
-|---|---|
-| Editing five properties in the Properties panel of the real Obsidian | Obsidian rewrites the frontmatter its own way. The relationships must survive it. |
-| Obsidian creating its `.obsidian` folder in the vault | A folder made by hand was ignored. The real one holds more files. |
-| The same runs on Linux | Paths, file locking and line endings differ. |
-| Codex and Antigravity calling the MCP server | Claude Code is the only agent tested live so far. |
-| Obsidian left open on the vault for hours, with sync plugins | File watchers and sync tools write on their own schedule. |
+| What | Why it matters | How it will be checked |
+|---|---|---|
+| Editing five properties in the Properties panel of the real Obsidian | Obsidian rewrites the frontmatter its own way. The relationships must survive it. | `python tests/coexistence/obsidian_session.py prepare`, the edits by hand, then `verify` |
+| Obsidian creating its `.obsidian` folder in the vault | A folder made by hand was ignored. The real one holds more files. | same session |
+| The same runs on Linux | Paths, file locking and line endings differ. | `sh tools/linux_check.sh` in a clone, and the CI workflow |
+| Codex and Antigravity calling the MCP server | Claude Code is the only agent tested live so far. | one call to `rules_for` from each, with the server passed to that run only |
+| Obsidian left open on the vault for hours, with sync plugins | File watchers and sync tools write on their own schedule. | not planned for the first version |
+
+The session script was itself tested with edits made by a script: it accepts a vault that survived and it notices a relationship that went missing.
 
 Until the first two rows are done, read "a person edits the note" on this page as "a script edits the note the way an editor would".
