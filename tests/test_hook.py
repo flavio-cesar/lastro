@@ -61,16 +61,39 @@ def test_the_index_carries_what_the_hook_needs(store):
     assert push["how"].startswith("Before any push that rewrites history")
 
 
-def test_a_session_opens_with_the_rules_no_action_will_announce(project):
+def test_a_session_opens_with_full_rules_and_the_title_of_every_other(project):
     text = context(start(project))
     lines = text.splitlines()
     assert lines[0].startswith("Lastro rules in force here")
+    # No command announces these three, so they come in full now.
     assert PNPM in text and "[lastro:rehearse-migrations-on-a-copy]" in text
     assert "[lastro:ask-before-cleaning-untracked-files]" in text
-    # The push rule is tied to a tool and a task the hook recognises, so it waits for the push.
+    # The hook recognises a push, so that rule is listed by title and its full text waits for the push.
     assert PUSH not in text
-    assert lines[-1] == "(+1 more are tied to a tool or a task and arrive right before that action)"
+    assert lines[-2].startswith("Also in force, by title") and lines[-1] == "- No force-push on shared branches"
     assert len(text) <= CONTEXT_LIMIT
+
+
+def test_when_room_is_short_reasons_go_first_and_then_the_least_severe_titles():
+    def entry(n, severity, scoped):
+        slug = f"rule-{n:02d}"
+        rule = {"slug": slug, "tag": f"[lastro:{slug}]", "status": "active", "severity": severity, "title": f"Title of rule {n}",
+                "rule": "Do the careful thing every single time.", "why": "It went wrong once and cost a day of work.",
+                "tools": ["some-tool"] if scoped else [], "task_kinds": []}
+        rule["line"] = f"- {rule['tag']} {rule['rule']} Why: {rule['why']}"
+        return rule
+
+    general = [entry(n, "high", False) for n in range(3)]
+    scoped = [entry(n, "low" if n > 30 else "high", True) for n in range(10, 50)]
+    text, shown = hook.session_start({}, general + scoped, [], 900, {})
+    assert len(text) <= 900 and shown == ["rule-00", "rule-01", "rule-02"]
+    assert "Why:" not in text  # the reasons made room for titles
+    assert "- Title of rule 10" in text and "- Title of rule 49" not in text
+    listed = sum(1 for line in text.splitlines() if line.startswith("- Title"))
+    assert text.splitlines()[-1] == f"(+{40 - listed} more: ask the lastro rules_for tool)"
+    # With room to spare the reasons stay.
+    roomy, _ = hook.session_start({}, general + scoped[:3], [], 1500, {})
+    assert roomy.count("Why:") == 6 and "by title" not in roomy  # nothing waits for an action here, so all six come in full
 
 
 def test_the_rule_about_an_action_arrives_right_before_it(project):
@@ -165,10 +188,11 @@ def test_a_stale_index_does_not_keep_an_expired_rule_in_force(store, project, mo
     assert "[lastro:freeze-until-the-audit] Freeze until the audit (valid_until 2026-12-31 passed" in text
 
 
-def test_antigravity_gets_everything_at_the_start_and_its_own_format(project):
+def test_antigravity_gets_the_same_text_in_its_own_format(project):
     opening = start(project, agent="agy")
     text = opening["injectSteps"][0]["systemMessage"]["systemMessage"]
-    assert PUSH in text and PNPM in text and "arrive right before" not in text
+    assert text == context(start(project, session="claude"))
+    assert PNPM in text and "- No force-push on shared branches" in text
     assert before(project, "git status", agent="agy") == {"decision": "allow"}
     refusal = before(project, "git push --force", agent="agy")
     assert refusal["decision"] == "deny" and refusal["reason"].startswith(PUSH)

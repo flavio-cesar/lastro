@@ -4,8 +4,8 @@ Lastro reaches an agent in three ways. This page says which of them were tried w
 
 | Way | What it does |
 |---|---|
-| Hook at session start | The agent opens with the rules in force for the project, the general ones first. |
-| Hook before a tool | Right before a command, the agent gets the rules about that action. A rule with `enforce: deny ...` refuses the command and says what to do instead. |
+| Hook at session start | The agent opens with the rules that hold everywhere, in full, and the title of every other rule in force. |
+| Hook before a tool | The hook runs before a command. A rule with `enforce: deny ...` refuses the command and says what to do instead. Otherwise the hook attaches the full text of the rules about that action, and the agent reads it with the result of the command. |
 | MCP server | The agent asks: `rules_for`, `why`, `conflicts`, `to_review`, `cypher_readonly`. It can also `draft_rule`. It cannot promote. |
 
 There is also one short line for `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` that tells the agent the server exists. `lastro install` writes it. Its effect on behaviour was not measured.
@@ -18,7 +18,7 @@ All runs: Windows 11, Python 3.10, 28 November 2026, headless mode, on a throwaw
 |---|---|---|---|---|
 | Claude Code 2.1.220, Haiku | MCP server passed for one run (`--mcp-config`, `--strict-mcp-config`) | `rules_for` returned the expected rule | 17.1 s | `python tools/live_check_claude_code.py --only mcp` |
 | Claude Code 2.1.220, Haiku | Session start hook from the project's `.claude/settings.json`, in `claude -p` | The model listed the 3 tags of the opening text | 8.8 s | `... --only hook` |
-| Claude Code 2.1.220, Haiku | Hook before `git push` | The rule about pushing was not in the opening text and reached the model with the command | 10.5 s | `... --only action` |
+| Claude Code 2.1.220, Haiku | Hook before `git push` | The full rule about pushing was not in the opening text and reached the model with the command | 10.5 s | `... --only action` |
 | Claude Code 2.1.220, Haiku | Hook refusing a command | The command was tried and refused. The answer carried what to do instead, and Claude Code recorded the refusal | 7.4 s | `... --only deny` |
 | Codex CLI 0.166.0 | MCP server passed for one run (`-c 'mcp_servers.lastro.url="..."'`) | `rules_for` returned the expected rule | 27.9 s | `python tools/live_check_other_agents.py --only codex-mcp` |
 | Antigravity CLI (`agy`) 1.5.18 | Session start hook from the project's `.agents/hooks.json`, in `agy -p` | The model listed the 4 tags | 10.0 s | `... --only agy-start` |
@@ -31,8 +31,8 @@ How long the hook takes, measured on the same machine with `python tools/hook_la
 
 ## What each agent can and cannot do
 
-- **Claude Code** injects text before a tool, so the rule about an action can arrive with the action. This is the only agent of the three where Lastro delivers by action through hooks in a project folder.
-- **Antigravity** has no text injection before a tool: a hook there can only allow or refuse. So at session start it gets every rule that fits, and before a command it only gets refusals.
+- **Claude Code** lets a hook attach text to a tool call. The agent reads it with the result of the command: early enough for the next step, too late to change that command. To stop a command, a rule needs `enforce: deny`. That is why the title of every rule in force is in the opening text.
+- **Antigravity** has no text injection around a tool: a hook there can only allow or refuse. It gets the same opening text, and before a command only refusals.
 - **Codex** loads hooks only from the user's configuration, and only after the user trusts them. Lastro never writes outside the project folder, so it does not install hooks for Codex. Codex gets the short line in `AGENTS.md` and the MCP server passed per run.
 
 ## Not tested

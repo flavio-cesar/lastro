@@ -4,9 +4,12 @@
 One script for three agents. It reads the event the agent sends on stdin and
 answers on stdout in that agent's format:
 
-    session start    the rules in force for this project, most general first
-    before a tool    the rules about this very action that the session has not
-                     seen yet, and a refusal when the action is one a rule denies
+    session start    the rules that hold everywhere, in full, and the title of
+                     every other rule in force for the project
+    before a tool    a refusal when a rule denies the command. Otherwise the
+                     full text of the rules about this action that the session
+                     has not read yet. The agent reads that text together with
+                     the result of the command, so only a refusal stops one.
 
 It reads `index.json` and nothing else. It never opens the Relate store,
 because a second opener can break a save in progress. It needs only the
@@ -42,7 +45,7 @@ HEADERS = {
     "under_review": "Under review: what these depended on has changed. Ask before relying on them.",
     "more": "(+{n} more: ask the lastro rules_for tool)",
     "action": "Lastro rules about this action. Each one comes from a past incident; follow them.",
-    "later": "(+{n} more are tied to a tool or a task and arrive right before that action)",
+    "titles": "Also in force, by title (the full rule comes with its action, or from the lastro rules_for tool):",
 }
 FRESH_START = ("compact", "clear")  # the earlier deliveries are gone from the context: start again
 SHELLS = ("bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd", "wsl", "sudo", "env")
@@ -193,9 +196,9 @@ def about_action(entry, tools, kinds):
 def arrives_before_action(entry, index):
     """True when the before-tool hook can recognise every action this rule is about.
 
-    A rule about rendering and uploading waits for the action only if the hook
-    knows the words of both. Otherwise it comes when the session opens, so no
-    action it covers can slip by without it.
+    A rule about rendering and uploading counts only if the hook knows the
+    words of both. A rule it cannot recognise never arrives with an action, so
+    it is the first to get its full text when the session opens.
     """
     tools, kinds = entry.get("tools") or [], entry.get("task_kinds") or []
     if not tools and not kinds:
@@ -286,32 +289,77 @@ def split(rules):
     return [r for r in rules if r.get("status") == "active"], [r for r in rules if r.get("status") != "active"]
 
 
-def general_first(entry):
-    """At session start nobody knows the task yet, so rules that hold everywhere go first."""
-    scoped = bool(entry.get("tools") or entry.get("task_kinds"))
-    return (scoped, SEVERITY.get(entry.get("severity"), 9), entry.get("slug", ""))
+def by_severity(entry):
+    return (SEVERITY.get(entry.get("severity"), 9), entry.get("slug", ""))
 
 
-def session_start(index, here, seen, limit, headers, agent="claude"):
-    """What a session opens with. Returns (text, slugs delivered).
+def is_scoped(entry):
+    return bool(entry.get("tools") or entry.get("task_kinds"))
 
-    Rules tied to a tool or a task the before-tool hook can recognise are held
-    back: they are worth more right before the action. Antigravity cannot inject
-    text before a tool, so there everything that fits comes now.
+
+def session_start(index, here, seen, limit, headers):
+    """What a session opens with. Returns (text, slugs delivered in full).
+
+    Nobody knows the task yet, so, inside `limit` characters:
+
+    1. the rules that hold everywhere come in full, with their reason;
+    2. every other rule in force is listed by its title, most severe first, so
+       the agent knows it exists before it acts;
+    3. if room is left, the rules no command will ever announce are raised
+       from a title to their full text.
+
+    When it does not all fit, the reasons of the general rules go first (they
+    come back with `why` or `rules_for`), then the least severe titles.
+
+    A rule that is listed by title is not counted as delivered: its full text
+    still comes once, with the action it is about.
     """
-    now, later = [], 0
-    for entry in sorted(here, key=general_first):
-        if entry["slug"] in seen:
-            continue
-        if agent != "agy" and arrives_before_action(entry, index):
-            later += 1
-        else:
-            now.append(entry)
-    note = headers.get("later", HEADERS["later"]).format(n=later) if later else ""
-    text, shown = render(*split(now), limit - (len(note) + 1 if note else 0), headers)
-    if note:
-        text = text + "\n" + note if text else note
-    return text, shown
+    fresh = [entry for entry in here if entry["slug"] not in seen]
+    full_active, full_review = split(sorted((e for e in fresh if not is_scoped(e)), key=by_severity))
+    scoped = sorted((e for e in fresh if is_scoped(e)), key=by_severity)
+
+    def header(name):
+        return headers.get(name, HEADERS[name])
+
+    def compose(active, review, titles, left_out, reasons=True):
+        lines = []
+        if active:
+            lines.append(header("active"))
+            lines.extend(entry["line"] if reasons else "- {} {}".format(entry["tag"], entry["rule"]) for entry in active)
+        if review:
+            lines.append(header("under_review"))
+            lines.extend(entry["line"] for entry in review)
+        if titles:
+            lines.append(header("titles"))
+            lines.extend(
+                "- " + entry["title"] + ("" if entry["status"] == "active" else " (under review)") for entry in titles
+            )
+        if left_out:
+            lines.append(header("more").format(n=left_out))
+        return "\n".join(lines)
+
+    if len(compose(full_active, full_review, [], len(scoped))) > limit:
+        # The general rules alone do not fit: keep what fits and count the rest.
+        text, shown = render(full_active, full_review, limit, headers)
+        hidden = len(full_active) + len(full_review) - len(shown) + len(scoped)
+        return "\n".join(text.splitlines()[:-1] + [header("more").format(n=hidden)]), shown
+
+    titles, left_out = list(scoped), 0
+    reasons = len(compose(full_active, full_review, titles, 0)) <= limit
+    while titles and len(compose(full_active, full_review, titles, left_out, reasons)) > limit:
+        titles.pop()
+        left_out += 1
+    if reasons:
+        for entry in scoped:
+            if arrives_before_action(entry, index):
+                continue  # its full text comes with the action
+            rest = [other for other in titles if other is not entry]
+            active = full_active + [entry] if entry["status"] == "active" else full_active
+            review = full_review if entry["status"] == "active" else full_review + [entry]
+            if len(compose(active, review, rest, 0)) <= limit:
+                full_active, full_review, titles = active, review, rest
+    text = compose(full_active, full_review, titles, left_out, reasons)
+    return text, [entry["slug"] for entry in full_active + full_review]
 
 
 # --- one answer per agent ---------------------------------------------------
@@ -372,7 +420,7 @@ def respond(agent, event_name, raw):
 
     if event == "SessionStart":
         seen = [] if source in FRESH_START else load_seen(memory)
-        text, shown = session_start(index, here, seen, limit, headers, agent)
+        text, shown = session_start(index, here, seen, limit, headers)
         save_seen(memory, seen + shown)
         return answer(agent, event, text)
 

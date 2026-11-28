@@ -201,16 +201,17 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
             return hook_says({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}})
 
         try:
-            say("\n7. A session opens: the agent gets the rules no single action will announce")
+            say("\n7. A session opens: some rules in full, every other rule by its title")
             block = hook_says({"hook_event_name": "SessionStart", "source": "startup"}).get("additionalContext", "")
             for line in block.splitlines():
                 say("   " + line)
             say(f"   ({len(block)} characters, limit {CONTEXT_LIMIT})")
             expect(0 < len(block) <= CONTEXT_LIMIT, "the injected block should fit the limit")
             expect("[lastro:rehearse-migrations-on-a-copy]" in block, "delivered rules should carry their tag")
-            expect("[lastro:no-force-push-on-shared-branches]" not in block, "a rule about a push should wait for the push")
+            expect("[lastro:no-force-push-on-shared-branches]" not in block, "the full rule about a push should wait for the push")
+            expect("- No force-push on shared branches" in block, "a rule that waits for its action should be listed by title")
 
-            say("\n8. Right before the action: the rules about a push arrive with the push")
+            say("\n8. With the action: the full rules about a push come when the agent pushes")
             say("   $ git status")
             say("     nothing to say: no rule is about that")
             expect(before("git status") == {}, "a command no rule is about should get no text")
@@ -220,7 +221,7 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
                 say("     " + line)
             expect(
                 "[lastro:no-force-push-on-shared-branches]" in arrived and "[lastro:run-the-tests-before-pushing]" in arrived,
-                "both rules about a push should arrive before the push",
+                "both rules about a push should come with the push",
             )
             say("   $ git push origin main   (later, same session)")
             say("     nothing: a rule is not repeated in the same session")

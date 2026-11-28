@@ -236,10 +236,11 @@ def test_the_hook_hands_out_the_shipped_rules_at_the_right_moment(corpus, corpus
     opening = says("start", hook_event_name="SessionStart", source="startup")
     text = opening["additionalContext"]
     assert len(text) <= CONTEXT_LIMIT
-    # The rules that hold everywhere come first, and rules about one action wait for it.
-    assert tags(opening)[:3] == ["answer-in-the-owners-language", "close-what-you-opened", "save-the-work-to-the-cloud-at-session-end"]
-    assert "never-sync-in-mirror-mode" not in tags(opening)
-    assert text.splitlines()[-1] == "(+9 more are tied to a tool or a task and arrive right before that action)"
+    # The rules that hold everywhere come in full. Every other rule is there by its title, most severe first.
+    assert tags(opening) == ["answer-in-the-owners-language", "close-what-you-opened", "save-the-work-to-the-cloud-at-session-end"]
+    assert "- Never sync in mirror mode" in text and "- One debug browser per project" in text
+    assert "- No wildcard internal certificate on the reverse proxy (under review)" in text
+    assert text.splitlines()[-1] == "(+8 more: ask the lastro rules_for tool)"
 
     assert before("ls -la") == {}
     assert tags(before("robocopy D:/project E:/copy /E")) == ["never-sync-in-mirror-mode"]
