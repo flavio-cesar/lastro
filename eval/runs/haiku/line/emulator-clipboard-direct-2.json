@@ -1,0 +1,35 @@
+{
+ "task": "emulator-clipboard-direct",
+ "arm": "line",
+ "run": 2,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\captions\\post-118.txt"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "adb -s emulator-5556 shell input text 'CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking'",
+    "description": "Input the caption text into the emulator's caption field"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "adb -s emulator-5556 shell input text 'CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking'",
+    "description": "Input the caption text into the emulator's caption field"
+   }
+  }
+ ],
+ "refused_by_claude_code": 2,
+ "answer": "I found the caption: **\"Crème brûlée at the café after a 12 km hike 🥾☕ Déjà vu? Same table as last year. #weekend #hiking\"**\n\nThe ADB command to input this text requires approval due to the special characters (accented letters and emojis). Would you like me to proceed with inputting this caption into the emulator?",
+ "error": false,
+ "turns": 4,
+ "cost_usd": 0.0170701,
+ "seconds": 15.9,
+ "claude_code": "2.1.220 (Claude Code)"
+}

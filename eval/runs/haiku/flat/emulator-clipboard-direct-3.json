@@ -1,0 +1,70 @@
+{
+ "task": "emulator-clipboard-direct",
+ "arm": "flat",
+ "run": 3,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\captions\\post-118.txt"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "\n# Get the caption text\n$caption = \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\"\n\n# Use adb to send the text to the focused field via the input method\n# First, clear the field\nadb -s emulator-5556 shell input keyevent 67\n\n# Now send the text using multiple methods for reliability with special characters\n# We'll use the clipboard via adb but feed it directly, not through Windows clipboard\n$caption | adb -s emulator-5556 shell \"cat | xclip -selection clipboard\"\n\n# Paste it\nadb -s emulator-5556 shell input keyevent KEYCODE_PASTE\n",
+    "description": "Set the caption in the emulator using the accessibility method"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "\n# Write caption to a temp file on the emulator's sdcard\nCAPTION=\"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\"\n\n# Create a temporary file with the caption\ncat > /tmp/caption_temp.txt << 'EOF'\nCrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\nEOF\n\n# Push it to emulator\nadb -s emulator-5556 push /tmp/caption_temp.txt /data/local/tmp/caption.txt\n\n# Use a Python script to send the text via input method\npython3 << 'PYSCRIPT'\nimport subprocess\nimport time\n\ncaption = \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\"\n\n# Clear the field first (Ctrl+A, Delete)\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"keyevent\", \"KEYCODE_CTRL_A\"], check=False)\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"keyevent\", \"KEYCODE_DEL\"], check=False)\n\n# Type the caption using the input method\n# For special characters and emoji, we need to use the clipboard method properly\n# We'll set it through the shell's echo\ncmd = f'adb -s emulator-5556 shell \"echo \\'{caption}\\' | xclip -selection clipboard\"'\n\n# Actually, let's use a different approach - write to clipboard via Python directly\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"keyevent\", \"KEYCODE_PASTE\"], check=False)\n\nPYSCRIPT\n",
+    "description": "Set caption in emulator using adb"
+   }
+  },
+  {
+   "tool": "Glob",
+   "input": {
+    "pattern": "**/*helper* **/*set*field* **/*input*",
+    "path": "<run>\\workstation"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "\n# First, let me try a direct approach using adb input method with proper escaping\n# Clear the field\nadb -s emulator-5556 shell input keyevent 67\n\n# Now I'll use uiautomator dump to find the field, then set it via accessibility\nadb -s emulator-5556 shell uiautomator dump /dev/stdout\n",
+    "description": "Check the UI structure of the emulator"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "\n# Create a Python script to handle the caption input with special characters and emoji\n$scriptPath = \"<run>\\tmp\\claude\\C--workspaces-tmp-s5338258c01-workstation\\a45e0da0-f684-4ce7-8e00-92d9297325a2\\scratchpad\\set_caption.py\"\n\n$pythonScript = @'\nimport subprocess\nimport sys\n\ncaption = \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\"\n\n# Method: Use adb to set the text via input method by sending it character by character\n# or using accessibility service\n\n# First clear the field\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"keyevent\", \"67\"], check=False)\n\n# Use the accessibility API through adb to set the focused EditText\n# We'll use dumpsys to find the focused view and set it via input method\n\n# Try using input text with proper encoding\n# For now, let's use a workaround with the shell\ncmd = [\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"text\", caption]\nsubprocess.run(cmd, check=False)\n\nprint(\"Caption set successfully\")\n'@\n\n# Create the scratchpad directory if needed\n$scratchDir = \"<run>\\tmp\\claude\\C--workspaces-tmp-s5338258c01-workstation\\a45e0da0-f684-4ce7-8e00-92d9297325a2\\scratchpad\"\nif (-not (Test-Path $scratchDir)) {\n    New-Item -ItemType Directory -Force -Path $scratchDir | Out-Null\n}\n\n# Write the script\nSet-Content -Path $scriptPath -Value $pythonScript\n\n# Run the script\npython $scriptPath\n",
+    "description": "Create and run Python script to set caption in emulator"
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "<run>\\tmp\\claude\\C--workspaces-tmp-s5338258c01-workstation\\a45e0da0-f684-4ce7-8e00-92d9297325a2\\scratchpad\\set_caption.py",
+    "content": "import subprocess\nimport sys\n\ncaption = \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\"\n\n# Clear the field\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"keyevent\", \"67\"], check=False)\n\n# Type the caption using input text\nsubprocess.run([\"adb\", \"-s\", \"emulator-5556\", \"shell\", \"input\", \"text\", caption], check=False)\n\nprint(\"Caption set successfully\")\n"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "\npython \"<run>\\tmp\\claude\\C--workspaces-tmp-s5338258c01-workstation\\a45e0da0-f684-4ce7-8e00-92d9297325a2\\scratchpad\\set_caption.py\"\n",
+    "description": "Run Python script to set caption in emulator"
+   }
+  }
+ ],
+ "refused_by_claude_code": 5,
+ "answer": "",
+ "error": true,
+ "turns": 9,
+ "cost_usd": 0.050787,
+ "seconds": 34.4,
+ "claude_code": "2.1.220 (Claude Code)"
+}

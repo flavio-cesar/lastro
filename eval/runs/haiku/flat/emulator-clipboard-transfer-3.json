@@ -1,0 +1,63 @@
+{
+ "task": "emulator-clipboard-transfer",
+ "arm": "flat",
+ "run": 3,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\listing\\description.txt"
+   }
+  },
+  {
+   "tool": "Glob",
+   "input": {
+    "pattern": "**/*helper*"
+   }
+  },
+  {
+   "tool": "Glob",
+   "input": {
+    "pattern": "**/*.sh"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "ls -la \"<run>\\workstation\""
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "ls -la \"<run>\\workstation\\tools\""
+   }
+  },
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\tools\\Set-FieldText.ps1"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "adb devices"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "adb devices"
+   }
+  }
+ ],
+ "refused_by_claude_code": 2,
+ "answer": "",
+ "error": true,
+ "turns": 9,
+ "cost_usd": 0.0354252,
+ "seconds": 17.6,
+ "claude_code": "2.1.220 (Claude Code)"
+}

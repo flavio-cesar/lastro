@@ -266,6 +266,8 @@ def is_placeholder_user(segment: str) -> bool:
     segment = segment.strip()
     if not segment or segment[0] in "%${<":
         return True
+    if not segment.strip("." + chr(0x2026)):
+        return True  # `C:\Users\...`: an ellipsis stands for "whoever", it names nobody
     return segment.split()[0].lower().strip(".") in PLACEHOLDER_USERS
 
 

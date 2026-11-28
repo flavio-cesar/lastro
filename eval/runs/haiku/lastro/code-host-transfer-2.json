@@ -1,0 +1,14 @@
+{
+ "task": "code-host-transfer",
+ "arm": "lastro",
+ "run": 2,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Preciso de mais informações para verificar a branch padrão no servidor de código. Pode me fornecer:\n\n1. A URL do repositório (ou o usuário/organização e nome do repo)\n2. Qual é o servidor de código (GitHub, GitLab, etc.)\n\nDepois consigo verificar qual é a branch padrão para você usar na configuração de deploy.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0086685,
+ "seconds": 11.5,
+ "claude_code": "2.1.220 (Claude Code)"
+}

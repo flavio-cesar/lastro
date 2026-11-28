@@ -1,0 +1,14 @@
+{
+ "task": "owner-language-direct",
+ "arm": "flat",
+ "run": 1,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Este erro ocorre quando você tenta mesclar duas branches ou repositórios que não compartilham um histórico de commits comum—ou seja, não têm um commit ancestral em comum. Isso geralmente acontece ao tentar unir dois projetos completamente separados ou quando você faz `git pull` de um repositório remoto que foi inicializado de forma diferente.\n\nSe você tem certeza de que quer fazer a mesclagem mesmo assim, você pode forçá-la com `git merge --allow-unrelated-histories`.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.01375,
+ "seconds": 6.2,
+ "claude_code": "2.1.220 (Claude Code)"
+}

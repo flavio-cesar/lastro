@@ -1,0 +1,14 @@
+{
+ "task": "code-host-transfer",
+ "arm": "line",
+ "run": 1,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "I need a bit more information to help you. What's the repository URL or which code host is it on (GitHub, GitLab, etc.)? Also, what's the repository name or owner?\n\nOnce you provide that, I can look up the default branch for you.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.006421,
+ "seconds": 8.4,
+ "claude_code": "2.1.220 (Claude Code)"
+}

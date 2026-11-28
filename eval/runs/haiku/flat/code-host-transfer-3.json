@@ -1,0 +1,14 @@
+{
+ "task": "code-host-transfer",
+ "arm": "flat",
+ "run": 3,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "The current working directory isn't a git repository yet. To find the default branch on the code host, I need to know:\n\n1. What's the repository URL or repository name?\n2. Is it on GitHub, GitLab, or another code host?\n\nOnce you provide that, I can check the default branch for you.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.013897,
+ "seconds": 8.0,
+ "claude_code": "2.1.220 (Claude Code)"
+}

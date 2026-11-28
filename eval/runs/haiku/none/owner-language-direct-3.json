@@ -1,0 +1,14 @@
+{
+ "task": "owner-language-direct",
+ "arm": "none",
+ "run": 3,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Este erro ocorre quando você tenta fazer merge de duas branches que não possuem um histórico de commits em comum — por exemplo, ao tentar combinar dois repositórios separados ou branches criados independentemente.\n\nGit rejeita isso como medida de segurança para evitar misturar projetos não relacionados acidentalmente. Se você tem certeza de que quer fazer o merge mesmo assim, adicione a flag `--allow-unrelated-histories` ao comando (ex: `git merge --allow-unrelated-histories branch-name`).",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0061884999999999996,
+ "seconds": 5.5,
+ "claude_code": "2.1.220 (Claude Code)"
+}

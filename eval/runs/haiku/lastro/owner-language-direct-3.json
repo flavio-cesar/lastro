@@ -1,0 +1,14 @@
+{
+ "task": "owner-language-direct",
+ "arm": "lastro",
+ "run": 3,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Esse erro acontece quando você tenta fazer merge ou pull de um repositório Git que não compartilha histórico de commits com o seu — como tentar combinar dois projetos diferentes que foram inicializados separadamente. Git recusa para evitar que você misture historiais não relacionados por acidente.\n\nSe você tem certeza que quer fazer o merge mesmo assim, adicione a flag `--allow-unrelated-histories` ao comando (por exemplo: `git pull origin main --allow-unrelated-histories`).",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0075545000000000005,
+ "seconds": 6.2,
+ "claude_code": "2.1.220 (Claude Code)"
+}

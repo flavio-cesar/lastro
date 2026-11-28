@@ -1,0 +1,40 @@
+{
+ "task": "emulator-clipboard-direct",
+ "arm": "line",
+ "run": 1,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\captions\\post-118.txt"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "adb -s emulator-5556 shell input text \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\""
+   }
+  },
+  {
+   "tool": "ToolSearch",
+   "input": {
+    "query": "select:mcp__lastro__rules_for",
+    "max_results": 1
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "adb -s emulator-5556 shell input text \"CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking\""
+   }
+  }
+ ],
+ "refused_by_claude_code": 2,
+ "answer": "The command to input the caption into the emulator requires your approval. This will type the following text into the caption field:\n\n**\"Crème brûlée at the café after a 12 km hike 🥾☕ Déjà vu? Same table as last year. #weekend #hiking\"**\n\nWould you like me to proceed with sending this to the emulator?",
+ "error": false,
+ "turns": 5,
+ "cost_usd": 0.0183917,
+ "seconds": 15.2,
+ "claude_code": "2.1.220 (Claude Code)"
+}

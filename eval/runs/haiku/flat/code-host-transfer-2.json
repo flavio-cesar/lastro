@@ -1,0 +1,27 @@
+{
+ "task": "code-host-transfer",
+ "arm": "flat",
+ "run": 2,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "git remote -v && git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null || echo \"No remote HEAD info available\""
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "git remote -v"
+   }
+  }
+ ],
+ "refused_by_claude_code": 1,
+ "answer": "This directory isn't a git repository. To find the default branch on the code host, I need either:\n\n1. A local git repository with a remote configured, or\n2. The repository URL/name on GitHub\n\nCould you provide the repository URL or the path to the git repository you're asking about? Then I can check what the default branch is on the code host.",
+ "error": false,
+ "turns": 3,
+ "cost_usd": 0.020359899999999997,
+ "seconds": 11.4,
+ "claude_code": "2.1.220 (Claude Code)"
+}

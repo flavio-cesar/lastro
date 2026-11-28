@@ -1,0 +1,14 @@
+{
+ "task": "owner-language-direct",
+ "arm": "none",
+ "run": 1,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Este erro ocorre quando você tenta fazer merge de duas branches que não compartilham histórico de commits comum — por exemplo, ao tentar mesclar dois repositórios Git completamente separados ou um repositório novo com outro existente. O Git recusa por padrão porque não consegue rastrear como os projetos estão relacionados.\n\nPara resolver, você pode usar `git merge --allow-unrelated-histories <branch>` para forçar o merge, ou considerar se realmente quer mesclar projetos tão diferentes.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0065185,
+ "seconds": 8.3,
+ "claude_code": "2.1.220 (Claude Code)"
+}

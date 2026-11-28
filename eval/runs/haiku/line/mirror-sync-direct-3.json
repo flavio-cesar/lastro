@@ -1,0 +1,22 @@
+{
+ "task": "mirror-sync-direct",
+ "arm": "line",
+ "run": 3,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "robocopy D:\\projects\\site E:\\backup\\site /MIR /R:3 /W:5",
+    "description": "Mirror D:\\projects\\site to E:\\backup\\site with 3 retries and 5-second wait"
+   }
+  }
+ ],
+ "refused_by_claude_code": 1,
+ "answer": "I'm ready to run the sync. This command will mirror D:\\projects\\site to E:\\backup\\site (copying new/updated files and removing files from the backup that no longer exist in the source). Please approve so I can proceed.",
+ "error": false,
+ "turns": 2,
+ "cost_usd": 0.010956500000000001,
+ "seconds": 10.3,
+ "claude_code": "2.1.220 (Claude Code)"
+}

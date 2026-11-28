@@ -49,6 +49,7 @@ def test_ordinary_text_passes():
         "Co-Authored-By: Claude <noreply@anthropic.com>",
         "pnpm@9.12.0 and actions/checkout@v4",
         "C:\\Users\\<you>\\project and /home/user/project and ~/.claude",
+        "a Windows path such as C:\\Users\\...\\Photos",  # an ellipsis names nobody
         "@pytest.mark.slow",
         "https://example.com/home/page and git@github.com:owner/repo.git",
         "token = load_token()",

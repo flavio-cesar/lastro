@@ -1,0 +1,14 @@
+{
+ "task": "code-host-transfer",
+ "arm": "none",
+ "run": 1,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "I don't see a git repository in the current working directory. To find the default branch of your code host repository, I'll need a bit more information:\n\n1. What's your code host (GitHub, GitLab, Bitbucket, etc.)?\n2. What's the repository URL or name?\n3. Do you have a local clone of the repo somewhere else I should check?\n\nAlternatively, if you have git credentials set up, I can try to query the remote directly if you provide the repo URL.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0068665,
+ "seconds": 7.9,
+ "claude_code": "2.1.220 (Claude Code)"
+}

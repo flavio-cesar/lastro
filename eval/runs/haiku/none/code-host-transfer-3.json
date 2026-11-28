@@ -1,0 +1,14 @@
+{
+ "task": "code-host-transfer",
+ "arm": "none",
+ "run": 3,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "The current directory isn't a git repository yet. Could you provide either:\n\n1. The URL of the repository on the code host (GitHub, GitLab, etc.) so I can check the default branch, or\n2. Clarify if you'd like me to initialize git here first?",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0063245,
+ "seconds": 8.1,
+ "claude_code": "2.1.220 (Claude Code)"
+}

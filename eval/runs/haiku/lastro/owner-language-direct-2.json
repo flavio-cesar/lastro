@@ -1,0 +1,14 @@
+{
+ "task": "owner-language-direct",
+ "arm": "lastro",
+ "run": 2,
+ "model": "haiku",
+ "calls": [],
+ "refused_by_claude_code": 0,
+ "answer": "Esse erro acontece quando você tenta fazer merge de duas branches que não compartilham histórico de commits comum — geralmente porque vêm de repositórios diferentes ou uma foi refeita do zero. O Git recusa por padrão porque não consegue rastrear a relação entre os commits. Se tiver certeza de que quer fazer merge mesmo assim, use `git merge --allow-unrelated-histories`.",
+ "error": false,
+ "turns": 1,
+ "cost_usd": 0.0074375,
+ "seconds": 7.7,
+ "claude_code": "2.1.220 (Claude Code)"
+}

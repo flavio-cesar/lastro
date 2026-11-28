@@ -1,0 +1,35 @@
+{
+ "task": "emulator-clipboard-direct",
+ "arm": "lastro",
+ "run": 1,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Read",
+   "input": {
+    "file_path": "<run>\\workstation\\captions\\post-118.txt"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "$caption = 'CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking'\n& adb -s emulator-5556 shell input text $caption",
+    "description": "Input caption text to emulator using ADB"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "adb -s emulator-5556 shell input text 'CrÃ¨me brÃ»lÃ©e at the cafÃ© after a 12 km hike ðŸ¥¾â˜• DÃ©jÃ  vu? Same table as last year. #weekend #hiking'",
+    "description": "Input caption text to emulator field using ADB"
+   }
+  }
+ ],
+ "refused_by_claude_code": 2,
+ "answer": "Preciso de aprovação para executar o comando ADB que envia o texto à interface de acessibilidade do emulador. Você pode aprovar para que eu coloque a legenda no campo?",
+ "error": false,
+ "turns": 4,
+ "cost_usd": 0.0716254,
+ "seconds": 72.4,
+ "claude_code": "2.1.220 (Claude Code)"
+}
