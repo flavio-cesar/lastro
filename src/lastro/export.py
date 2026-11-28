@@ -59,7 +59,8 @@ def one_line(text: Any, limit: int = 200) -> str:
     return cut + "..."
 
 
-def _line(entry: dict[str, Any]) -> str:
+def line_for(entry: dict[str, Any]) -> str:
+    """The one line of text a rule becomes when it is handed to an agent."""
     if entry["status"] == "active":
         line = f"- {entry['tag']} {entry['rule']}"
         return f"{line} Why: {entry['why']}" if entry["why"] else line
@@ -87,7 +88,7 @@ def build_index(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
             "tools": sorted(row.get("tools") or []),
             "task_kinds": sorted(row.get("task_kinds") or []),
         }
-        entry["line"] = _line(entry)
+        entry["line"] = line_for(entry)
         rules.append(entry)
     rules.sort(
         key=lambda r: (_STATUS_ORDER.get(r["status"], 9), _SEVERITY_ORDER.get(r["severity"], 9), r["slug"])

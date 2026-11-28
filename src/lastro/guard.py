@@ -87,6 +87,41 @@ def refuse_echo(*values: str) -> None:
             )
 
 
+# Characters nobody can see and nobody types: zero-width marks, direction
+# overrides, variation selectors and the Unicode tag block. Text with them can
+# say one thing to a reviewer and another to a model.
+_INVISIBLE_RANGES = (
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0xFEFF, 0xFEFF),
+    (0xFE00, 0xFE0F), (0xE0000, 0xE007F), (0xE0100, 0xE01EF),
+)
+
+# What a credential looks like. A rule says where a key lives, never the key.
+_SECRETS = (
+    ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("an API key", re.compile(r"\b(?:sk|rk)-[A-Za-z0-9_-]{24,}")),
+    ("a GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})")),
+    ("an AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("a Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
+)
+
+
+def refuse_unsafe(*values: str) -> None:
+    """Refuse text with hidden characters or something shaped like a credential."""
+    for value in values:
+        for ch in value:
+            code = ord(ch)
+            if any(low <= code <= high for low, high in _INVISIBLE_RANGES):
+                raise GuardError(
+                    f"this text holds an invisible character (U+{code:04X}). "
+                    "Type the text again without it: a rule must read the same to a person and to an agent"
+                )
+        for what, pattern in _SECRETS:
+            if pattern.search(value):
+                raise GuardError(
+                    f"this text looks like it holds {what}. Write where the credential lives, never its value"
+                )
+
+
 def create_statement(label: str) -> str:
     """Cypher that creates a node only if its name passes every check, in one atomic step.
 

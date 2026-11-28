@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lastro.export import line_for
+from lastro.lifecycle import expiry_reason, is_past
 from lastro.model import SCOPE_LABELS
 
 AXES = {"Project": "projects", "Tool": "tools", "TaskKind": "task_kinds"}
@@ -53,9 +55,11 @@ def from_index(
     active: list[dict[str, Any]] = []
     review: list[dict[str, Any]] = []
     for entry in index.get("rules", []):
-        if today and entry.get("valid_until") and entry["valid_until"] < today:
-            continue
         if not in_scope(entry, project, tool, task_kind, strict):
             continue
+        if today and entry.get("status") == "active" and is_past(entry.get("valid_until"), today):
+            # The index was written before the date passed: the rule is no longer in force.
+            entry = {**entry, "status": "under_review", "review_reason": expiry_reason(entry["valid_until"], today)}
+            entry["line"] = line_for(entry)
         (active if entry.get("status") == "active" else review).append(entry)
     return active, review

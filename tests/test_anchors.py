@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from conftest import TODAY, note_hashes
 from lastro import anchors
+from lastro.model import RuleDraft
 
 PACKAGE = "sandbox/workstation/package.json"
 EXPECT = 'contains:"packageManager": "pnpm@'
@@ -23,7 +26,7 @@ def test_evaluate_refuses_to_look_outside_the_workspace_or_guess(workspace):
     assert anchors.evaluate("file", "../outside.txt", "exists", workspace)[0] == "unknown"
     assert anchors.evaluate("file", str(workspace / "sandbox"), "exists", workspace)[0] == "unknown"
     assert anchors.evaluate("file", PACKAGE, "matches:whatever", workspace)[0] == "unknown"
-    assert anchors.evaluate("tool", "pnpm", "exists", workspace)[0] == "unknown"
+    assert anchors.evaluate("service", "pnpm", "exists", workspace)[0] == "unknown"
     assert anchors.evaluate("file", "", "exists", workspace)[0] == "unknown"
 
 
@@ -71,3 +74,78 @@ def test_a_check_that_finds_nothing_new_leaves_the_notes_untouched(store, worksp
     anchors.check(store, workspace)
     anchors.check(store, workspace)
     assert note_hashes(store.vault) == before
+
+
+def test_a_tool_anchor_looks_for_the_program_on_path(workspace, monkeypatch):
+    monkeypatch.setattr(anchors.shutil, "which", lambda name: "/usr/bin/pnpm" if name == "pnpm" else None)
+    assert anchors.evaluate("tool", "pnpm", "exists", workspace) == ("ok", "")
+    assert anchors.evaluate("tool", "pnpm", "", workspace) == ("ok", "")
+    assert anchors.evaluate("tool", "pnpm", "absent", workspace) == ("broken", "pnpm is on PATH")
+    assert anchors.evaluate("tool", "yarn", "exists", workspace) == ("broken", "yarn is not on PATH")
+    assert anchors.evaluate("tool", "yarn", "absent", workspace) == ("ok", "")
+    # The target is a name. It is never run, so a command line is not accepted.
+    assert anchors.evaluate("tool", "pnpm --version; echo x", "exists", workspace)[0] == "unknown"
+
+
+def test_a_version_anchor_compares_an_installed_package(workspace):
+    assert anchors.evaluate("version", "relate-db", "==1.4.0", workspace) == ("ok", "")
+    assert anchors.evaluate("version", "relate-db", ">=1.4", workspace) == ("ok", "")
+    assert anchors.evaluate("version", "relate-db", ">=2", workspace) == ("broken", "relate-db is 1.4.0, expected >=2")
+    assert anchors.evaluate("version", "no-such-package-here", "==1", workspace) == (
+        "broken",
+        "no-such-package-here is not installed",
+    )
+    assert anchors.evaluate("version", "relate-db", "latest", workspace)[0] == "unknown"
+
+
+@pytest.mark.parametrize(
+    "installed, expect, verdict",
+    [
+        ("1.4.0", "==1.4", True),
+        ("1.4.1", "==1.4", False),
+        ("1.10.0", ">1.9", True),  # by number, not by text
+        ("2.0.0rc1", ">=2", True),
+        ("1.4.0", "<1.4.0", False),
+        ("1.4.0", "!=1.5", True),
+        ("1.4.0", "~=1.4", None),
+    ],
+)
+def test_versions_compare_by_number(installed, expect, verdict):
+    assert anchors.compare_versions(installed, expect) is verdict
+
+
+def test_a_date_anchor_holds_until_its_date(workspace):
+    assert anchors.evaluate("date", "2026-12-31", "before", workspace, TODAY) == ("ok", "")
+    assert anchors.evaluate("date", "2026-11-30", "before", workspace, TODAY) == ("broken", "2026-11-30 has passed")
+    assert anchors.evaluate("date", "2026", "before", workspace, TODAY) == ("ok", "")
+    assert anchors.evaluate("date", "next week", "before", workspace, TODAY)[0] == "unknown"
+    assert anchors.evaluate("date", "2026-12-31", "after", workspace, TODAY)[0] == "unknown"
+
+
+def test_each_kind_of_anchor_can_send_a_rule_to_review(store, workspace, monkeypatch):
+    monkeypatch.setattr(anchors.shutil, "which", lambda name: None)
+    store.record_anchor("the-old-cli-is-installed", "tool", "old-cli", "exists", "The old CLI is installed")
+    store.record_anchor("relate-is-still-1-4", "version", "relate-db", "==1.4.0", "Relate is still 1.4")
+    store.record_anchor("the-freeze-is-on", "date", "2026-11-30", "before", "The release freeze is on")
+    store.record_anchor("a-mystery", "file", "sandbox/workstation/package.json", "matches:x", "Cannot be judged")
+    pairs = (
+        ("use-the-old-cli", "the-old-cli-is-installed"),
+        ("pin-relate", "relate-is-still-1-4"),
+        ("no-deploys", "the-freeze-is-on"),
+        ("mystery-rule", "a-mystery"),
+    )
+    for name, anchor in pairs:
+        store.record_rule(
+            RuleDraft(name=name, title=name, rule="Text of the rule.", origin="human", anchors=(anchor,)),
+            status="active",
+            confirmed_on="2026-11-01",
+        )
+
+    report = {entry["name"]: entry for entry in anchors.check(store, workspace)}
+    assert report["the-old-cli-is-installed"]["demoted"] == ["use-the-old-cli"]
+    assert report["relate-is-still-1-4"]["state"] == "ok" and report["relate-is-still-1-4"]["demoted"] == []
+    assert report["the-freeze-is-on"]["demoted"] == ["no-deploys"]
+    # An anchor nobody can judge is reported and demotes nothing.
+    assert report["a-mystery"]["state"] == "unknown" and report["a-mystery"]["demoted"] == []
+    assert store.get_rule("mystery-rule")["status"] == "active"
+    assert "2026-11-30 has passed" in store.get_rule("no-deploys")["review_reason"]

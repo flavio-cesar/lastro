@@ -150,7 +150,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         print("the vault has no anchors")
         return 0
     for entry in report:
-        line = f"{entry['state']:8} {entry['name']}  ({entry['target']})"
+        line = f"{entry['state']:8} {entry['name']}  ({entry['kind']}: {entry['target']})"
         if entry["detail"]:
             line += f": {entry['detail']}"
         print(line)
@@ -188,22 +188,108 @@ def cmd_draft(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_promote(args: argparse.Namespace) -> int:
+def _person_confirms(store: Any, rule: str, verb: str, status: str) -> int | None:
+    """Changing which rules are in force is a person's call: ask them to type the name.
+
+    Returns None when they did, or the exit code to stop with.
+    """
+    nobody = (
+        "This needs a person at the keyboard. Run it in a terminal, "
+        f"or open the note in Obsidian and change `status` to {status}."
+    )
     if not sys.stdin.isatty():
-        print(
-            "Promotion needs a person at the keyboard. Run this in a terminal, "
-            "or open the note in Obsidian and change `status` to active.",
-            file=sys.stderr,
-        )
+        print(nobody, file=sys.stderr)
         return 2
-    store = _store(args)
-    reason = store.why(args.rule)
+    reason = store.why(rule)
     print(f"{reason['rule']}  [{reason['status']}]")
     print(f"  {reason['text']}")
-    typed = input("Type the name of the rule to make it active: ").strip()
-    if typed != args.rule:
+    try:
+        typed = input(f"Type the name of the rule to {verb}: ").strip()
+    except EOFError:  # on Windows the null device passes for a terminal
+        print(file=sys.stderr)
+        print(nobody, file=sys.stderr)
+        return 2
+    if typed != rule:
         print("The names do not match. Nothing changed.")
         return 1
+    return None
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    store = _store(args)
+    stop = _person_confirms(store, args.rule, "send it to review", "under_review")
+    if stop is not None:
+        return stop
+    result = store.send_to_review(args.rule, args.reason)
+    print(f"'{args.rule}' is under review." if result["changed"] else "That rule is already under review.")
+    return 0
+
+
+def cmd_archive(args: argparse.Namespace) -> int:
+    store = _store(args)
+    stop = _person_confirms(store, args.rule, "archive it", "archived")
+    if stop is not None:
+        return stop
+    result = store.archive(args.rule, args.reason or "")
+    if not result["changed"]:
+        print("That rule is already archived.")
+        return 0
+    print(f"'{args.rule}' is archived. It stays in the vault and is no longer handed to agents.")
+    return 0
+
+
+def cmd_queue(args: argparse.Namespace) -> int:
+    queue = _store(args).review_queue()
+    if _emit(args, queue):
+        return 0
+    if not queue["drafts"] and not queue["under_review"]:
+        print("Nothing waits for you.")
+        return 0
+    if queue["drafts"]:
+        print(f"Drafts to read ({len(queue['drafts'])}). Promote with `lastro promote <name>` or in Obsidian.")
+        for row in queue["drafts"]:
+            marks = [f"from {row['origin'] or 'unknown'}"]
+            if row["needs_why"]:
+                marks.append("no reason given")
+            if row["source"]:
+                marks.append(row["source"])
+            print(f"  {row['rule']}  ({', '.join(marks)})")
+            print(f"      {row['title']}")
+    if queue["under_review"]:
+        print(f"Under review ({len(queue['under_review'])}). Confirm with `lastro promote <name>`, or archive.")
+        for row in queue["under_review"]:
+            print(f"  {row['rule']}")
+            print(f"      {row['review_reason'] or 'no reason recorded'}")
+    return 0
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    from lastro.importers import claude_memory
+
+    source = Path(args.source)
+    store = None if args.dry_run else _store(args)
+    report = claude_memory.run(store, source, dry_run=args.dry_run).as_dict()
+    if _emit(args, report):
+        return 0
+    verb = "would import" if args.dry_run else "imported as drafts"
+    print(f"{verb}: {len(report['imported'])}")
+    for entry in report["imported"]:
+        flag = "  (no reason given: marked needs_why)" if entry["needs_why"] else ""
+        print(f"  {entry['name']}  <- {entry['file']}{flag}")
+    if report["skipped"]:
+        print(f"skipped: {len(report['skipped'])}")
+        for entry in report["skipped"]:
+            print(f"  {entry['file']}: {entry['reason']}")
+    if report["imported"] and not args.dry_run:
+        print("None of them is in force. Read them with `lastro queue` or in Obsidian, then promote what holds.")
+    return 0
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    store = _store(args)
+    stop = _person_confirms(store, args.rule, "make it active", "active")
+    if stop is not None:
+        return stop
     result = store.promote(args.rule)
     if not result["changed"]:
         print("That rule is already active.")
@@ -353,6 +439,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     promote = add("promote", cmd_promote, "make a rule active (asks you to type its name)")
     promote.add_argument("rule")
+
+    review = add("review", cmd_review, "take a rule out of force until someone looks at it again (asks you to type its name)")
+    review.add_argument("rule")
+    review.add_argument("--reason", required=True, help="why the rule needs a second look")
+
+    archive = add("archive", cmd_archive, "retire a rule: it stays in the vault and is no longer handed to agents")
+    archive.add_argument("rule")
+    archive.add_argument("--reason", help="why it is retired")
+
+    with_json(add("queue", cmd_queue, "what waits for a person: drafts to read and rules under review"))
+
+    importer = with_json(add("import", cmd_import, "turn Claude Code memory notes into draft rules"))
+    importer.add_argument("source", metavar="FOLDER", help="a Claude Code memory folder (the one that holds MEMORY.md), or one note")
+    importer.add_argument("--dry-run", action="store_true", help="say what would be imported and write nothing")
 
     query = with_json(add("query", cmd_query, "run a named query from queries/ (no name: list them)"))
     query.add_argument("name", nargs="?")

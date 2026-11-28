@@ -37,13 +37,14 @@ TEXT_PROPERTIES: dict[str, tuple[str, ...]] = {
     "Rule": (
         "name", "title", "status", "rule", "why", "how_to_apply", "origin", "created_on",
         "confirmed_on", "valid_until", "severity", "enforce", "original_pt", "review_reason",
+        "needs_why", "source",
     ),
     "Incident": ("name", "title", "happened_on", "what_happened"),
     "Anchor": ("name", "title", "kind", "target", "expect", "state", "detail", "checked_on"),
     "Family": ("name", "title", "description"),
     "Project": ("name", "title"),
-    "Tool": ("name", "title"),
-    "TaskKind": ("name", "title"),
+    "Tool": ("name", "title", "match"),
+    "TaskKind": ("name", "title", "match"),
 }
 
 # Text that lives in the body of a note instead of its frontmatter, so a rule

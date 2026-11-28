@@ -8,10 +8,12 @@
 //   $project, $tool, $task_kind   the situation; null when the caller does not know
 //   $strict    when true, an unknown axis only matches rules that do not restrict it
 //   $status    'active' for rules in force, 'under_review' for rules waiting on a person
-//   $today     ISO date; rules past their valid_until are left out
+//   $today     ISO date; a rule past its valid_until is not in force. A valid_until cut to
+//              a year or a month covers the whole period, so $today is cut to the same length
 MATCH (r:Rule)
 WHERE r.status = $status
-  AND (r.valid_until IS NULL OR r.valid_until >= $today)
+  AND ($status <> 'active' OR r.valid_until IS NULL
+       OR toString(r.valid_until) >= substring($today, 0, size(toString(r.valid_until))))
 OPTIONAL MATCH (r)-[:APPLIES_TO]->(p:Project)
 WITH r, collect(p.name) AS projects
 OPTIONAL MATCH (r)-[:APPLIES_TO]->(t:Tool)

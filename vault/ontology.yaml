@@ -30,7 +30,9 @@ nodes:
       severity: {type: STRING, one_of: [low, medium, high]}
       enforce: {type: STRING, description: "Either none, or deny followed by a pattern."}
       original_pt: {type: STRING, description: "The original sentence in Portuguese."}
-      review_reason: {type: STRING, description: "Why the rule dropped to under_review."}
+      review_reason: {type: STRING, description: "Why the rule left force: what sent it to review, or why it was archived."}
+      needs_why: {type: STRING, description: "Set to yes by an importer when the source gave no reason."}
+      source: {type: STRING, description: "Where a draft came from, for example the file an importer read."}
   Incident:
     label: Incident
     description: "What went wrong, once, and what it cost."
@@ -46,8 +48,8 @@ nodes:
       name: {type: STRING, key: true}
       title: {type: STRING}
       kind: {type: STRING, one_of: [file, tool, version, date]}
-      target: {type: STRING, description: "What to look at. For a file: a path relative to the workspace."}
-      expect: {type: STRING, description: "One of: exists, absent, or contains: followed by text."}
+      target: {type: STRING, description: "What to look at. file: a path relative to the workspace. tool: a program name. version: an installed Python package. date: an ISO date."}
+      expect: {type: STRING, description: "What must hold. file: exists, absent, or contains: followed by text. tool: exists or absent. version: a comparison such as ==1.4.0 or >=2. date: before."}
       state: {type: STRING, one_of: [ok, broken, unknown]}
       detail: {type: STRING, description: "What the last check found when it was not ok."}
       checked_on: {type: STRING, description: "ISO date of the last change of state."}
@@ -68,11 +70,13 @@ nodes:
     properties:
       name: {type: STRING, key: true}
       title: {type: STRING}
+      match: {type: STRING, description: "Comma-separated words of a command that mean this tool. Hooks use them to pick the rules for an action."}
   TaskKind:
     label: TaskKind
     properties:
       name: {type: STRING, key: true}
       title: {type: STRING}
+      match: {type: STRING, description: "Comma-separated words of a command that mean this kind of task."}
 
 # Every relationship leaves the Rule note, as a plain list of wikilinks in its
 # frontmatter. A scope axis with no APPLIES_TO link means "any".

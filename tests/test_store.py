@@ -131,7 +131,7 @@ def test_opening_and_reading_leaves_the_notes_untouched(store):
 
 
 def test_the_code_has_no_statement_that_removes_nodes():
-    sources = list((REPO / "src" / "lastro").glob("*.py")) + list((REPO / "queries").glob("*.cypher"))
+    sources = list((REPO / "src" / "lastro").rglob("*.py")) + list((REPO / "queries").glob("*.cypher"))
     assert len(sources) > 8
     for path in sources:
         assert not re.search(r"\b(DETACH|DELETE)\b", path.read_text(encoding="utf-8")), path.name

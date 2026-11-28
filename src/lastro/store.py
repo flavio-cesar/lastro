@@ -31,7 +31,7 @@ from typing import Any, Callable, Iterator
 
 import relate
 
-from lastro import guard, queries, vaultfiles
+from lastro import guard, lifecycle, queries, vaultfiles
 from lastro.export import INDEX_QUERY, build_index, write_index
 from lastro.guard import GuardError
 from lastro.model import (
@@ -343,6 +343,19 @@ class Store:
             "MATCH (r:Rule) WHERE r.status = 'active' AND r.confirmed_on IS NULL SET r.confirmed_on = $today",
             {"today": today},
         )
+        # A rule a person put back in force by hand: the old reason no longer applies.
+        session.write(
+            "MATCH (r:Rule) WHERE r.status = 'active' AND r.review_reason IS NOT NULL "
+            "SET r.review_reason = null, r.confirmed_on = $today",
+            {"today": today},
+        )
+        # A rule in force replaces the rules it supersedes, however it got there.
+        session.write(
+            "MATCH (:Rule {status: 'active'})-[:SUPERSEDES]->(old:Rule) "
+            "WHERE old.status IN ['active', 'under_review'] SET old.status = 'superseded'"
+        )
+        # A rule past its valid_until stops being in force and waits for a person.
+        session.write(lifecycle.EXPIRE_STATEMENT, {"today": today})
 
     # -- reading --
 
@@ -493,6 +506,9 @@ class Store:
         how = guard.clean_text(draft.how_to_apply)
         title = guard.clean_text(draft.title).replace("\n", " ") or name
         guard.refuse_echo(title, text, why, how)
+        guard.refuse_unsafe(title, text, why, how, draft.original_pt, *draft.extra.values())
+        if draft.incident:
+            guard.refuse_unsafe(draft.incident.title, draft.incident.what_happened)
 
         props: dict[str, Any] = {
             "title": title,
@@ -573,6 +589,12 @@ class Store:
                 return {"name": rule, "status": "active", "changed": False, "superseded": []}
             if status not in ("draft", "under_review"):
                 raise VaultError(f"'{rule}' is {status}: only a draft or a rule under review can be promoted")
+            valid_until = s.read("MATCH (r:Rule {name: $rule}) RETURN toString(r.valid_until) AS until", {"rule": rule})[0]["until"]
+            if lifecycle.is_past(valid_until, self.today()):
+                raise VaultError(
+                    f"'{rule}' has valid_until {valid_until}, which has passed. "
+                    "Change or remove that date in the note first, then promote it"
+                )
             if not (text or "").strip():
                 raise VaultError(f"'{rule}' has no rule text yet. Write it in the note first")
             with s.atomic():
@@ -587,6 +609,48 @@ class Store:
                     {"rule": rule},
                 )
         return {"name": rule, "status": "active", "changed": True, "superseded": sorted(r["name"] for r in replaced)}
+
+    def send_to_review(self, rule: str, reason: str) -> dict[str, Any]:
+        """Take an active rule out of force until a person looks at it again."""
+        reason = " ".join(guard.clean_text(reason).split())
+        if not reason:
+            raise GuardError("say why the rule needs a second look")
+        return self._move(rule, "under_review", reason)
+
+    def archive(self, rule: str, reason: str = "") -> dict[str, Any]:
+        """Retire a rule. It stays in the vault, with its incident, and is no longer handed to agents."""
+        return self._move(rule, "archived", " ".join(guard.clean_text(reason).split()))
+
+    def _move(self, rule: str, new: str, reason: str) -> dict[str, Any]:
+        with self._session() as s:
+            rows = s.read("MATCH (r:Rule {name: $rule}) RETURN r.status AS status", {"rule": rule})
+            if not rows:
+                raise NotFound(f"no rule named '{rule}'")
+            old = rows[0]["status"]
+            if old == new:
+                return {"name": rule, "status": new, "changed": False}
+            lifecycle.check_move(rule, old, new)
+            s.write(
+                "MATCH (r:Rule {name: $rule}) SET r.status = $new, "
+                "r.review_reason = CASE WHEN $reason = '' THEN r.review_reason ELSE $reason END",
+                {"rule": rule, "new": new, "reason": reason},
+            )
+        return {"name": rule, "status": new, "changed": True, "was": old}
+
+    def review_queue(self) -> dict[str, list[dict[str, Any]]]:
+        """What waits for a person: drafts to promote and rules to look at again."""
+        with self._session() as s:
+            rows = s.read(
+                "MATCH (r:Rule) WHERE r.status IN ['draft', 'under_review'] "
+                "RETURN r.name AS rule, r.title AS title, r.status AS status, r.origin AS origin, "
+                "r.severity AS severity, r.created_on AS created_on, r.rule AS text, r.why AS why, "
+                "r.review_reason AS review_reason, r.needs_why AS needs_why, r.source AS source "
+                "ORDER BY r.status, r.created_on, r.name"
+            )
+        return {
+            "drafts": [row for row in rows if row["status"] == "draft"],
+            "under_review": [row for row in rows if row["status"] == "under_review"],
+        }
 
     # -- anchors --
 
