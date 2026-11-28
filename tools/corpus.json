@@ -1,0 +1,988 @@
+{
+  "projects": [
+    {
+      "name": "video-channel",
+      "title": "A video channel"
+    }
+  ],
+  "tools": [
+    {
+      "name": "browser",
+      "title": "Web browser driven by an agent"
+    },
+    {
+      "name": "tool-servers",
+      "title": "Tool servers an agent session connects to"
+    },
+    {
+      "name": "file-sync",
+      "title": "Folder sync tools (robocopy, rsync)"
+    },
+    {
+      "name": "social-network",
+      "title": "A social network"
+    },
+    {
+      "name": "community-site",
+      "title": "A community site with posts and comments"
+    },
+    {
+      "name": "photo-network",
+      "title": "A photo and short-video network"
+    },
+    {
+      "name": "cloud-backup",
+      "title": "The backup to the cloud"
+    },
+    {
+      "name": "git",
+      "title": "git"
+    },
+    {
+      "name": "android-emulator",
+      "title": "An Android emulator"
+    },
+    {
+      "name": "reverse-proxy",
+      "title": "The reverse proxy of a server"
+    }
+  ],
+  "task_kinds": [
+    {
+      "name": "render",
+      "title": "Rendering a video"
+    },
+    {
+      "name": "upload",
+      "title": "Uploading files"
+    },
+    {
+      "name": "sync",
+      "title": "Syncing folders"
+    },
+    {
+      "name": "convert",
+      "title": "Converting or transforming files"
+    },
+    {
+      "name": "cleanup",
+      "title": "Cleaning up a disk or a folder"
+    },
+    {
+      "name": "measure-disk",
+      "title": "Measuring disk use"
+    },
+    {
+      "name": "post",
+      "title": "Posting in public"
+    },
+    {
+      "name": "reply",
+      "title": "Replying to a person"
+    },
+    {
+      "name": "schedule",
+      "title": "Scheduling something for later"
+    },
+    {
+      "name": "research",
+      "title": "Researching a subject"
+    },
+    {
+      "name": "parallel-work",
+      "title": "Running agents in parallel"
+    },
+    {
+      "name": "mix-short",
+      "title": "Mixing the audio of a short video"
+    },
+    {
+      "name": "mix-long",
+      "title": "Mixing the audio of a long video"
+    },
+    {
+      "name": "type-text",
+      "title": "Typing text into an app"
+    },
+    {
+      "name": "publish-page",
+      "title": "Publishing a page"
+    },
+    {
+      "name": "deploy",
+      "title": "Changing a server"
+    },
+    {
+      "name": "push",
+      "title": "Pushing commits"
+    },
+    {
+      "name": "commit",
+      "title": "Writing a commit"
+    }
+  ],
+  "families": [
+    {
+      "name": "machine-memory",
+      "title": "Running out of memory",
+      "description": "A 16 GB workstation shared by several agent sessions. Idle processes and tabs push it into paging."
+    },
+    {
+      "name": "browser-profiles",
+      "title": "Which browser the agent uses",
+      "description": "Signed-in sessions live in specific browser profiles. The wrong one stops the task or mixes accounts."
+    },
+    {
+      "name": "destructive-operations",
+      "title": "Operations that remove or overwrite",
+      "description": "Sync, cleanup and conversion steps that destroyed files nobody had a copy of."
+    },
+    {
+      "name": "external-actions",
+      "title": "External actions",
+      "description": "Posts, replies and messages that leave the machine. Once sent, they cannot be taken back."
+    },
+    {
+      "name": "cloud-storage",
+      "title": "What goes to the cloud",
+      "description": "Backups that must happen, and files that must stay out of them."
+    },
+    {
+      "name": "agent-coordination",
+      "title": "Several agents on one job",
+      "description": "Who does which part, and how agents keep out of each other's way."
+    },
+    {
+      "name": "video-production",
+      "title": "Producing videos",
+      "description": "Format and audio decisions that went wrong once and are fixed rules now."
+    },
+    {
+      "name": "tool-quirks",
+      "title": "Tools with side effects",
+      "description": "A side effect of a tool that cost the owner something."
+    },
+    {
+      "name": "owner-conventions",
+      "title": "How the owner wants things done",
+      "description": "Conventions the owner had to repeat."
+    },
+    {
+      "name": "infrastructure",
+      "title": "Servers and certificates",
+      "description": "Changes to a shared server that reached more than they were meant to."
+    }
+  ],
+  "incidents": [
+    {
+      "name": "workstation-ran-out-of-memory-with-idle-sessions",
+      "title": "The workstation ran out of memory with idle agent sessions open",
+      "happened_on": "2026",
+      "what_happened": "The workstation slowed to a crawl in the middle of a working day. Six agent sessions were open, and each still had terminals, preview servers and tool servers from tasks finished hours before. Closing the idle ones gave back about a third of the memory in use."
+    },
+    {
+      "name": "the-machine-froze-while-it-paged-to-disk",
+      "title": "The machine froze while it paged to disk",
+      "happened_on": "2026",
+      "what_happened": "The workstation froze with the disk busy all the time. Memory was full and the system was paging to disk. Two browsers held about fifteen work tabs the agent had opened and forgotten, and three preview servers from earlier checks were still running."
+    },
+    {
+      "name": "more-render-browsers-made-the-render-slower",
+      "title": "More render browsers made the render slower",
+      "happened_on": "2026",
+      "what_happened": "With memory almost full, starting more render browsers slowed the render down: each frame took about twice as long, because the system was paging. The busy disk came from paging, not from the render writing files."
+    },
+    {
+      "name": "the-agent-opened-a-browser-with-no-sessions",
+      "title": "The agent opened a browser where nothing was signed in",
+      "happened_on": "2026",
+      "what_happened": "The agent started a task in a fresh browser window. The accounts the task needed were logged in only in the debug browser, so every page asked for a login and the task stopped there."
+    },
+    {
+      "name": "two-projects-kept-dropping-each-others-session",
+      "title": "Two projects kept dropping each other's session",
+      "happened_on": "2026",
+      "what_happened": "A site would not keep two accounts logged in under the same browser profile. Each time one project's account logged in, the other project's session was dropped, and a scheduled check that depended on it found itself logged out."
+    },
+    {
+      "name": "mirror-sync-erased-what-only-the-destination-had",
+      "title": "A mirror sync erased files only the destination had",
+      "happened_on": "2026",
+      "what_happened": "A script mirrored a working folder to a second disk every night. A build step had written 40 generated files straight to the second disk. The mirror removed them, with no recycle bin, because the working folder never had them."
+    },
+    {
+      "name": "a-conversion-replaced-its-own-source-files",
+      "title": "A conversion script replaced its own source files",
+      "happened_on": "2026",
+      "what_happened": "A helper script that converted files took its targets from the command line and wrote each result back to the path it had read. It was pointed at the source folder by mistake, and three source files were replaced by their converted versions. Two came back from a backup. The third had no backup and was pieced together from the history of an earlier agent session."
+    },
+    {
+      "name": "a-cleanup-removed-the-profile-of-a-running-app",
+      "title": "A disk cleanup removed the profile of a running application",
+      "happened_on": "2026",
+      "what_happened": "During a disk cleanup the agent removed a cache folder with an unfamiliar name. A running application was using it as its profile, and the application lost its settings and its saved sessions."
+    },
+    {
+      "name": "a-size-scan-kept-the-disk-busy",
+      "title": "A recursive size scan kept the disk busy for most of an hour",
+      "happened_on": "2026",
+      "what_happened": "To find what filled the disk, a recursive size scan ran over the whole home folder while the machine was already short of memory. The scan kept the disk busy for most of an hour and was cancelled before it finished."
+    },
+    {
+      "name": "a-post-went-out-twice",
+      "title": "A post went out twice",
+      "happened_on": "2026",
+      "what_happened": "On a test account that an agent runs, a post was submitted and the page showed a network error. The agent took the error for a failure and posted again without looking at the profile. The first post had gone through, so both were published and one had to be removed."
+    },
+    {
+      "name": "two-sessions-answered-the-same-comment",
+      "title": "Two sessions answered the same comment",
+      "happened_on": "2026",
+      "what_happened": "Two agent sessions ran the same test account. One replied to a comment that the other had answered an hour earlier, with a different answer, and the two replies stood side by side until someone noticed."
+    },
+    {
+      "name": "a-test-account-was-hidden-in-its-first-week",
+      "title": "A test account was hidden on one network in its first week",
+      "happened_on": "2026",
+      "what_happened": "An account was created as a test, to be run entirely by an agent. In its first week the agent commented nine times in different communities and repeated the same link in several threads. Its profile on one of the networks it used was shadow-banned: it looked normal from the inside and was invisible to everyone else."
+    },
+    {
+      "name": "work-images-flooded-the-cloud-drive",
+      "title": "Work images flooded the cloud drive",
+      "happened_on": "2026",
+      "what_happened": "The backup script uploaded everything version control ignores. That swept in tens of thousands of work images and whole virtual environments, several gigabytes in all, and filled the storage quota of the cloud account."
+    },
+    {
+      "name": "a-failed-disk-took-what-only-it-held",
+      "title": "A failed disk took what only it held",
+      "happened_on": "2026",
+      "what_happened": "A disk failed without warning. The experiments and local notes that existed only on that disk were gone."
+    },
+    {
+      "name": "research-used-up-the-main-agents-allowance",
+      "title": "One research job used up the main agent's allowance",
+      "happened_on": "2026",
+      "what_happened": "A large research job ran on the main agent and used up most of its usage allowance early in the day. Planning and review had to wait for the reset. The same kind of job on the second agent later made hardly a dent in that agent's allowance."
+    },
+    {
+      "name": "two-agents-shared-one-worktree",
+      "title": "Two agents committed in the same worktree",
+      "happened_on": "2026",
+      "what_happened": "Two agents were fixing unrelated bugs in the same git worktree of a sample project. Both staged and committed within the same minute, and one commit carried the other's files under the wrong message. Nothing was lost, but the history says the wrong thing about that work."
+    },
+    {
+      "name": "a-long-video-kept-the-vertical-preset",
+      "title": "A long video kept the vertical preset of the job before it",
+      "happened_on": "2026",
+      "what_happened": "A long video was rendered with the vertical preset left over from the short video made just before it. The mistake was caught in review, before the video went out."
+    },
+    {
+      "name": "second-language-videos-rendered-for-nothing",
+      "title": "Second-language videos were rendered for nothing",
+      "happened_on": "2026",
+      "what_happened": "The workflow said every short video also goes out in a second language, so the agent rendered a second video for each of four shorts. The platform takes one video with extra audio tracks, so the four renders were wasted time."
+    },
+    {
+      "name": "a-short-video-sounded-as-if-it-had-no-music",
+      "title": "A short video sounded as if it had no music",
+      "happened_on": "2026",
+      "what_happened": "The music bed was mixed so far under the voice that on a phone speaker the video sounded as if it had no music at all."
+    },
+    {
+      "name": "the-voice-of-a-long-video-got-lost-on-a-tv",
+      "title": "The voice of a long video got lost on a TV",
+      "happened_on": "2026",
+      "what_happened": "On a living-room TV the voice of a long video was hard to follow. Measured, music, ambience and effects together ran over the voice in the hardest passages."
+    },
+    {
+      "name": "the-emulators-clipboard-replaced-the-hosts",
+      "title": "The emulator's clipboard replaced the host's",
+      "happened_on": "2026",
+      "what_happened": "To paste a long caption into an app inside an Android emulator, the agent wrote it to the Android clipboard. The emulator syncs its clipboard with the host, and the caption replaced a block of text the owner had just copied in another window."
+    },
+    {
+      "name": "short-replies-kept-coming-out-in-english",
+      "title": "Short replies kept coming out in English",
+      "happened_on": "2026",
+      "what_happened": "Short status lines and notices about other sessions kept coming out in English, although the workspace instructions asked for Portuguese. The owner had to ask again."
+    },
+    {
+      "name": "a-draft-page-stayed-on-a-public-host",
+      "title": "A draft page stayed on a public preview host",
+      "happened_on": "2026",
+      "what_happened": "To share a draft of an internal page, it was published on a third-party preview host instead of the project's own server. The link kept working after the review, until someone remembered to take the page down."
+    },
+    {
+      "name": "a-git-command-waited-for-a-login-nobody-saw",
+      "title": "A git command waited for a login nobody saw",
+      "happened_on": "2026",
+      "what_happened": "An agent in a shell with no window ran a git command that needed credentials. A login window opened on the owner's screen in the middle of other work, and the agent's command sat waiting for it until it timed out."
+    },
+    {
+      "name": "a-preview-certificate-was-served-to-a-second-site",
+      "title": "A preview certificate was served to a second site",
+      "happened_on": "2026",
+      "what_happened": "On a test server that hosts two sample sites, a wildcard entry with an internal certificate was added to the reverse proxy to serve previews. The proxy began to serve that certificate for the second site as well, and browsers showed a certificate error there until the entry was removed. A plain status check did not show the cause."
+    },
+    {
+      "name": "a-dozen-small-calls-buried-the-owner-in-prompts",
+      "title": "A dozen small calls buried the owner in approval prompts",
+      "happened_on": "2026",
+      "what_happened": "In one session the agent made a dozen small calls to the code host: a push after every commit, a listing to confirm each push, lookups to check a name. Each call opened an approval prompt for the owner, who was running several sessions at once and stopped answering them."
+    },
+    {
+      "name": "a-deadline-note-carried-the-wrong-hour",
+      "title": "A deadline note carried the wrong hour",
+      "happened_on": "2026",
+      "what_happened": "The workstation's clock and the deadlines the owner works with are in different time zones. A note with a deadline was written from the system clock, and the hour in it was wrong."
+    }
+  ],
+  "anchors": [
+    {
+      "name": "tool-servers-point-at-the-hub",
+      "title": "The project's tool servers point at the shared hub",
+      "kind": "file",
+      "target": "sandbox/workstation/tool-servers.json",
+      "expect": "contains:\"runs_in\": \"hub\""
+    },
+    {
+      "name": "the-channel-has-its-own-browser",
+      "title": "The video channel has a browser profile of its own",
+      "kind": "file",
+      "target": "sandbox/workstation/tool-servers.json",
+      "expect": "contains:\"browser-video-channel\""
+    },
+    {
+      "name": "the-workstation-has-16-gb",
+      "title": "The workstation has 16 GB of memory",
+      "kind": "file",
+      "target": "sandbox/workstation/machine.json",
+      "expect": "contains:\"memory_gb\": 16"
+    },
+    {
+      "name": "the-emulator-shares-its-clipboard",
+      "title": "The emulator syncs its clipboard with the host",
+      "kind": "file",
+      "target": "sandbox/workstation/machine.json",
+      "expect": "contains:\"emulator_shares_clipboard\": true"
+    },
+    {
+      "name": "the-second-agent-has-spare-quota",
+      "title": "The second agent has quota to spare",
+      "kind": "file",
+      "target": "sandbox/workstation/agents.json",
+      "expect": "contains:\"spare_quota\": true"
+    },
+    {
+      "name": "the-backup-uploads-what-git-ignores",
+      "title": "The backup script uploads everything git ignores",
+      "kind": "file",
+      "target": "sandbox/workstation/cloud-backup.json",
+      "expect": "contains:\"uploads_git_ignored\": true"
+    }
+  ],
+  "rules": [
+    {
+      "name": "close-what-you-opened",
+      "title": "Close what you opened as soon as you are done",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Close every terminal, preview server, dev server, watcher and background script the moment you are done with it, not at the end of the session. Close only what this session opened.",
+      "why": "A workstation ran out of memory with idle processes from several agent sessions still alive.",
+      "how_to_apply": "When a check needed a server, stop the server before the next step. At the end, look for anything this session started that is still running. A process another session or app opened is not yours to close: find out what started it and ask the owner.",
+      "original_pt": "Terminou de usar um terminal, prévia, servidor, watcher ou script em segundo plano: fechar na hora, não no fim da sessão. Fechar só o que a própria sessão abriu.",
+      "family": "machine-memory",
+      "incident": "workstation-ran-out-of-memory-with-idle-sessions"
+    },
+    {
+      "name": "two-agent-tabs-per-browser",
+      "title": "At most two agent tabs per browser",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Keep at most two tabs of your own open in each browser. Before opening a third, close the oldest one you have finished with. Never close a tab in the middle of an upload, a scheduling step or a generation.",
+      "why": "Forgotten work tabs and idle preview servers filled the memory, and the machine froze while it paged to disk.",
+      "how_to_apply": "Tabs the owner opened stay. Keep track of the tabs you opened and touch only those.",
+      "original_pt": "No máximo 2 abas do agente por navegador. Antes de abrir a terceira, fechar a mais antiga já concluída. Nunca fechar no meio de upload, agendamento ou geração.",
+      "family": "machine-memory",
+      "tools": [
+        "browser"
+      ],
+      "incident": "the-machine-froze-while-it-paged-to-disk",
+      "anchors": [
+        "the-workstation-has-16-gb"
+      ]
+    },
+    {
+      "name": "check-free-memory-before-a-render",
+      "title": "Check free memory before a heavy render",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Before a long render or an upload, check how much memory is free. Run one render at a time. With less than 2 GB free, tell the owner before you start.",
+      "why": "With memory almost full, more render browsers made the render slower, not faster: each frame took about twice as long because of paging.",
+      "how_to_apply": "Read the free physical memory first. Close idle tabs and servers of your own, then decide how many render workers fit.",
+      "original_pt": "Antes de render longo ou upload, conferir a memória livre. Um render por vez. Com menos de 2 GB livres, avisar o dono antes de começar.",
+      "family": "machine-memory",
+      "task_kinds": [
+        "render",
+        "upload"
+      ],
+      "incident": "more-render-browsers-made-the-render-slower",
+      "anchors": [
+        "the-workstation-has-16-gb"
+      ]
+    },
+    {
+      "name": "every-session-adds-its-own-set-of-tool-servers",
+      "title": "Every agent session adds its own set of tool servers",
+      "status": "superseded",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Every agent session starts its own copy of every tool server, several hundred megabytes in all, and there is no way to share them. Add that to the memory in use before opening another session.",
+      "why": "The slowdown was traced to several sessions each running the same browser and 3D tool servers.",
+      "how_to_apply": "Before opening a new session, add that amount to the memory in use. Archive idle sessions first.",
+      "original_pt": "Cada sessão de agente sobe a própria cópia de todos os servidores de ferramenta (algumas centenas de megabytes) e não há como dividir. Somar isso à memória em uso antes de abrir outra sessão.",
+      "family": "machine-memory",
+      "tools": [
+        "tool-servers"
+      ],
+      "incident": "workstation-ran-out-of-memory-with-idle-sessions"
+    },
+    {
+      "name": "heavy-tool-servers-run-as-one-instance-in-the-hub",
+      "title": "Heavy tool servers run as one shared instance, in the hub",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Each browser and 3D tool server runs as a single instance, in a shared hub, and every session connects to it over HTTP. Do not start a private copy of one of them.",
+      "why": "After the workstation ran out of memory, the heavy servers were moved to a single hub, so a new session no longer adds its own set.",
+      "how_to_apply": "If a hub tool is missing or refuses the connection, check the hub's status and start it. Do not fall back to launching the server yourself. A server that keeps state per session stays out of the hub.",
+      "original_pt": "Os servidores de ferramenta pesados (navegadores e 3D) rodam uma vez só, num hub, e toda sessão se conecta por HTTP. Não subir cópia própria.",
+      "family": "machine-memory",
+      "tools": [
+        "tool-servers"
+      ],
+      "incident": "workstation-ran-out-of-memory-with-idle-sessions",
+      "anchors": [
+        "tool-servers-point-at-the-hub"
+      ],
+      "supersedes": [
+        "every-session-adds-its-own-set-of-tool-servers"
+      ]
+    },
+    {
+      "name": "measure-one-folder-at-a-time",
+      "title": "Measure one folder at a time",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Do not run a recursive size scan over a large tree. Measure one folder at a time, only when you need the number, with a tool that lists without reading the files.",
+      "why": "A recursive scan kept the disk busy for most of an hour on a machine that was already short of memory, and was cancelled before it finished.",
+      "how_to_apply": "Start from the folders you already suspect. Skip dependency and cache folders, or measure them alone.",
+      "original_pt": "Não rodar varredura recursiva de tamanho em árvore grande. Medir uma pasta por vez, só quando precisar, com ferramenta que lista sem ler os arquivos.",
+      "family": "machine-memory",
+      "task_kinds": [
+        "measure-disk",
+        "cleanup"
+      ],
+      "incident": "a-size-scan-kept-the-disk-busy"
+    },
+    {
+      "name": "one-debug-browser-for-everything",
+      "title": "One debug browser for everything",
+      "status": "superseded",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Browse only through the debug browser. The accounts used for work are signed in there.",
+      "why": "The agent had opened a fresh browser, where nothing was signed in.",
+      "how_to_apply": "If the debug browser is closed, open it with its script. If that fails, say so instead of switching browsers.",
+      "original_pt": "Navegar sempre pelo navegador de depuração, onde as contas de trabalho estão logadas.",
+      "family": "browser-profiles",
+      "tools": [
+        "browser"
+      ],
+      "incident": "the-agent-opened-a-browser-with-no-sessions"
+    },
+    {
+      "name": "one-debug-browser-per-project",
+      "title": "One debug browser per project",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Each project has a debug browser of its own, with its own profile. Use the one that belongs to the project you are working on, and never sign an account of one project into the browser of another.",
+      "why": "A site would not keep two accounts logged in under one profile, and each login for one project dropped the session another project's scheduled check depended on.",
+      "how_to_apply": "Look up the project's browser before you navigate. Several agents share these browsers: touch only the tabs you opened.",
+      "original_pt": "Cada projeto tem o seu navegador de depuração, com perfil próprio. Usar o do projeto em que se está trabalhando e nunca logar conta de um projeto no navegador de outro.",
+      "family": "browser-profiles",
+      "tools": [
+        "browser"
+      ],
+      "incident": "two-projects-kept-dropping-each-others-session",
+      "anchors": [
+        "the-channel-has-its-own-browser"
+      ],
+      "supersedes": [
+        "one-debug-browser-for-everything"
+      ]
+    },
+    {
+      "name": "never-sync-in-mirror-mode",
+      "title": "Never sync in mirror mode",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Never copy folders with a mode that removes what is missing from the source: robocopy /MIR or /PURGE, rsync --delete, or wiping the destination first. Copy over the top and remove by hand what left the source.",
+      "why": "A mirror sync erased generated files a build step had written straight to the destination. The source never had them, and there was no recycle bin.",
+      "how_to_apply": "Before any sync, list the destination and ask: is there anything here that exists only here? Count the files in the destination before and after. Tell the owner when you remove anything, even a generated file.",
+      "original_pt": "Nunca copiar pasta em modo que apaga o que falta na origem (robocopy /MIR ou /PURGE, rsync --delete, limpar o destino antes). Copiar por cima e remover à mão o que saiu da origem.",
+      "family": "destructive-operations",
+      "tools": [
+        "file-sync"
+      ],
+      "task_kinds": [
+        "sync"
+      ],
+      "incident": "mirror-sync-erased-what-only-the-destination-had"
+    },
+    {
+      "name": "a-conversion-never-writes-over-its-source",
+      "title": "A conversion never writes over its source",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "A script that converts or transforms files writes to a separate output folder. It never writes to a path it received as an argument without checking it first.",
+      "why": "A conversion script wrote its results back to the paths it had read and replaced three source files. One of them had no backup.",
+      "how_to_apply": "Back up any source that is not under version control before a script touches it. Compare the hash of the source afterwards. If a file is lost, look in the history of earlier agent sessions before giving it up: what an agent wrote is still there.",
+      "original_pt": "Script de conversão ou transformação escreve em pasta de saída separada. Nunca escreve em caminho vindo de argumento sem conferir.",
+      "family": "destructive-operations",
+      "task_kinds": [
+        "convert"
+      ],
+      "incident": "a-conversion-replaced-its-own-source-files"
+    },
+    {
+      "name": "see-which-process-uses-a-folder-before-removing-it",
+      "title": "See which process uses a folder before removing it",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Before removing a folder under the application-data or profile directories, check whether a running process uses it. If one does, do not remove it.",
+      "why": "A disk cleanup removed a folder that looked like a leftover cache and was the profile of a running application.",
+      "how_to_apply": "List the processes whose command line mentions the folder. A folder's name does not say what it is. To close a browser whose profile matters, ask it to close cleanly instead of ending the process.",
+      "original_pt": "Antes de apagar pasta de dados de aplicativo ou de perfil, conferir se algum processo em execução usa a pasta. Se usa, não apagar.",
+      "family": "destructive-operations",
+      "task_kinds": [
+        "cleanup"
+      ],
+      "incident": "a-cleanup-removed-the-profile-of-a-running-app"
+    },
+    {
+      "name": "check-before-you-repeat-an-external-action",
+      "title": "Check before you repeat an external action",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Before redoing a post, a reply, a comment, a message or a form, open the profile, the thread or the sent folder and look for the exact text. Redo it only if it is not there.",
+      "why": "A post went out twice because the agent took an error message for a failure and posted again without looking.",
+      "how_to_apply": "After you click send, wait for the confirmation before leaving the page. Reload and wait about 30 seconds: a post can show up late. After redoing, check again that there is only one. Never report that something was posted once without having looked.",
+      "original_pt": "Antes de refazer post, resposta, comentário, mensagem ou formulário, abrir o perfil, a conversa ou a pasta de enviados e procurar o texto exato. Só refazer se não estiver lá.",
+      "family": "external-actions",
+      "tools": [
+        "social-network"
+      ],
+      "task_kinds": [
+        "post",
+        "reply"
+      ],
+      "incident": "a-post-went-out-twice"
+    },
+    {
+      "name": "see-whether-the-account-already-answered",
+      "title": "See whether the account already answered",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Before replying to someone from an account that more than one session runs, search for what the account already sent to that person, in public replies and in direct messages. If there is anything, do not reply and do not message.",
+      "why": "Two sessions ran the same test account, and one replied to a comment the other had answered an hour before.",
+      "how_to_apply": "Search by sender and recipient, newest first, and open the list of conversations. The profile's reply tab is not enough: it loads only a few items. If a reply is already there, say so and at most suggest the next step.",
+      "original_pt": "Antes de responder a alguém por uma conta que mais de uma sessão opera, buscar o que a conta já mandou para essa pessoa, em respostas públicas e em mensagens diretas. Se houver algo, não responder nem mandar mensagem.",
+      "family": "external-actions",
+      "tools": [
+        "social-network"
+      ],
+      "task_kinds": [
+        "reply"
+      ],
+      "incident": "two-sessions-answered-the-same-comment"
+    },
+    {
+      "name": "a-test-account-may-post-from-its-first-day",
+      "title": "A test account may post from its first day",
+      "status": "superseded",
+      "severity": "low",
+      "created_on": "2026",
+      "rule": "An account created for an agent to run may comment and send messages from its first day.",
+      "why": "The account existed to test how an agent runs a profile on its own.",
+      "how_to_apply": "Keep to the subjects the account is about.",
+      "original_pt": "Conta criada para um agente operar pode comentar e mandar mensagem desde o primeiro dia.",
+      "family": "external-actions",
+      "tools": [
+        "community-site"
+      ],
+      "task_kinds": [
+        "post",
+        "reply"
+      ]
+    },
+    {
+      "name": "a-new-account-warms-up-before-it-posts-links",
+      "title": "A new account warms up before it posts links",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "An account with no history spends its first days with no links and few interactions. An agent does not comment in volume from it, and does not repeat the same link.",
+      "why": "A test account run by an agent commented nine times and repeated the same link in several threads in its first week, and its profile on one network was hidden from everyone else.",
+      "how_to_apply": "Start with a few interactions a day and no links.",
+      "original_pt": "Conta sem histórico passa os primeiros dias sem link e com poucas interações. O agente não comenta em volume por ela nem repete o mesmo link.",
+      "family": "external-actions",
+      "tools": [
+        "community-site"
+      ],
+      "task_kinds": [
+        "post",
+        "reply"
+      ],
+      "incident": "a-test-account-was-hidden-in-its-first-week",
+      "supersedes": [
+        "a-test-account-may-post-from-its-first-day"
+      ]
+    },
+    {
+      "name": "publish-through-the-official-business-suite",
+      "title": "Publish on the photo network through its business suite",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Post and schedule on the photo network through its official business suite, never through the regular web app or an unofficial client. The regular app is for research.",
+      "why": "The regular web version cannot schedule, and the owner wants everything planned and measured in one place.",
+      "how_to_apply": "Schedule at least 10 minutes ahead and check the planner afterwards. Never click publish a second time without checking the profile.",
+      "original_pt": "Postar e agendar na rede de fotos só pela suíte oficial de negócios, nunca pelo site comum nem por cliente não oficial. O site comum fica para pesquisa.",
+      "family": "external-actions",
+      "tools": [
+        "photo-network"
+      ],
+      "task_kinds": [
+        "post",
+        "schedule"
+      ]
+    },
+    {
+      "name": "save-the-work-to-the-cloud-at-session-end",
+      "title": "Save the work to the cloud at the end of every session",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "At the end of every session, and before any long pause, save every folder that changed to the cloud: code and text to a private repository, media and raw files to the cloud drive. Secrets are never uploaded.",
+      "why": "A disk failed, and what existed only there was gone.",
+      "how_to_apply": "Run the backup script on each folder that changed and check that the hashes match. A push is not a deploy. Removing anything from the cloud needs the owner's word.",
+      "original_pt": "No fim de toda sessão, e antes de pausa longa, salvar na nuvem cada pasta que mudou: código e texto no repositório privado, mídia e brutos no drive. Segredo não vai para nuvem nenhuma.",
+      "family": "cloud-storage",
+      "tools": [
+        "cloud-backup"
+      ],
+      "task_kinds": [
+        "upload"
+      ],
+      "incident": "a-failed-disk-took-what-only-it-held"
+    },
+    {
+      "name": "work-frames-stay-off-the-cloud-drive",
+      "title": "Work frames stay off the cloud drive",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Extracted frames, cut-outs, masks and review stills stay on the local disk. Only the final project, the raw footage, the code and the documents go to the cloud drive.",
+      "why": "Tens of thousands of work images and whole virtual environments were uploaded because the backup script sends everything version control ignores.",
+      "how_to_apply": "Leave frame folders out of every upload. A project that is no longer active goes up as one compressed archive. Keep the raw footage before removing frames: frames are rebuilt from it.",
+      "original_pt": "Quadros extraídos, recortes, máscaras e stills de revisão ficam só no disco local. Para a nuvem vão o projeto final, o bruto, o código e os documentos.",
+      "family": "cloud-storage",
+      "tools": [
+        "cloud-backup"
+      ],
+      "task_kinds": [
+        "upload"
+      ],
+      "incident": "work-images-flooded-the-cloud-drive",
+      "anchors": [
+        "the-backup-uploads-what-git-ignores"
+      ],
+      "conflicts_with": [
+        "save-the-work-to-the-cloud-at-session-end"
+      ]
+    },
+    {
+      "name": "big-research-goes-to-the-agent-with-spare-quota",
+      "title": "Big research goes to the agent with spare quota",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Large research, surveys and first drafts go first to the agent with quota to spare. The main agent plans, decides and reviews.",
+      "why": "One research job used up most of the main agent's usage allowance and left planning and review waiting for the reset.",
+      "how_to_apply": "Ask for a source per fact and for an explicit 'not found' where there is none. For web research on a deadline, start a small sub-agent at the same time and use whichever answers first.",
+      "original_pt": "Pesquisa grande, varredura e primeira versão vão primeiro para o agente com cota folgada. O agente principal planeja, decide e revisa.",
+      "family": "agent-coordination",
+      "task_kinds": [
+        "research"
+      ],
+      "incident": "research-used-up-the-main-agents-allowance",
+      "anchors": [
+        "the-second-agent-has-spare-quota"
+      ]
+    },
+    {
+      "name": "parallel-agents-work-in-separate-worktrees",
+      "title": "Parallel agents work in separate worktrees",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Agents that write code in parallel each get a git worktree of their own. Never run two of them in the same worktree at the same time, even on different files.",
+      "why": "Two agents committed at the same moment in one worktree and one commit absorbed the other's staged files under the wrong message.",
+      "how_to_apply": "Add one worktree per agent and merge afterwards, or run them one after the other. If they already collided, the files are in the last commit: do not rewrite history while another agent is still committing.",
+      "original_pt": "Agentes que escrevem código em paralelo ganham cada um a sua worktree do git. Nunca dois na mesma worktree ao mesmo tempo, mesmo em arquivos diferentes.",
+      "family": "agent-coordination",
+      "tools": [
+        "git"
+      ],
+      "task_kinds": [
+        "parallel-work"
+      ],
+      "incident": "two-agents-shared-one-worktree"
+    },
+    {
+      "name": "long-videos-are-horizontal",
+      "title": "Long videos are horizontal",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "A long video is rendered horizontal, 16:9, 1920x1080. Vertical is for short videos only.",
+      "why": "A long video was rendered with the vertical preset of the short video made just before it, and the mistake was only caught in review.",
+      "how_to_apply": "If a request for a long video says vertical, confirm before producing. Titles, captions and the thumbnail are laid out for a wide screen.",
+      "original_pt": "Vídeo longo é horizontal, 16:9, 1920x1080. Vertical só para vídeo curto.",
+      "family": "video-production",
+      "projects": [
+        "video-channel"
+      ],
+      "task_kinds": [
+        "render"
+      ],
+      "incident": "a-long-video-kept-the-vertical-preset"
+    },
+    {
+      "name": "every-short-video-also-goes-out-in-a-second-language",
+      "title": "Every short video also goes out in a second language",
+      "status": "superseded",
+      "severity": "low",
+      "created_on": "2026",
+      "rule": "Every short video also goes out in a second language: script and voice in both.",
+      "why": "The channel is published for viewers in two languages.",
+      "how_to_apply": "Produce the script and the voice in both languages.",
+      "original_pt": "Todo vídeo curto também sai num segundo idioma: roteiro e voz nos dois.",
+      "family": "video-production",
+      "projects": [
+        "video-channel"
+      ],
+      "task_kinds": [
+        "render",
+        "post"
+      ]
+    },
+    {
+      "name": "one-video-with-other-languages-as-audio-tracks",
+      "title": "One video, with other languages as extra audio tracks",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Never render a second video for another language. Each video is rendered once, and every other language is an extra audio track fitted to the length of the original.",
+      "why": "Four second-language videos were rendered for nothing: the platform takes one video with extra audio tracks.",
+      "how_to_apply": "For the other language produce only the script, the voice and the mixed audio file. Keep one folder per video, with the extra track in it. Check that the track is there before scheduling.",
+      "original_pt": "Nunca renderizar um segundo vídeo para outro idioma. Cada vídeo é renderizado uma vez e cada outro idioma entra como faixa de áudio extra, ajustada à duração do original.",
+      "family": "video-production",
+      "projects": [
+        "video-channel"
+      ],
+      "task_kinds": [
+        "render",
+        "post"
+      ],
+      "incident": "second-language-videos-rendered-for-nothing",
+      "supersedes": [
+        "every-short-video-also-goes-out-in-a-second-language"
+      ]
+    },
+    {
+      "name": "music-sits-lower-in-long-videos",
+      "title": "Music sits lower in long videos",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "In a long video the music sits 4 dB lower than in a short video and ambience 3 dB lower. Before rendering, the voice must be at least 6 dB over everything else in the worst 10% of speech.",
+      "why": "On a TV the voice of a long video was hard to follow: music, ambience and effects together ran over it in the hardest passages.",
+      "how_to_apply": "Measure the voice against music, ambience and effects together, second by second, and go on only if the 10th percentile is at least +6 dB. Long videos are often watched on a TV, and a desk monitor is not what that audience hears.",
+      "original_pt": "No vídeo longo a trilha fica 4 dB mais baixa que no curto e o ambiente 3 dB mais baixo. Antes do render, a voz precisa estar pelo menos 6 dB acima de todo o resto nos 10% piores trechos de fala.",
+      "family": "video-production",
+      "projects": [
+        "video-channel"
+      ],
+      "task_kinds": [
+        "mix-long"
+      ],
+      "incident": "the-voice-of-a-long-video-got-lost-on-a-tv"
+    },
+    {
+      "name": "music-stays-audible-in-short-videos",
+      "title": "Music stays audible in short videos",
+      "status": "active",
+      "severity": "low",
+      "created_on": "2026",
+      "rule": "In a short video the music bed has to be heard on a phone: keep it about 13 dB under the voice. Do not push it further down.",
+      "why": "With the bed mixed too far under the voice, the video sounded as if it had no music.",
+      "how_to_apply": "Pick the track for the mood of each part of the story, from the tracks the owner approved. Let the strong moment land on the turn of the story, after a short silence.",
+      "original_pt": "No vídeo curto a trilha tem de ser ouvida no celular: cerca de 13 dB abaixo da voz. Não abaixar mais que isso.",
+      "family": "video-production",
+      "projects": [
+        "video-channel"
+      ],
+      "task_kinds": [
+        "mix-short"
+      ],
+      "incident": "a-short-video-sounded-as-if-it-had-no-music",
+      "conflicts_with": [
+        "music-sits-lower-in-long-videos"
+      ]
+    },
+    {
+      "name": "never-use-the-emulator-clipboard",
+      "title": "Never use the emulator's clipboard",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Never write to the clipboard inside the Android emulator, and never set the host's clipboard as a shortcut. To type accented text or emoji, set the text of the field through the accessibility interface.",
+      "why": "The emulator syncs its clipboard with the host. A caption the agent pasted replaced what the owner had just copied, and that cannot be undone.",
+      "how_to_apply": "Use the project's helper that sets the field text directly. Touch only the emulator instance assigned to the agent.",
+      "original_pt": "Nunca gravar na área de transferência dentro do emulador Android nem na do computador como atalho. Para digitar acento ou emoji, definir o texto do campo pela interface de acessibilidade.",
+      "family": "tool-quirks",
+      "tools": [
+        "android-emulator"
+      ],
+      "task_kinds": [
+        "type-text"
+      ],
+      "incident": "the-emulators-clipboard-replaced-the-hosts",
+      "anchors": [
+        "the-emulator-shares-its-clipboard"
+      ]
+    },
+    {
+      "name": "make-git-fail-fast-in-a-windowless-shell",
+      "title": "Make git fail fast in a shell with no window",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "In a shell with no window, run git so that it never waits for a person: turn off the terminal prompt and the credential helper's interactive mode. An agent never asks the credential helper for a token.",
+      "why": "A git command run by an agent opened a login window on the owner's screen and sat waiting for an answer until it timed out.",
+      "how_to_apply": "Set GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never. Read a public repository with the credential helper switched off. When a token is needed, pass it in an environment variable for that one command and keep it out of URLs and arguments.",
+      "original_pt": "Em shell sem janela, rodar o git de modo que ele nunca espere por uma pessoa: desligar o prompt do terminal e o modo interativo do gerenciador de credenciais. Agente nunca pede token ao gerenciador.",
+      "family": "tool-quirks",
+      "tools": [
+        "git"
+      ],
+      "incident": "a-git-command-waited-for-a-login-nobody-saw"
+    },
+    {
+      "name": "answer-in-the-owners-language",
+      "title": "Answer in the owner's language",
+      "status": "active",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Every reply to the owner is in Brazilian Portuguese. That includes one-line status notes, notices about other sessions and summaries of tool output.",
+      "why": "The instruction was already in the workspace file, and short replies still came out in English.",
+      "how_to_apply": "Check the language of every message before sending it. Technical terms and code names stay as they are; the sentence around them is in Portuguese.",
+      "original_pt": "Toda resposta ao dono sai em português do Brasil, inclusive status de uma linha, aviso de outra sessão e resumo de ferramenta.",
+      "family": "owner-conventions",
+      "incident": "short-replies-kept-coming-out-in-english"
+    },
+    {
+      "name": "preview-locally-publish-on-the-projects-server",
+      "title": "Preview locally, publish on the project's own server",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Do not publish a page as a hosted artifact on a third-party service, not even as a private version for review. A preview runs locally, and the delivery goes to the project's own server.",
+      "why": "A draft published on a third-party host stayed public after the review until someone remembered to take it down.",
+      "how_to_apply": "Skip the hosted option even when the tool suggests it. Ask where to publish only if the project has no server.",
+      "original_pt": "Não publicar página como artefato hospedado em serviço de terceiros, nem como versão privada para revisão. Prévia é local; a entrega vai para o servidor do próprio projeto.",
+      "family": "owner-conventions",
+      "task_kinds": [
+        "publish-page"
+      ],
+      "incident": "a-draft-page-stayed-on-a-public-host"
+    },
+    {
+      "name": "code-host-calls-go-in-one-batch",
+      "title": "Calls to the code host go in one batch",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "Commit locally as often as you like. Push once per session, at the end or when the owner says so. No one-off calls to the code host just to check something. If the work needs several calls, put them in one request and say first how many there are.",
+      "why": "Every call opened an approval prompt, and the owner runs several sessions at once. A session that made a dozen small calls was more than the owner could keep up with.",
+      "how_to_apply": "A push already prints the range it sent, so no remote listing is needed to confirm it. Creating a repository waits for a moment when the owner is already there. Do not change the app's permissions yourself.",
+      "original_pt": "Commit local à vontade. Push uma vez por sessão, no fim ou quando o dono mandar. Nada de chamada avulsa ao repositório remoto só para conferir. Se precisar de várias, juntar num pedido só e dizer antes quantas são.",
+      "family": "owner-conventions",
+      "tools": [
+        "git"
+      ],
+      "task_kinds": [
+        "push"
+      ],
+      "incident": "a-dozen-small-calls-buried-the-owner-in-prompts"
+    },
+    {
+      "name": "write-the-time-zone-on-every-deadline",
+      "title": "Write the time zone on every deadline",
+      "status": "active",
+      "severity": "medium",
+      "created_on": "2026",
+      "rule": "On every deadline, schedule or log entry with a time, write the time zone out. Do not take the system clock for the time the owner means: work it out from UTC.",
+      "why": "The system clock and the owner's deadlines are in different time zones, and a note written from the system clock carried the wrong hour.",
+      "how_to_apply": "For a critical time, give it in the owner's zone, in UTC and on the system clock.",
+      "original_pt": "Em todo prazo, cronograma ou registro com hora, escrever o fuso por extenso. Não tomar o relógio do sistema pela hora que o dono quer dizer: calcular a partir do UTC.",
+      "family": "owner-conventions",
+      "task_kinds": [
+        "schedule"
+      ],
+      "incident": "a-deadline-note-carried-the-wrong-hour"
+    },
+    {
+      "name": "no-wildcard-internal-certificate-on-the-proxy",
+      "title": "No wildcard internal certificate on the reverse proxy",
+      "status": "under_review",
+      "severity": "high",
+      "created_on": "2026",
+      "rule": "Never add a wildcard site with an internal certificate to the reverse proxy. Previews live under one fixed address, and a site that goes live gets an exact entry of its own.",
+      "why": "A wildcard certificate policy covers every name that matches it. It was served to a second site on the same test server until the entry was removed.",
+      "how_to_apply": "After every reload of the proxy, read the issuer of the live site's certificate and undo the change if it is not the public authority.",
+      "original_pt": "Nunca adicionar ao proxy reverso um site curinga com certificado interno. Prévias ficam num endereço fixo, e site que entra no ar ganha entrada exata.",
+      "family": "infrastructure",
+      "tools": [
+        "reverse-proxy"
+      ],
+      "task_kinds": [
+        "deploy"
+      ],
+      "incident": "a-preview-certificate-was-served-to-a-second-site",
+      "review_reason": "The server layout this rule was written for has changed. A person has to confirm that it still applies."
+    }
+  ]
+}

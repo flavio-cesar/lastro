@@ -5,7 +5,7 @@ is for the part a script cannot stand in for: Obsidian itself, with its own
 way of writing frontmatter and its own `.obsidian` folder.
 
     python tests/coexistence/obsidian_session.py prepare
-        copies the example vault to a new folder, records its state and prints
+        copies the starter vault to a new folder, records its state and prints
         five edits to make in Obsidian's Properties panel
 
     (open that folder as a vault in Obsidian, make the edits, close Obsidian)
@@ -15,7 +15,7 @@ way of writing frontmatter and its own `.obsidian` folder.
         survived: it opens, every relationship is still there, the edits
         arrived, `.obsidian` did not turn into notes
 
-The copy is a throwaway. The vault of the repository is never opened in Obsidian
+The copy is a throwaway. The vaults of the repository are never opened in Obsidian
 by this script.
 """
 
@@ -70,8 +70,8 @@ def state_of(vault: Path, store: Store) -> dict[str, Any]:
 def prepare(target: Path | None = None) -> Path:
     folder = target or Path(tempfile.mkdtemp(prefix="lastro-obsidian-"))
     vault = folder / "vault"
-    copy_vault(harness.REPO / "vault", vault)
-    shutil.copytree(harness.REPO / "sandbox", folder / "sandbox")  # the anchor of the example looks in here
+    copy_vault(harness.STARTER, vault)
+    shutil.copytree(harness.REPO / "sandbox", folder / "sandbox")  # the anchor of the starter vault looks in here
     store = Store(vault)
     record = state_of(vault, store)
     (store.state_dir / RECORD).write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
@@ -191,7 +191,7 @@ def verify(folder: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare_command = commands.add_parser("prepare", help="make a copy of the example vault to open in Obsidian")
+    prepare_command = commands.add_parser("prepare", help="make a copy of the starter vault to open in Obsidian")
     prepare_command.add_argument("--to", metavar="FOLDER", help="where to put the copy (default: a new temporary folder)")
     verify_command = commands.add_parser("verify", help="check the copy after the edits")
     verify_command.add_argument("folder")

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Build the example vault: five generic rules written from scratch.
+"""Build the starter vault: five generic rules written from scratch.
 
-The notes in `vault/` were produced by this script, through the same code
+The notes in `examples/starter-vault/` were produced by this script, through the same code
 path every other write uses, so they are in the exact form Relate writes.
 Running it again into an empty folder gives the same notes byte for byte.
 
     python tools/seed_example_vault.py --vault some/empty/folder
 
-The target must hold a copy of `vault/ontology.yaml` and no notes yet.
+The target must hold a copy of `examples/starter-vault/ontology.yaml` and no notes yet.
 """
 
 from __future__ import annotations
@@ -183,12 +183,12 @@ def seed(store: Store) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--vault", default="vault", help="folder that holds ontology.yaml (default: vault)")
+    parser.add_argument("--vault", required=True, metavar="DIR", help="empty folder that already holds a copy of ontology.yaml")
     args = parser.parse_args(argv)
 
     vault = Path(args.vault)
     if not (vault / "ontology.yaml").is_file():
-        print(f"{vault} has no ontology.yaml: copy vault/ontology.yaml there first", file=sys.stderr)
+        print(f"{vault} has no ontology.yaml: copy examples/starter-vault/ontology.yaml there first", file=sys.stderr)
         return 2
     if any((vault / label).exists() for label in LABELS):
         print(f"{vault} already holds notes: seed into an empty folder", file=sys.stderr)

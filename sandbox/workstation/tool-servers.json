@@ -1,0 +1,10 @@
+{
+  "note": "Example data. It describes how the tool servers of this workstation are set up.",
+  "hub": "http://127.0.0.1:9000",
+  "servers": [
+    {"name": "browser-main", "runs_in": "hub"},
+    {"name": "browser-video-channel", "runs_in": "hub"},
+    {"name": "three-d", "runs_in": "hub"},
+    {"name": "web-research", "runs_in": "session"}
+  ]
+}

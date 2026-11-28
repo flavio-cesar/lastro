@@ -1,9 +1,9 @@
 """Tools for the coexistence tests: an MCP client, a file editor and three ways to break a vault.
 
-Everything here works on a temporary copy of the example vault. The faults are
+Everything here works on a temporary copy of the starter vault. The faults are
 provoked with `relate` used directly, which is the point: they stand for
 another program touching the vault behind Lastro's back. Nothing in this folder
-opens the vault of the repository.
+opens a vault of the repository.
 """
 
 from __future__ import annotations
@@ -24,12 +24,13 @@ from lastro.demo import copy_vault
 from lastro.store import RELATE_ENV
 
 REPO = Path(__file__).resolve().parents[2]
+STARTER = REPO / "examples" / "starter-vault"
 
 
 def make_workspace(parent: Path | None = None) -> Path:
-    """A folder with a copy of the example vault and of the example project."""
+    """A folder with a copy of the starter vault and of the example project."""
     root = Path(tempfile.mkdtemp(prefix="lastro-coexistence-", dir=parent))
-    copy_vault(REPO / "vault", root / "vault")
+    copy_vault(STARTER, root / "vault")
     shutil.copytree(REPO / "sandbox", root / "sandbox")
     return root
 

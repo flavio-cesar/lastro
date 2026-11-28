@@ -13,7 +13,7 @@ The scripted part can be repeated with two commands. One session was done by han
 | Relate | relate-db 1.4.0 (Python), Markdown snapshot format |
 | MCP SDK | mcp 2.3.0 |
 | Obsidian | 1.15.1 (installer 1.12.7), used for the session by hand |
-| Vault | the example vault of this repository: 17 notes, 5 of them rules |
+| Vault | the starter vault of this repository (`examples/starter-vault/`): 17 notes, 5 of them rules |
 
 How Lastro uses the vault: one process at a time opens it, does one thing, saves and closes (`src/lastro/store.py`). Between two operations the store is closed and the notes are ordinary files.
 
@@ -57,7 +57,7 @@ python tests/coexistence/obsidian_session.py prepare
 python tests/coexistence/obsidian_session.py verify FOLDER
 ```
 
-`prepare` copies the example vault to a throwaway folder and records its state. A person then opened that folder as a vault in Obsidian 1.15.1 and made five edits in the Properties panel: changed `severity` on one rule, changed `title` on another, changed `status` on a third, added `valid_until` as a date property to a fourth, and changed the `title` of the anchor note. Obsidian was closed and `verify` ran.
+`prepare` copies the starter vault to a throwaway folder and records its state. A person then opened that folder as a vault in Obsidian 1.15.1 and made five edits in the Properties panel: changed `severity` on one rule, changed `title` on another, changed `status` on a third, added `valid_until` as a date property to a fourth, and changed the `title` of the anchor note. Obsidian was closed and `verify` ran.
 
 Result: 17 of 17. The vault opened, every relationship was still there and none appeared, the five edits were in the graph, the node counts were unchanged, and `lastro doctor` reported a healthy vault. Lastro then wrote into three of the notes Obsidian had touched (an anchor check, a rule sent to review, a rule superseded) and all three writes worked.
 
@@ -84,7 +84,7 @@ This was one session with five edits. It does not cover every property type (a c
 
 ## What this showed about relate-db 1.4.0
 
-Each line was measured on a throwaway copy of the example vault.
+Each line was measured on a throwaway copy of the starter vault.
 
 - With no unsaved write, changes made by hand are absorbed at the next open: an edited property, a new note, CRLF line endings (the note is rewritten with LF).
 - A `.obsidian` folder, a `.trash` folder, an image inside a label folder and a `.canvas` file in the vault root are ignored. An empty `Untitled.md` inside `Rule/` becomes a rule named `Untitled`.

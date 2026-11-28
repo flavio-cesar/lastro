@@ -1,8 +1,9 @@
 # Text files use LF in every checkout, so hooks and scripts behave the same on all systems.
 * text=auto eol=lf
 
-# The vault is a database. Relate refuses to open it when a note changed on disk
+# A vault is a database. Relate refuses to open it when a note changed on disk
 # while writes were pending, and a line-ending conversion counts as a change.
 # Git must hand these files back byte for byte.
 vault/** -text
+examples/starter-vault/** -text
 tests/fixtures/** -text

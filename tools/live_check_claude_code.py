@@ -2,7 +2,7 @@
 """Live check: does Claude Code actually receive Lastro's rules?
 
 Two short headless runs of the `claude` CLI against a throwaway copy of the
-vault:
+starter vault:
 
   mcp   Claude Code calls `rules_for` on the Lastro MCP server and names the
         rule it got back.
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     server = None
     checks = []
     try:
-        copy_vault(REPO / "vault", workdir / "vault")
+        copy_vault(REPO / "examples" / "starter-vault", workdir / "vault")
         shutil.copytree(REPO / "sandbox", workdir / "sandbox")
         Store(workdir / "vault").sync()  # writes .lastro/index.json for the hook
         neutral = workdir / "neutral"

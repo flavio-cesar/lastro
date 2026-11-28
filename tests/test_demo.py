@@ -1,4 +1,4 @@
-"""The demo runs clean and the committed vault is exactly what the seed script writes."""
+"""The demo runs clean and the starter vault is exactly what its seed script writes."""
 
 from __future__ import annotations
 
@@ -6,27 +6,27 @@ import shutil
 import subprocess
 import sys
 
-from conftest import REPO, note_hashes
+from conftest import CORPUS, REPO, STARTER, note_hashes
 
 
-def test_the_demo_passes_and_leaves_the_repository_vault_alone():
-    before = note_hashes(REPO / "vault")
+def test_the_demo_passes_and_leaves_the_repository_alone():
+    before = note_hashes(STARTER), note_hashes(CORPUS), note_hashes(REPO / "sandbox")
     done = subprocess.run([sys.executable, "-m", "lastro", "demo"], capture_output=True, text=True, cwd=REPO, timeout=300)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "checks passed" in done.stdout
-    assert note_hashes(REPO / "vault") == before
+    assert (note_hashes(STARTER), note_hashes(CORPUS), note_hashes(REPO / "sandbox")) == before
 
 
-def test_the_committed_vault_is_what_the_seed_script_writes(tmp_path):
+def test_the_starter_vault_is_what_the_seed_script_writes(tmp_path):
     vault = tmp_path / "vault"
     vault.mkdir()
-    shutil.copy(REPO / "vault" / "ontology.yaml", vault / "ontology.yaml")
+    shutil.copy(STARTER / "ontology.yaml", vault / "ontology.yaml")
     done = subprocess.run(
         [sys.executable, str(REPO / "tools" / "seed_example_vault.py"), "--vault", str(vault)],
         capture_output=True, text=True, cwd=REPO, timeout=300,
     )
     assert done.returncode == 0, done.stdout + done.stderr
-    assert note_hashes(vault) == note_hashes(REPO / "vault")
+    assert note_hashes(vault) == note_hashes(STARTER)
 
 
 def test_the_seed_script_refuses_a_vault_that_already_has_notes(workspace):

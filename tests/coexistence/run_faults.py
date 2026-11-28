@@ -1,6 +1,6 @@
 """Three ways a shared vault breaks, provoked on purpose.
 
-For each one: provoke it on a copy of the example vault, ask `lastro doctor`
+For each one: provoke it on a copy of the starter vault, ask `lastro doctor`
 what it sees, run `lastro repair`, and check that the vault opens with every
 note it had.
 

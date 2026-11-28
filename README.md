@@ -46,7 +46,7 @@ python3 -m venv .venv
 .venv/bin/python -m lastro demo
 ```
 
-The demo runs on a temporary copy of the vault and checks every step it shows. Other commands: `rules-for`, `why`, `chain`, `check`, `draft`, `promote`, `sync`, `stats`, `query`, `serve`. Run `python -m lastro --help` for the list.
+The demo runs on a temporary copy of the starter vault (five generic rules, in `examples/starter-vault/`) and checks every step it shows. Other commands: `rules-for`, `why`, `chain`, `check`, `draft`, `promote`, `sync`, `stats`, `query`, `serve`. Run `python -m lastro --help` for the list.
 
 For the MCP server that agents connect to, install the extra: `pip install -e ".[mcp]"`, then `python -m lastro serve`.
 
@@ -54,7 +54,11 @@ For the MCP server that agents connect to, install the extra: `pip install -e ".
 
 `vault/` holds `ontology.yaml` and one folder of notes per label. That is the whole store, and it is what git tracks. Relate keeps its working files in `vault/.relate/` and regenerates `index.md` and `log.md` at every checkpoint; those are rebuilt on first open and stay out of git.
 
-The five rules in the vault today are generic examples written from scratch, produced by `tools/seed_example_vault.py`.
+The vault ships with 32 rules, the 27 incidents behind them, 6 anchors and 10 families. The lessons come from a real workstation. The incidents are told with invented details (numbers, order of events, context), and some are invented from start to finish. Dates carry only the year. `tools/seed_corpus.py` rebuilds the same notes, byte for byte, from `tools/corpus.json`.
+
+The anchors look at the files in `sandbox/workstation/`, which are example data. When `machine.json` stops saying 16 GB, `lastro check` sends the two rules written for a 16 GB machine to review.
+
+`examples/starter-vault/` holds five generic rules written from scratch, produced by `tools/seed_example_vault.py`. The demo and most of the tests work on copies of it.
 
 ## License
 

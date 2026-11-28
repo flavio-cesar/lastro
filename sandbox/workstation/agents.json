@@ -1,0 +1,8 @@
+{
+  "note": "Example data. Which agent has quota to spare.",
+  "agents": [
+    {"name": "main-agent", "role": "plans, decides and reviews", "spare_quota": false},
+    {"name": "second-agent", "role": "large research and first drafts", "spare_quota": true},
+    {"name": "third-agent", "role": "closed coding tasks", "spare_quota": false}
+  ]
+}

@@ -1,7 +1,9 @@
-"""`python -m lastro demo`: the whole idea in one run, on a throwaway copy of the vault.
+"""`python -m lastro demo`: the whole idea in one run, on a throwaway copy of the starter vault.
 
-Nothing here touches the vault in the repository. The demo copies the notes
-and the example project to a temporary folder, works there and removes it.
+The starter vault (`examples/starter-vault/`) holds five generic rules, few
+enough to follow one by one. Nothing here touches the repository: the demo
+copies the notes and the example project to a temporary folder, works there
+and removes it.
 Every step checks its own result, so the demo doubles as a smoke test: it
 exits with 0 only if everything behaved as described.
 """
@@ -28,7 +30,8 @@ class DemoFailure(AssertionError):
 
 
 def default_vault() -> Path:
-    return queries.directory().parent / "vault"
+    """The starter vault of this clone: the five rules this walk-through is written for."""
+    return queries.directory().parent / "examples" / "starter-vault"
 
 
 def copy_vault(source: Path, target: Path) -> Path:
@@ -57,6 +60,8 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
         return 2
     sandbox = source.parent / "sandbox"
     if not sandbox.is_dir():
+        sandbox = queries.directory().parent / "sandbox"  # the starter vault uses the example project of the clone
+    if not sandbox.is_dir():
         say(f"The example project is missing ({sandbox}). Run the demo from a clone of the repository.")
         return 2
 
@@ -78,13 +83,13 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
         store = Store(workdir / "vault")
         package_json = workdir / "sandbox" / "workstation" / "package.json"
 
-        say("Lastro demo. Everything below runs on a temporary copy of the vault.")
+        say("Lastro demo. Everything below runs on a temporary copy of the starter vault.")
 
         say("\n1. The vault is a folder of notes that Relate reads as a graph")
         counts = store.stats()
         say("   " + ", ".join(f"{n} {label}" for label, n in counts["nodes"].items()))
         say("   rules by status: " + ", ".join(f"{n} {status}" for status, n in counts["rules_by_status"].items()))
-        expect(counts["nodes"].get("Rule") == 5, "the example vault should hold 5 rules")
+        expect(counts["nodes"].get("Rule") == 5, "the starter vault should hold 5 rules")
 
         say("\n2. What holds here and now: project AND tool AND kind of task")
         pushing = store.rules_for(project="workstation", tool="git", task_kind="push")
@@ -189,7 +194,7 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
         expect(0 < len(block) <= CONTEXT_LIMIT, "the injected block should fit the limit")
         expect("[lastro:no-force-push-on-shared-branches]" in block, "delivered rules should carry their tag")
 
-        say(f"\nDemo finished: {checks} checks passed. The vault in the repository was not touched.")
+        say(f"\nDemo finished: {checks} checks passed. Nothing in the repository was touched.")
         if keep:
             say(f"The copy was kept at {workdir}")
         return 0

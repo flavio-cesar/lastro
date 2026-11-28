@@ -12,19 +12,28 @@ dist/
 
 # Relate engine state. The notes and ontology.yaml are the store; the
 # write-ahead log, manifest and lock files are rebuilt on first open.
+# The same goes for both vaults: the one the project ships with and the
+# starter vault under examples/.
 vault/.relate/
 vault/.cypherlite.*
+examples/*/.relate/
+examples/*/.cypherlite.*
 
 # Pages Relate regenerates at every checkpoint. Their content depends on the
 # order of the last writes, so they would show up as noise in every diff.
 vault/index.md
 vault/log.md
 vault/*/index.md
+examples/*/index.md
+examples/*/log.md
+examples/*/*/index.md
 
-# What Obsidian creates when someone opens the vault: window layout, property
+# What Obsidian creates when someone opens a vault: window layout, property
 # types, trash. Relate ignores these folders.
 vault/.obsidian/
 vault/.trash/
+examples/*/.obsidian/
+examples/*/.trash/
 
 # Local agent settings and editor noise
 .claude/settings.local.json

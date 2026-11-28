@@ -318,7 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("--json", action="store_true", help="print JSON instead of text")
         return sub
 
-    demo = add("demo", cmd_demo, "walk through the whole idea on a temporary copy of the vault")
+    demo = add("demo", cmd_demo, "walk through the whole idea on a temporary copy of the starter vault")
     demo.add_argument("--keep", action="store_true", help="keep the temporary copy and print where it is")
 
     with_json(add("stats", cmd_stats, "count notes, rules by status and relationships"))

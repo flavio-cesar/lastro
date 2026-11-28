@@ -1,0 +1,5 @@
+{
+  "note": "Example data. It describes the workstation these rules were written for.",
+  "memory_gb": 16,
+  "emulator_shares_clipboard": true
+}

@@ -1,0 +1,5 @@
+{
+  "note": "Example data. How the backup script decides what to upload.",
+  "uploads_git_ignored": true,
+  "skips": [".venv"]
+}
