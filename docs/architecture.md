@@ -67,7 +67,7 @@ An anchor names a fact a rule was written for, and `lastro check` looks at the m
 | `version` | an installed Python package | its version satisfies a comparison such as `>=2` |
 | `date` | an ISO date | that date has not passed |
 
-When an anchor breaks, every active rule tied to it drops to `under_review` with the reason in the note. When the anchor comes back, the rules stay under review. No anchor runs a command taken from a note: the vault accepts drafts from agents, so an anchor that executed its target would be code execution by data.
+When an anchor breaks, every active rule tied to it drops to `under_review` with the reason in the note. When the anchor comes back, the rules stay under review. A person who looks at a demoted rule and puts it back in force while the anchor is still broken is not overruled: the next check leaves that rule alone, until what the check finds changes again. No anchor runs a command taken from a note: the vault accepts drafts from agents, so an anchor that executed its target would be code execution by data.
 
 ## What reaches an agent
 

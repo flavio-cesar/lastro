@@ -792,6 +792,11 @@ class Store:
 
         `results` holds one {"name", "state", "detail"} per anchor. A rule that
         goes under review does not come back on its own when the anchor recovers.
+
+        A person may look at a demoted rule and put it back in force while the
+        anchor is still broken: "yes, it holds on the new machine too". That
+        answer stands. The next check leaves the rule alone, until what the
+        check finds changes again.
         """
         today = self.today()
         report = []
@@ -802,19 +807,27 @@ class Store:
                     raise GuardError(f"'{state}' is not an anchor state")
                 detail = guard.clean_text(result.get("detail", ""))
                 # Touch the note only when the verdict changed, so a routine check leaves no diff.
-                s.write(
+                changed = s.write(
                     "MATCH (a:Anchor {name: $name}) "
                     "WHERE coalesce(a.state, '') <> $state OR coalesce(a.detail, '') <> $detail "
                     "SET a.state = $state, a.checked_on = $today, "
-                    "a.detail = CASE WHEN $detail = '' THEN null ELSE $detail END",
+                    "a.detail = CASE WHEN $detail = '' THEN null ELSE $detail END "
+                    "RETURN a.name AS name",
                     {"name": result["name"], "state": state, "detail": detail, "today": today},
                 )
                 demoted: list[dict[str, Any]] = []
                 if state == "broken":
+                    # With nothing new found, a rule confirmed on or after the day the anchor broke
+                    # was confirmed by someone who knew. A date cut to a year or a month cannot say that.
                     demoted = s.write(
-                        "MATCH (r:Rule)-[:ANCHORED_ON]->(:Anchor {name: $name}) WHERE r.status = 'active' "
-                        "SET r.status = 'under_review', r.review_reason = $reason RETURN r.name AS name",
-                        {"name": result["name"], "reason": f"anchor {result['name']} broke on {today}: {detail}"},
+                        "MATCH (r:Rule)-[:ANCHORED_ON]->(a:Anchor {name: $name}) "
+                        "WHERE r.status = 'active' AND ($changed "
+                        "  OR size(toString(coalesce(r.confirmed_on, ''))) < 10 "
+                        "  OR toString(r.confirmed_on) < toString(coalesce(a.checked_on, $today))) "
+                        "SET r.status = 'under_review', "
+                        "r.review_reason = 'anchor ' + $name + ' broke on ' + toString(coalesce(a.checked_on, $today)) + ': ' + $detail "
+                        "RETURN r.name AS name",
+                        {"name": result["name"], "changed": bool(changed), "today": today, "detail": detail},
                     )
                 report.append({**result, "demoted": sorted(row["name"] for row in demoted)})
         return report

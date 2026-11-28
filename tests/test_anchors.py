@@ -68,6 +68,31 @@ def test_a_recovered_anchor_does_not_restore_the_rule(store, workspace):
     assert rule["status"] == "active" and "review_reason" not in rule
 
 
+def test_a_rule_a_person_confirmed_after_the_break_stays_in_force(store, workspace):
+    package = workspace / PACKAGE
+    original = package.read_text(encoding="utf-8")
+    anchors.check(store, workspace)
+    package.write_text(original.replace("pnpm@9.12.0", "npm@10.9.0"), encoding="utf-8")
+    assert anchors.check(store, workspace)[0]["demoted"] == ["install-with-pnpm"]
+
+    # "Yes, it still holds": by the command, or by editing `status` in the note.
+    store.promote("install-with-pnpm")
+    again = anchors.check(store, workspace)
+    assert again[0]["state"] == "broken" and again[0]["demoted"] == []
+    assert store.get_rule("install-with-pnpm")["status"] == "active"
+
+    note = store.vault / "Rule" / "install-with-pnpm.md"
+    assert store.send_to_review("install-with-pnpm", "looking again")["changed"] is True
+    note.write_bytes(note.read_bytes().replace(b"status: under_review", b"status: active"))
+    assert anchors.check(store, workspace)[0]["demoted"] == []
+    assert store.get_rule("install-with-pnpm")["status"] == "active"
+
+    # What the check finds changes again: the earlier answer was about another situation.
+    package.unlink()
+    gone = anchors.check(store, workspace)
+    assert gone[0]["detail"] == f"{PACKAGE} is missing" and gone[0]["demoted"] == ["install-with-pnpm"]
+
+
 def test_a_check_that_finds_nothing_new_leaves_the_notes_untouched(store, workspace):
     anchors.check(store, workspace)  # first verdict: unknown -> ok
     before = note_hashes(store.vault)

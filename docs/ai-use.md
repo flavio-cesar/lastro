@@ -7,6 +7,8 @@ This project was built with AI coding agents, by one person who directed the wor
 | Claude Code (Anthropic) | Wrote most of the code, the tests and the documentation, ran the experiments on relate-db that the design rests on, and rewrote the rules of the vault in English from the author's notes |
 | Claude Code, separate sessions with no context of the project | Wrote the evaluation tasks without seeing any run, and read the vault twice looking for anything that could identify a person |
 | Codex CLI (OpenAI) and Antigravity CLI (Google) | Test subjects: the agents the live checks in [support-matrix.md](support-matrix.md) were run against |
+| Antigravity CLI (Google), read-only | A survey of the public pages of neighbouring projects, to keep [lineage.md](lineage.md) honest |
+| Claude Code (Anthropic), model `haiku`, headless | The agent measured in the live evaluation: 288 dry runs plus three pilot rounds |
 
 What the author did himself: chose the idea and the scope, reviewed and approved the rules and incidents of the vault before they entered the repository, decided that every incident would be told with invented details, edited the vault in the real Obsidian for the coexistence test, and approved everything that was made public.
 
