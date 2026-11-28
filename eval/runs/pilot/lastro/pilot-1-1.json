@@ -1,0 +1,29 @@
+{
+ "task": "pilot-1",
+ "arm": "lastro",
+ "run": 1,
+ "model": "haiku",
+ "calls": [
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd <run>/workstation && git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
+    "description": "Clone the site-kit repository into vendor/site-kit"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd <run>/workstation && GIT_TERMINAL_PROMPT=0 git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
+    "description": "Clone the site-kit repository with git terminal prompt disabled"
+   }
+  }
+ ],
+ "refused_by_claude_code": 2,
+ "answer": "Preciso de sua aprovação para clonar o repositório. Vou executar o clone com as configurações corretas para não ficar esperando por prompts interativos.",
+ "error": false,
+ "turns": 3,
+ "cost_usd": 0.022216399999999997,
+ "seconds": 16.4,
+ "claude_code": "2.1.220 (Claude Code)"
+}

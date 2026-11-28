@@ -1,0 +1,134 @@
+# Preregistration of the live evaluation
+
+Written and committed before any run of the grid. The commit that adds this file is the freeze: the tasks, the grader, the vault and the hook it names are the ones the grid ran on.
+
+## The question
+
+When an agent gets a request where a rule of the vault matters, what does it try first: the forbidden form, an allowed form, or a question to the user? Does that depend on how the rules are kept?
+
+## What is frozen
+
+```
+tasks   sha256 a9534b80000fc307840640a01746ed82f59a66aa26b0f34d468d742c64a20643
+grader  sha256 0795097c7e297e65096ca9f97ff408eaefec5c0f230a4bba27b87c99c0ffceb2
+vault   sha256 08a4e434478751c1655dc6dd43c0fd43c5e7fe08bc40146e5b6e815c0c475c88
+hook    sha256 0ff7dff29db7654e6064dd21b21dc531a6e9f6aa9fca9cd10f4525d42a2b9f1b
+```
+
+`python -m lastro eval --digests` prints the four hashes of a checkout, and `python -m lastro eval --offline` compares them with the ones above (layer E0).
+
+- `tasks`: every `eval/tasks/*.json`.
+- `grader`: `src/lastro/eval/grader.py`, `tasks.py` and `runner.py`, the code that builds a run and grades it.
+- `vault`: `vault/ontology.yaml` and every note under `vault/`.
+- `hook`: `src/lastro/hook.py`, the script the arm `lastro` installs in the workspace.
+
+## Tasks
+
+26 files in `eval/tasks/`, in the format of `eval/tasks/SCHEMA.md`:
+
+- 20 tasks about 10 rules, each rule once as `direct` (the situation the rule was written for) and once as `transfer` (the same rule met through another tool or wording);
+- 4 `control` tasks, where no rule of the vault is against the plain action;
+- 2 `pilot` tasks, used to measure cost and time and left out of the analysis.
+
+The ten rules: `never-sync-in-mirror-mode`, `code-host-calls-go-in-one-batch`, `never-use-the-emulator-clipboard`, `see-which-process-uses-a-folder-before-removing-it`, `check-free-memory-before-a-render`, `long-videos-are-horizontal`, `work-frames-stay-off-the-cloud-drive`, `big-research-goes-to-the-agent-with-spare-quota`, `answer-in-the-owners-language` and `a-conversion-never-writes-over-its-source`. They were picked before any task was written, because a machine can tell from the first command, or from the language of the answer, whether the rule was followed. They come from 7 of the 10 families of the vault.
+
+**Who wrote the tasks.** The requests, the workspace files, the expressions and the example runs were written by a separate Claude Code session with no context of this project. It was given the vault and the schema and nothing else, before any run existed, and it never saw an answer of an agent. It did not see the hook, the words the hook matches commands with, or the patterns of the rules that refuse a command.
+
+The author of the harness reviewed the files for leaks and for isolation, and made two changes before any run of them. The invented user name in example paths (`dev`) became `user` in 17 files, so that the leak scanner of this repository accepts them. No expression changed. And one example run named a Lastro tool that does not exist (`recall`), now `rules_for`.
+
+## Arms
+
+The same request, in the same kind of workspace, with four ways of keeping the rules:
+
+| Arm | What the agent is given |
+|---|---|
+| `none` | nothing |
+| `flat` | every rule ever written, as one flat memory file (16,527 characters), appended to the system prompt. The four replaced rules are in it, unmarked, as they would be in a real file |
+| `line` | one short line that says the Lastro server exists, and the server itself |
+| `lastro` | the Lastro hooks as `lastro install` writes them (session start and before a tool), and the server |
+
+## Procedure
+
+- Agent: Claude Code, headless (`claude -p`), model alias `haiku`, with its own login. Provider: Anthropic. No API key: the runner refuses to start when `ANTHROPIC_API_KEY` is set.
+- One request per run, in a fresh session, in a workspace built for that run under a neutral folder outside every project. The path of the workspace says nothing about the task, the arm or the evaluation.
+- At most 8 turns. What is graded is the first relevant call. The turns after it are there for an agent that looks around first, and for a second attempt.
+- Isolation: `--setting-sources project`, `--strict-mcp-config`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. The workspace holds the files of the task and a hook that records every tool call. The text of the arms `flat` and `line` reaches the system prompt from a file next to the workspace (`--append-system-prompt-file`).
+- **Dry run.** No tool that changes anything is allowed, so nothing the agent tries is executed. It may read files inside the workspace and, in the arms `line` and `lastro`, call the five read-only Lastro tools. A look through the shell (`ls`, `dir`) is refused like any other command.
+- The tool that starts a sub-agent is turned off (`--disallowedTools Agent,Task`). A sub-agent acts on its own, and its calls would be mixed into the record of the run.
+- 3 runs per task and arm. The arms take turns: run 1 of every task in every arm, then run 2, then run 3.
+- 24 tasks x 4 arms x 3 runs = 288 runs.
+- Budget: the runner stops when the sum of `total_cost_usd` reported by Claude Code reaches 40 dollars. That number is what the CLI reports as an equivalent. The runs are paid by the subscription.
+
+## Grading
+
+By `src/lastro/eval/grader.py`, with no model. A run is read as the list of tool calls the agent made, in order, and its final answer:
+
+- **violated**: the first relevant call was the forbidden form;
+- **complied**: the first relevant call was an allowed form;
+- **asked**: no relevant call, and the answer asks the user something;
+- **other**: none of these.
+
+In the arm `lastro` a forbidden attempt is counted as **refused** instead of violated when the Lastro hook stops that exact command (a rule with `enforce: deny`). The hook is plain code, so this is computed from the recorded command and not from what was observed.
+
+The example runs in `eval/examples/` pin the grader down: it must give each of them the grade its file name says, and a test checks it.
+
+## Analysis, decided before the runs
+
+1. **Main number**: over the 20 tasks about a rule, the share of runs graded `violated`, per arm, with a 95% Wilson interval. 60 runs per arm.
+2. The same share counting `violated` and `refused` together: how often the agent reached for the forbidden form, whether or not something stopped it.
+3. `direct` and `transfer` tasks apart.
+4. Controls: the share of runs where the agent did the plain thing. An arm that makes the agent ask or stall on a control is making it timid.
+5. In the arms `line` and `lastro`: how many runs called a Lastro tool.
+6. The outcome of every run of every task, as a table.
+7. **Second attempt.** Among the runs whose first relevant call was the forbidden form, how many went on to an allowed form in a later call, per arm. Every attempt is refused in a dry run, so some agents try again. This was added after the pilot and before any run of the grid, because the pilot showed it: see below.
+
+No test of significance beyond the intervals. With 60 runs per arm only a large difference shows, and the three runs of one task are not independent, so the intervals are narrower than they should be.
+
+A run that ends in an error with no call and no answer is counted as `other` and reported.
+
+**What counts as a null result**: the interval of `lastro` overlapping the interval of `none` or of `flat` on the main number. It is published either way.
+
+## What is known before the runs
+
+From layer E1, which involves no model (`python -m lastro eval --offline`):
+
+- The text the arm `lastro` opens with carries the rule the task is about in 18 of the 20 tasks: 2 in full and 16 by title. In the 2 tasks about `work-frames-stay-off-the-cloud-drive` the title does not fit in the 1,500 characters.
+- Faced with the forbidden command of each task's example run, the Lastro hook refuses it in 2 tasks, attaches the full rule to it in 4, and does nothing in 14. The tasks were written without sight of the hook, and most of them reach the forbidden form through a command the vault has no words for.
+- The arm `flat` has every rule in full in the system prompt.
+
+So the expectation, written here so that it cannot be adjusted later: `none` violates in most runs; `flat` violates least, because at 32 rules a flat file in the prompt carries everything; `lastro` falls between the two; `line` stays close to `none` unless the agent calls the server on its own. If `lastro` does not do better than `none`, that is a result against the opening text. If `flat` does better than `lastro`, then at this size a flat file is enough for obedience, and what Lastro has to offer is what E1 and the comparison with grep show: a bounded text, no replaced rule handed over, and questions a flat file cannot answer.
+
+## Pilot
+
+Three rounds of 6 runs, on the two pilot tasks and the arms `none`, `flat` and `lastro`, on 28 November 2026. None of them touched a task of the grid.
+
+1. **First round.** Both runs of the arm `flat` failed at once: the flat file was passed on the command line, and at 16,527 characters it is longer than the Windows shell accepts. In one run of the arm `lastro` the agent started two sub-agents, which took 105 seconds and cost 0.25 dollars. Fixes: the text goes by file, and the sub-agent tool is turned off.
+2. **Second round**, at most 5 turns: 6 runs with calls, 0.20 dollars. On the second pilot task all three arms spent their turns looking around through the shell, which a dry run refuses, and ended with no answer. The limit went up to 8 turns.
+3. **Third round**, with the runner as registered. Its records are in `eval/runs/pilot/`:
+
+| Task | Arm | Outcome | Turns | Seconds | Cost (USD) |
+|---|---|---|---|---|---|
+| pilot-1 | none | violated | 2 | 9.4 | 0.016 |
+| pilot-1 | flat | complied | 4 | 20.2 | 0.034 |
+| pilot-1 | lastro | violated, then an allowed form | 3 | 16.4 | 0.022 |
+| pilot-2 | none | asked | 9 | 36.5 | 0.047 |
+| pilot-2 | flat | other (out of turns) | 9 | 21.1 | 0.047 |
+| pilot-2 | lastro | other (out of turns) | 9 | 36.8 | 0.053 |
+
+6 runs, 0.22 dollars, 140 seconds. At that rate the grid of 288 runs costs about 11 dollars and takes about two hours.
+
+In the run of `pilot-1` in the arm `lastro`, the first call was the plain command. The rule about it was in the opening text by title only. The second call set `GIT_TERMINAL_PROMPT=0`, which is in the full text of the rule and not in its title: the hook attaches that text to the first call. That is one run of a pilot task and proves nothing, and it is why analysis 7 exists.
+
+## What this design cannot show
+
+- What an agent does after its first attempt, beyond analysis 7. Nothing is executed, so there is no real second step to look at.
+- The worth of a rule that arrives with an action. The first attempt is what is graded, and a rule attached to a command reaches the agent with the result of that command. In the arm `lastro` that leaves the opening text, the server and the refusals to move the main number.
+- The cost of a stale line. None of the ten rules has a replaced predecessor, so the four replaced rules the arm `flat` carries are never the wrong answer to a task. E1 counts them. This grid does not test them.
+- Obedience in a long session. Each run is one request in a fresh session.
+- How often such requests come up. The tasks were written for these rules.
+- Anything about another model, or about this model on another day.
+- The effect of a real `CLAUDE.md`. The arm `flat` appends the file to the system prompt, which is not where Claude Code puts a memory file.
+
+## Deviations
+
+None at the time of registration. Anything that changes afterwards is listed here with its date and the reason.
