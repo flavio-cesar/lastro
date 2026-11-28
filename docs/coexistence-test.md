@@ -2,7 +2,7 @@
 
 Lastro keeps its rules in a Relate Markdown vault, and a person opens the same folder in Obsidian. This page records what was done to find out whether the two can share it, what broke, and what Lastro does when it breaks.
 
-The scripted part is done and can be repeated with two commands. The parts that need the real Obsidian application, Linux and other agents are listed under "Not tested yet". Nothing on this page is a claim about those.
+The scripted part can be repeated with two commands. One session was done by hand in the real Obsidian. What still needs macOS, a full run on Linux and other agents is listed under "Not tested yet", and nothing on this page is a claim about those.
 
 ## Setup
 
@@ -12,6 +12,7 @@ The scripted part is done and can be repeated with two commands. The parts that 
 | Machine | Windows 11, Python 3.10.11 |
 | Relate | relate-db 1.4.0 (Python), Markdown snapshot format |
 | MCP SDK | mcp 2.3.0 |
+| Obsidian | 1.15.1 (installer 1.12.7), used for the session by hand |
 | Vault | the example vault of this repository: 17 notes, 5 of them rules |
 
 How Lastro uses the vault: one process at a time opens it, does one thing, saves and closes (`src/lastro/store.py`). Between two operations the store is closed and the notes are ordinary files.
@@ -49,9 +50,33 @@ python tests/coexistence/run_faults.py
 | A second program opens the vault during a save | A reader with `read_only=True` opens the moment the checkpoint journal appears. | The writer's save fails with an I/O error. | warning `second-opener`, with the time | nothing to repair: Lastro had already saved again | 18 expected, 18 found |
 | A note comes back with CRLF while a write is unsaved | Same as the first, but the change is only the line endings. | Same refusal. | error `blocked` and warning `crlf` | converts the line endings in place and opens the vault | 17 expected, 17 found |
 
+### A session in the real Obsidian: 17 of 17 checks
+
+```
+python tests/coexistence/obsidian_session.py prepare
+python tests/coexistence/obsidian_session.py verify FOLDER
+```
+
+`prepare` copies the example vault to a throwaway folder and records its state. A person then opened that folder as a vault in Obsidian 1.15.1 and made five edits in the Properties panel: changed `severity` on one rule, changed `title` on another, changed `status` on a third, added `valid_until` as a date property to a fourth, and changed the `title` of the anchor note. Obsidian was closed and `verify` ran.
+
+Result: 17 of 17. The vault opened, every relationship was still there and none appeared, the five edits were in the graph, the node counts were unchanged, and `lastro doctor` reported a healthy vault. Lastro then wrote into three of the notes Obsidian had touched (an anchor check, a rule sent to review, a rule superseded) and all three writes worked.
+
+What Obsidian did to the files:
+
+- It saved with LF line endings and no byte order mark.
+- It left the relationship lists as they were: `- "[[Tool/git]]"` stayed exactly that.
+- It kept the order of the existing properties and put the new one at the end of the frontmatter, after the relationships.
+- It wrote the date without quotes (`valid_until: 2027-03-29`) and recorded the type in `.obsidian/types.json`. Relate read it as text.
+- It rewrote one value that holds double quotes, from a double-quoted string with escapes to a single-quoted one. Relate read the same value.
+- Its `.obsidian` folder (five files) did not become a note or a node.
+
+When Lastro later writes to a note Obsidian edited, Relate saves the whole note in its own layout again: properties in alphabetical order, its own quoting. The three notes Lastro did not write to stayed byte for byte as Obsidian left them.
+
+This was one session with five edits. It does not cover every property type (a checkbox and a list were not tried) or Obsidian left open while Lastro writes.
+
 ### Automated tests
 
-`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 28 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run.
+`tests/test_doctor.py`, `tests/test_repair.py` and `tests/test_coexistence.py` hold 28 tests on the same ground, with more cases: a note changed by both sides, a note removed by hand, a note created by hand, no earlier copy to restore from, an edit that breaks the vault by itself, a dry run. The whole suite (119 tests) passed in CI on Ubuntu and Windows, with Python 3.10 and 3.13, on the same day.
 
 ### One live agent
 
@@ -84,12 +109,12 @@ Each line was measured on a throwaway copy of the example vault.
 
 | What | Why it matters | How it will be checked |
 |---|---|---|
-| Editing five properties in the Properties panel of the real Obsidian | Obsidian rewrites the frontmatter its own way. The relationships must survive it. | `python tests/coexistence/obsidian_session.py prepare`, the edits by hand, then `verify` |
-| Obsidian creating its `.obsidian` folder in the vault | A folder made by hand was ignored. The real one holds more files. | same session |
-| The same runs on Linux | Paths, file locking and line endings differ. | `sh tools/linux_check.sh` in a clone, and the CI workflow |
+| The 20 rounds and the three faults on Linux | The test suite passed on Ubuntu in CI. The two scripts above have only run on Windows. | `sh tools/linux_check.sh` in a clone |
+| Anything on macOS | relate-db ships a macOS build that was never run here. | the manual macOS job of the CI workflow |
+| A checkbox or a list added in Obsidian's Properties panel | Scripted edits show that a checkbox in a property declared as text breaks later writes. The real panel was not tried with one. | another `obsidian_session.py` run with the optional sixth edit |
 | Codex and Antigravity calling the MCP server | Claude Code is the only agent tested live so far. | one call to `rules_for` from each, with the server passed to that run only |
 | Obsidian left open on the vault for hours, with sync plugins | File watchers and sync tools write on their own schedule. | not planned for the first version |
 
 The session script was itself tested with edits made by a script: it accepts a vault that survived and it notices a relationship that went missing.
 
-Until the first two rows are done, read "a person edits the note" on this page as "a script edits the note the way an editor would".
+In the twenty rounds and the three faults, "a person edits the note" means a script edits the note the way an editor would. Only the session above used Obsidian itself.

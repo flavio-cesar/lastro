@@ -21,6 +21,11 @@ vault/index.md
 vault/log.md
 vault/*/index.md
 
+# What Obsidian creates when someone opens the vault: window layout, property
+# types, trash. Relate ignores these folders.
+vault/.obsidian/
+vault/.trash/
+
 # Local agent settings and editor noise
 .claude/settings.local.json
 .DS_Store
