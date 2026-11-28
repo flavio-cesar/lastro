@@ -79,10 +79,8 @@ def test_what_the_project_already_had_is_kept_and_survives_uninstall(tmp_path):
 def test_uninstall_removes_the_files_that_held_only_lastro(tmp_path):
     install.install(tmp_path)
     install.uninstall(tmp_path)
-    left = files(tmp_path)
-    assert not [name for name in left if name.endswith((".md", ".py"))]
-    for name, data in left.items():
-        assert b"lastro" not in data, name
+    # A project that had nothing ends up with nothing: no empty settings file, no empty folder.
+    assert files(tmp_path) == {} and list(tmp_path.iterdir()) == []
 
 
 def test_nothing_is_ever_written_to_a_home_or_agent_configuration_folder(tmp_path, monkeypatch):

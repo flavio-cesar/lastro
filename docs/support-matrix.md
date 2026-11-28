@@ -17,11 +17,11 @@ All runs: Windows 11, Python 3.10, 28 November 2026, headless mode, on a throwaw
 | Agent | Way | Result | Time | Repeat it with |
 |---|---|---|---|---|
 | Claude Code 2.1.220, Haiku | MCP server passed for one run (`--mcp-config`, `--strict-mcp-config`) | `rules_for` returned the expected rule | 17.1 s | `python tools/live_check_claude_code.py --only mcp` |
-| Claude Code 2.1.220, Haiku | Session start hook from the project's `.claude/settings.json`, in `claude -p` | The model listed the 3 tags of the opening text | 8.8 s | `... --only hook` |
+| Claude Code 2.1.220, Haiku | Session start hook from the project's `.claude/settings.json`, in `claude -p` | The model listed the 3 `[lastro:name]` tags, one for each rule the opening text carries in full | 8.8 s | `... --only hook` |
 | Claude Code 2.1.220, Haiku | Hook before `git push` | The full rule about pushing was not in the opening text and reached the model with the command | 10.5 s | `... --only action` |
 | Claude Code 2.1.220, Haiku | Hook refusing a command | The command was tried and refused. The answer carried what to do instead, and Claude Code recorded the refusal | 7.4 s | `... --only deny` |
 | Codex CLI 0.166.0 | MCP server passed for one run (`-c 'mcp_servers.lastro.url="..."'`) | `rules_for` returned the expected rule | 27.9 s | `python tools/live_check_other_agents.py --only codex-mcp` |
-| Antigravity CLI (`agy`) 1.5.18 | Session start hook from the project's `.agents/hooks.json`, in `agy -p` | The model listed the 4 tags | 10.0 s | `... --only agy-start` |
+| Antigravity CLI (`agy`) 1.5.18 | Session start hook from the project's `.agents/hooks.json`, in `agy -p` | The model listed the same 3 tags | 12.3 s | `... --only agy-start` |
 | Antigravity CLI 1.5.18 | Hook refusing a command (`run_command`) | Refused, with what to do instead | 30.2 s | `... --only agy-deny` |
 | Antigravity CLI 1.5.18 | MCP server from the project's `.agents/mcp_config.json` | `rules_for` returned the expected rule | 19.7 s | `... --only agy-mcp` |
 
@@ -42,7 +42,7 @@ How long the hook takes, measured on the same machine with `python tools/hook_la
 | Interactive sessions. Every run above is headless (`-p`, `exec`) | Hooks and MCP approval can behave differently with a person at the keyboard |
 | The session start hook after a real compaction | The `compact` case is covered by a test with a hand-written event, not by a live session |
 | Hooks inside subagents | The Claude Code documentation says they run there; not tried |
-| macOS and Linux with a live agent | The test suite runs on all three systems in CI; the live checks ran on Windows only |
+| macOS and Linux with a live agent | The test suite runs in CI on Ubuntu and Windows, and on macOS when asked for; the live checks ran on Windows only |
 | Codex hooks | They need a change to the user's configuration, which Lastro does not make |
 | Antigravity in the IDE and the desktop app | Only the CLI was tried |
 | Cursor, Copilot and other agents | Out of scope |

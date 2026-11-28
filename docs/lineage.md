@@ -1,6 +1,6 @@
 # Where Lastro comes from
 
-Lastro did not start from nothing. This page names the work it stands next to, what each one does, and what Lastro does differently. Everything about other projects is what their public pages said on 27 November 2026.
+This page names the work Lastro stands next to, what each one does, and what Lastro does differently. Everything about other projects is what their public pages said on 27 November 2026.
 
 ## From Neo4j
 
@@ -11,18 +11,18 @@ Lastro did not start from nothing. This page names the work it stands next to, w
 
 - **ToldOnce** ([wenizmohamed/toldonce](https://github.com/wenizmohamed/toldonce)). A correction becomes a lesson tied to a project, a tool and a task, with `SUPERSEDES` and `CONTRADICTS`, in a single `.rl` file, delivered when the user types a prompt. Scope, replacement and contradiction for agent lessons on Relate were there first.
 - **faildex** ([dtype2100/faildex](https://github.com/dtype2100/faildex)). Failures that keep coming back are read out of agent logs. Its authors measured a warning before the command against no warning and published that it changed nothing on the first attempt. That result is why Lastro refuses a command when a rule can be checked by a machine, instead of only warning.
-- **whygraph** ([joshka0/whygraph](https://github.com/joshka0/whygraph)). Design decisions tied to code and history. Its authors found that an installed skill was not consulted and that one short rule in the instruction file is what triggers the lookup. Lastro's one line for `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` follows that finding. Its evaluation with a real agent, a control and published ablations set the bar for honesty here.
+- **whygraph** ([joshka0/whygraph](https://github.com/joshka0/whygraph)). Design decisions tied to code and history. Its authors found that an installed skill was not consulted and that one short rule in the instruction file is what triggers the lookup. Lastro's one line for `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` follows that finding. Its evaluation, with a real agent, a control and published ablations, is the model for the evaluation design here.
 - **Precedent** ([ZNLong2203/precedent](https://github.com/ZNLong2203/precedent)). A citation graph of Relate's own design records, where a clause stops holding when a later record reverses it.
 
 ## What Lastro adds
 
-None of the following is new on its own. The combination is what this project is about.
+Each item below exists elsewhere in some form. Lastro puts them together.
 
 - **A rule knows what it depends on.** An anchor is a file, a program, a version or a date. When it changes, the rule drops to review with the reason. In the projects above a rule stops holding when a person or a model says so.
 - **The incident is a note.** A rule points at what went wrong, in enough detail to judge a year later whether it still applies, and a family counts how often that kind of mistake came back.
 - **The store is a folder a person edits.** The vault is a Relate Markdown store and an Obsidian vault at once. Promoting a rule is changing one property in a note.
 - **Only a person changes what is in force.** Agents draft. There is no tool that promotes.
-- **The evaluation publishes what did not work**, next to what did.
+- **The evaluation reports what showed no effect**, in the same tables as what did.
 
 ## What Lastro does not do
 

@@ -78,6 +78,22 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
+def _leave(path: Path, data: dict[str, Any]) -> None:
+    """Write what is left of a settings file. When only empty containers are left, the file goes."""
+    if any(value not in ({}, [], None, "") for value in data.values()):
+        _write_json(path, data)
+    elif path.is_file():
+        path.unlink()
+
+
+def _drop_if_empty(*folders: Path) -> None:
+    for folder in folders:
+        try:
+            folder.rmdir()  # only an empty folder goes
+        except OSError:
+            pass
+
+
 def _is_ours(entry: Any) -> bool:
     return HOOK_NAME in json.dumps(entry)
 
@@ -176,16 +192,17 @@ def _uninstall_claude(project: Path) -> list[str]:
     if changed:
         if not hooks:
             settings.pop("hooks", None)
-        _write_json(settings_path, settings)
+        _leave(settings_path, settings)
         done.append("took the Lastro hooks out of .claude/settings.json")
     mcp_path = project / ".mcp.json"
     mcp = _read_json(mcp_path)
     if "lastro" in mcp.get("mcpServers", {}):
         del mcp["mcpServers"]["lastro"]
-        _write_json(mcp_path, mcp)
+        _leave(mcp_path, mcp)
         done.append("took the lastro server out of .mcp.json")
     if _drop_block(project / "CLAUDE.md"):
         done.append("took the Lastro line out of CLAUDE.md")
+    _drop_if_empty(project / ".claude" / "hooks", project / ".claude")
     return done
 
 
@@ -255,10 +272,11 @@ def _uninstall_agy(project: Path) -> list[str]:
         holder = data.get(key, {}) if key else data
         if "lastro" in holder:
             del holder["lastro"]
-            _write_json(path, data)
+            _leave(path, data)
             done.append(f"took the lastro {what} out of .agents/{name}")
     if _drop_block(project / "GEMINI.md"):
         done.append("took the Lastro line out of GEMINI.md")
+    _drop_if_empty(project / ".agents" / "hooks", project / ".agents")
     return done
 
 
@@ -284,6 +302,10 @@ def install(
 
 
 def uninstall(folder: str | Path, agents: list[str] | tuple[str, ...] = ()) -> dict[str, list[str]]:
-    """Take out exactly what `install` put in. Other hooks, servers and text are left alone."""
+    """Take out exactly what `install` put in. Other hooks, servers and text are left alone.
+
+    A settings file or a folder that held nothing but Lastro is removed, so a
+    project that had none of them ends up with none of them.
+    """
     project = _project(folder)
     return {name: _UNINSTALL[name](project) for name in _agents(agents)}

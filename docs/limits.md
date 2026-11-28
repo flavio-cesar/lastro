@@ -12,14 +12,14 @@ What Lastro does not do, what was not tested, and what its numbers do not show.
 ## Delivery
 
 - **A rule that arrives with an action is too late for that action.** Claude Code hands the text a hook attaches to a tool call over with the result of the tool. Only a rule with `enforce: deny` stops a command. That is why the session opens with the other rules listed by title.
-- **The opening text has 1,500 characters, and that is already tight.** In the vault that ships, the example project has 23 rules in force: 3 hold everywhere and come in full, 12 of the other 20 fit as a title, and 8 are only counted in a last line. The least severe titles are the ones left out. The agent learns of those rules by asking the server or when their action comes. The evaluation counts what this costs: see the delivery table in [evaluation.md](evaluation.md).
-- **The hook recognises command lines, not intentions.** It matches the words in the `match` property against the command, sees through `bash -c "..."` and quoted arguments, and does not follow scripts, aliases or variables. A tool that is not driven from a shell has no words to match.
-- **A refusal is a safety net, not a sandbox.**
+- **The opening text is limited to 1,500 characters.** In the vault that ships, the example project has 23 rules in force: 3 hold everywhere and come in full, 12 of the other 20 fit as a title, and 8 are only counted in a last line. The least severe titles are the ones left out. The agent learns of those rules by asking the server or when their action comes. The evaluation counts what this costs: see the delivery table in [evaluation.md](evaluation.md).
+- **The hook recognises command lines, not intentions.** It matches the words in the `match` property against the command, sees through `bash -c "..."` and quoted arguments, and does not follow scripts, aliases or variables. A tool that is not driven from a shell has no words to match. Measured on the 20 evaluation tasks, which were written without sight of the hook: it recognised the forbidden command of the example run in 6 and did nothing in 14.
+- **A refusal is a safety net, not a sandbox.** It stops the usual form of a command line. A script, an alias or a variable hides the command from it.
 - **Delivery by action exists for Claude Code only.** Antigravity cannot attach text to a tool call, and Codex loads hooks only from the user's configuration, which Lastro does not touch. See [support-matrix.md](support-matrix.md).
 
 ## Relate
 
-- **One program at a time.** On relate-db 1.4.0 a second process that opens a Markdown store during a save makes the save fail. Lastro is built around that: everything goes through one owner. Opening the vault with another program while Lastro works is not supported; `lastro explore` makes a copy for that.
+- **One program at a time.** On relate-db 1.4.0 a second process that opens a Markdown store during a save makes the save fail. Lastro is built around that: everything goes through one owner. Opening the vault with Relate's own tools, or with another program built on Relate, while Lastro works is not supported; `lastro explore` makes a copy for that. Editing notes in Obsidian is fine: it never opens the store.
 - **A note edited while a write is unsaved blocks the vault** until `lastro repair` runs. Lastro saves before it closes, so this takes a crash at the wrong moment. It was provoked on purpose and repaired in the tests, and not seen in normal use.
 - **A handful of edits are not forgiving.** A number or a checkbox in a text property, or a section heading typed twice, breaks writes or the open. `lastro doctor` names the note and the fix. [coexistence-test.md](coexistence-test.md) has the list.
 - **The engine is pinned.** `relate-db==1.4.0`. Relate is young and its format may change.
@@ -42,6 +42,6 @@ See [evaluation.md](evaluation.md) for the design. In short:
 
 ## Platforms
 
-- The test suite runs on Windows, Linux and macOS in CI, on Python 3.10 and 3.13.
+- The test suite runs in CI on Ubuntu and Windows at every push, with Python 3.10 and 3.13, and on macOS when asked for.
 - The live checks with agents ran on Windows only.
 - The session in the real Obsidian was one session, on Windows, with Obsidian 1.15.1 and no plugins.
