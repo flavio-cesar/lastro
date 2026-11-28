@@ -8,6 +8,16 @@ Lastro ties every rule to what backs it: the incident that created it, where it 
 
 *Lastro* is Portuguese for ballast, the weight that keeps a ship steady, and for the backing behind a claim.
 
+What that looks like: the example machine goes from 16 GB of memory to 32, and `lastro check` prints
+
+```
+broken   the-workstation-has-16-gb  (file: sandbox/workstation/machine.json): sandbox/workstation/machine.json no longer contains "memory_gb": 16
+         sent to review: check-free-memory-before-a-render
+         sent to review: two-agent-tabs-per-browser
+```
+
+Two rules written for the old machine stop counting as in force, with the reason in each note, and wait for a person. `python -m lastro demo --shipped` does exactly this on a temporary copy.
+
 ## Use case
 
 One person, one workstation, three coding agents (Claude Code, Codex and Antigravity). Every correction, such as "never mirror-sync that folder" or "check free memory before a render", ends up as a line in a memory file. A year later the file has hundreds of lines. Some were written for a machine that has since been upgraded. Some were replaced by a newer line that sits right next to the old one. Two of them say opposite things.
@@ -70,11 +80,11 @@ What Lastro uses from Relate:
 | `ontology.yaml`: keys, property types and the two ends of each relationship | `vault/ontology.yaml` |
 | Markdown snapshot with body properties, so a rule reads like a document | `rule`, `why`, `how_to_apply` and `what_happened` are sections of the note |
 | The embedded engine from Python (`relate-db`), opened and closed around every operation | `src/lastro/store.py`, the only module that opens the store |
-| Cypher path queries: variable-length paths, `EXISTS { }` subqueries, comprehensions over `nodes(path)` | `queries/*.cypher` |
+| Cypher over typed relationships: a variable-length path (`SUPERSEDES*1..`), `EXISTS { }` subqueries, comprehensions over `nodes(path)`, scopes that meet on three kinds of link | `queries/*.cypher` |
 | Explicit transactions: a batch of writes lands whole or not at all, and a read-only query is rolled back | `Store.batch()`, the `cypher_readonly` tool |
 | Relate's own command line and MCP server, on a copy of the vault | `python -m lastro explore` |
 
-### Six named path queries
+### Six named queries over the graph
 
 Each one answers a question that takes links, not words. They are Cypher files in `queries/`, with their parameters documented at the top, and `python -m lastro query` lists them.
 
@@ -241,7 +251,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-259 tests, about two minutes on Linux and a few more on Windows. CI runs them on Ubuntu and Windows with Python 3.10 and 3.13, and on macOS on request.
+260 tests, about two minutes on Linux and four on Windows. CI runs them on Ubuntu and Windows with Python 3.10 and 3.13, and on macOS on request.
 
 ## Where the data lives
 
@@ -295,7 +305,7 @@ Lastro also has a hook before each command. Faced with the forbidden command of 
 
 Read by the rules written down before the runs:
 
-- **The main number is a null result.** The interval of `lastro` overlaps the interval of `none` and the interval of `flat`, and that was the registered criterion. The share of violations in the `lastro` arm was about half the others, on 60 runs per arm that come from 20 tasks. That is not enough to rule out chance.
+- **The main number is a null result.** The interval of `lastro` overlaps the interval of `none` and the interval of `flat`, and that was the registered criterion. The count was lower in the `lastro` arm (8 of 60, against 14 to 16), on 60 runs per arm that come from only 20 tasks. That is not enough to rule out chance, and it is reported as null.
 - **Most of what was expected was wrong.** The preregistration expected `none` to violate in most runs and `flat` to violate least. With no rule at all the agent violated in 27% of the runs and asked first in 26 of 60. `flat` did not violate least.
 - **No rule refused a command.** In the `lastro` arm no first attempt was a command one of the three `deny` rules covers.
 - **Six violations in every arm come from one rule.** The two tasks about handing large research to another agent were violated in all 24 runs. Nothing any arm said kept the agent from searching the web itself.
@@ -306,6 +316,12 @@ Read by the rules written down before the runs:
 `python -m lastro eval --offline --tasks` prints the outcome of every run of every task. The 288 records are in `eval/runs/haiku/`. The cost Claude Code reports for them is 5.07 dollars, paid by the subscription.
 
 [docs/evaluation.md](docs/evaluation.md) has the design, how to read each table and what none of this shows.
+
+### Fair questions
+
+- **A flat index of titles reached the agent in 20 of 20 tasks. Why not just that?** At 32 rules it is a fair choice, and the table says so. It cannot say which of its lines was replaced, which two contradict each other or which depend on something that changed, and it grows with every rule: 13,425 characters at 300.
+- **What does Relate do here that a YAML file and a script would not?** The store is checked against an ontology on every open. The questions are Cypher over typed relationships, not code that walks lists. And the same folder opens in Obsidian as linked notes. The hook reads a file because of the one-opener limit, and that file is the output of two queries.
+- **Is a refused attempt the same as a violation?** It is what the agent reached for first, with nothing at stake. It says nothing about what the agent would do next.
 
 ## Limits
 

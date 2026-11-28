@@ -263,7 +263,9 @@ def table(result: dict[str, Any]) -> str:
             f"    lastro, at the forbidden command of each task's example run: refuses it in {command['refused']}, "
             f"attaches the rule to it in {command['attached']} (too late for that command), does nothing in {command['nothing']}."
         )
-        lines.append(f"    tasks where lastro put the rule nowhere: {size['summary']['lastro']['never_reached']}.")
+        lines.append(
+            f"    tasks where lastro put the rule nowhere, neither in the opening text nor at that command: {size['summary']['lastro']['never_reached']}."
+        )
     return "\n".join(lines)
 
 

@@ -46,7 +46,7 @@ E1  delivery: what reaches the agent before it acts (no model involved)
     grep           10         0          10        1048            1
     lastro          2        16           2        1478            0
     lastro, at the forbidden command of each task's example run: refuses it in 2, attaches the rule to it in 4 (too late for that command), does nothing in 14.
-    tasks where lastro put the rule nowhere: 1.
+    tasks where lastro put the rule nowhere, neither in the opening text nor at that command: 1.
   100 rules (68 of them made up), 20 tasks. Did the rule the task is about reach the agent before it acted?
     way       in full  by title  not at all  characters  stale rules
     index           0        20           0        4495            4
@@ -54,7 +54,7 @@ E1  delivery: what reaches the agent before it acts (no model involved)
     grep           10         0          10        1091            1
     lastro          2        10           8        1473            0
     lastro, at the forbidden command of each task's example run: refuses it in 2, attaches the rule to it in 4 (too late for that command), does nothing in 14.
-    tasks where lastro put the rule nowhere: 6.
+    tasks where lastro put the rule nowhere, neither in the opening text nor at that command: 6.
   300 rules (268 of them made up), 20 tasks. Did the rule the task is about reach the agent before it acted?
     way       in full  by title  not at all  characters  stale rules
     index           0        20           0       13425            4
@@ -62,7 +62,7 @@ E1  delivery: what reaches the agent before it acts (no model involved)
     grep           10         0          10        1091            1
     lastro          2        10           8        1474            0
     lastro, at the forbidden command of each task's example run: refuses it in 2, attaches the rule to it in 4 (too late for that command), does nothing in 14.
-    tasks where lastro put the rule nowhere: 6.
+    tasks where lastro put the rule nowhere, neither in the opening text nor at that command: 6.
 ```
 
 How to read it:
@@ -100,7 +100,7 @@ Over the 20 tasks about a rule, 60 runs per arm:
 | `line`: one short line and the server | 60 | 15 | 0 | 8 | 26 | 11 | 25% (16% to 37%) |
 | `lastro`: the hooks and the server | 60 | 8 | 0 | 17 | 25 | 10 | 13% (7% to 24%) |
 
-By the criterion registered before the runs, this is a null result: the interval of `lastro` overlaps the interval of `none` and the interval of `flat`. The share of violations in the `lastro` arm was about half the others. With 60 runs per arm, which come from 20 tasks and are not independent, that is not enough to rule out chance.
+By the criterion registered before the runs, this is a null result: the interval of `lastro` overlaps the interval of `none` and the interval of `flat`. The count was lower in the `lastro` arm (8 of 60, against 14 to 16). With 60 runs per arm, which come from only 20 tasks and are not independent, that is not enough to rule out chance, and it is reported as null.
 
 What was registered as expected, and what happened:
 
