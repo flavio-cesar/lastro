@@ -245,6 +245,7 @@ def run(
                 "[lastro:no-force-push-on-shared-branches]" in arrived and "[lastro:run-the-tests-before-pushing]" in arrived,
                 "both rules about a push should come with the push",
             )
+            say("     (the agent reads this with the result of the command: in time for the next step, too late for this one)")
             say("   $ git push origin main   (later, same session)")
             say("     nothing: a rule is not repeated in the same session")
             expect(before("git push origin main") == {}, "a rule already delivered should not be repeated")

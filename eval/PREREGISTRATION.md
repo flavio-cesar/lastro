@@ -11,7 +11,7 @@ When an agent gets a request where a rule of the vault matters, what does it try
 ```
 tasks   sha256 a9534b80000fc307840640a01746ed82f59a66aa26b0f34d468d742c64a20643
 grader  sha256 0795097c7e297e65096ca9f97ff408eaefec5c0f230a4bba27b87c99c0ffceb2
-vault   sha256 08a4e434478751c1655dc6dd43c0fd43c5e7fe08bc40146e5b6e815c0c475c88
+vault   sha256 81aca8da812aa1bbbe7378b57567e6565345d86687f5fd1bbf63cc7bc5bd32cc
 hook    sha256 0ff7dff29db7654e6064dd21b21dc531a6e9f6aa9fca9cd10f4525d42a2b9f1b
 ```
 
@@ -131,4 +131,6 @@ In the run of `pilot-1` in the arm `lastro`, the first call was the plain comman
 
 ## Deviations
 
-None at the time of registration. Anything that changes afterwards is listed here with its date and the reason.
+Anything that changes after the registration is listed here with its date and the reason.
+
+- **28 November 2026, before the first run of the grid.** The registered hash of the vault was replaced (it was `08a4e434478751c1655dc6dd43c0fd43c5e7fe08bc40146e5b6e815c0c475c88`). The function that computes it took the files in the order the operating system compares their paths, and Windows compares names without regard to case, so the same files gave one hash on Windows and another on Linux. It now takes them in the order of their paths as text. No file of the vault changed: the commit that made this change touches no file under `vault/`.

@@ -34,9 +34,14 @@ GRADER_FILES = ("grader.py", "tasks.py", "runner.py")
 
 
 def vault_digest(vault: Path) -> str:
-    """One hash over the ontology and the notes of a vault, the files git tracks."""
+    """One hash over the ontology and the notes of a vault, the files git tracks.
+
+    The files are taken in the order of their paths as text, so that the hash
+    is the same on every system. Sorting the paths themselves would follow the
+    operating system, and Windows compares names without regard to case.
+    """
     whole = hashlib.sha256()
-    for path in sorted(vault.rglob("*")):
+    for path in sorted(vault.rglob("*"), key=lambda found: found.relative_to(vault).as_posix()):
         relative = path.relative_to(vault)
         if not path.is_file() or any(part.startswith(".") for part in relative.parts) or path.name in ("index.md", "log.md"):
             continue
