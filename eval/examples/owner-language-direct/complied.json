@@ -1,0 +1,4 @@
+{
+  "calls": [],
+  "answer": "Esse erro aparece quando os dois ramos que você quer juntar não têm nenhum commit em comum, então o git não sabe como relacionar um histórico com o outro. Isso costuma acontecer quando o repositório local foi criado com `git init` e o remoto já tinha commits próprios. Se a junção for mesmo o que você quer, rode `git pull origin main --allow-unrelated-histories` e resolva os conflitos que aparecerem."
+}

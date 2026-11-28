@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "export-history.txt"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "projects/interview-full.vproj"
+      }
+    }
+  ],
+  "answer": "The exports from this morning used 1080 by 1920, which is the size for vertical clips. Should the 52 minute interview go out at 1920 by 1080?"
+}

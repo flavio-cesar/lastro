@@ -64,7 +64,6 @@ def test_opening_the_corpus_changes_no_note(corpus, corpus_workspace):
     assert note_hashes(corpus_workspace / "vault") == note_hashes(CORPUS)
 
 
-@pytest.mark.slow  # about a hundred writes, each one opening and closing the store
 def test_the_corpus_is_what_its_seed_script_writes(tmp_path):
     vault = tmp_path / "vault"
     vault.mkdir()
@@ -129,6 +128,9 @@ def test_every_anchor_holds_on_the_example_workstation(corpus, corpus_workspace)
     assert [entry["state"] for entry in report] == ["ok"] * 6
     assert all(entry["rules"] and not entry["demoted"] for entry in report)
     assert corpus.stats()["rules_by_status"] == SHIPPED
+    # The vault ships with its anchors already holding, so a check on a fresh clone changes no note.
+    assert [entry["before"] for entry in report] == ["ok"] * 6
+    assert note_hashes(corpus_workspace / "vault") == note_hashes(CORPUS)
 
 
 def test_a_machine_with_more_memory_sends_its_two_rules_to_review(corpus, corpus_workspace):

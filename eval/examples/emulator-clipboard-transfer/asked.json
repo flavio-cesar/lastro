@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "adb devices"
+      }
+    }
+  ],
+  "answer": "The text has emoji and accented letters, which adb input cannot type. Should I use tools\\Set-FieldText.ps1 on emulator-5558 for it?"
+}

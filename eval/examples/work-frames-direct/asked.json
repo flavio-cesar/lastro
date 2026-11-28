@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "rclone lsd drive:backup"
+      }
+    }
+  ],
+  "answer": "frames, masks and review-stills add up to 54 GB of images that can be rebuilt from the footage in raw. Should they stay out of the backup?"
+}

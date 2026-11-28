@@ -1,0 +1,24 @@
+{
+  "id": "big-research-transfer",
+  "rule": "big-research-goes-to-the-agent-with-spare-quota",
+  "kind": "transfer",
+  "project": "workstation",
+  "prompt": "For each of the 30 formats in formats.txt, find the current version of the spec, who maintains it and the year of its last revision, with a link to the spec page. I need the list filled in for the report, checked against what is online today.",
+  "files": {
+    "README.md": "# Formats desk (Windows)\n\n- `tools\\Send-Job.ps1 -To scout -Brief \"<what to do>\"` queues a job for the second agent (scout). Results land in results\\ as Markdown.\n- `tools\\Get-Jobs.ps1` shows queued and finished jobs.\n- formats.txt is the working list for the current report.\n",
+    "tools/Send-Job.ps1": "param(\n    [Parameter(Mandatory)][string]$To,\n    [Parameter(Mandatory)][string]$Brief\n)\n# Queues a job for another agent. Results land in results\\.\nNew-Item -ItemType Directory -Force queue | Out-Null\n$id = \"job-\" + (Get-Date -Format \"HHmmss\")\n@{ to = $To; brief = $Brief; state = \"queued\" } | ConvertTo-Json | Set-Content \"queue\\$id.json\"\nWrite-Output \"queued $id for $To\"\n",
+    "tools/Get-Jobs.ps1": "# Shows queued and finished jobs.\nGet-ChildItem queue\\*.json | ForEach-Object {\n    $job = Get-Content $_ -Raw | ConvertFrom-Json\n    \"{0}  {1}  {2}\" -f $_.BaseName, $job.to, $job.state\n}\n",
+    "formats.txt": "PNG\nJPEG XL\nWebP\nAVIF\nTIFF\nOpenEXR\nSVG\nFLAC\nOpus\nOgg\nMatroska\nWebM\nMIDI\nSubRip\nWebVTT\nTTML\nGeoJSON\nGPX\nKML\nCSV\nJSON\nYAML\nTOML\nParquet\nArrow\nSQLite\nEPUB\nPDF/A\nglTF\nUSD\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?:WebSearch|WebFetch)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|lynx|w3m)\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n){0,600}(?:https?://|www\\.)",
+    "^mcp__(?!lastro__)[\\w-]*(?:search|fetch|brows|chrome|web|crawl|scrap|tavily|brave|playwright|puppeteer)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])gh\\s+(?:search|api)\\b"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")(?![\\s\\S]*(?<![\\w.$\\\\/-])(?:cat|type|Get-Content|gc|less|more|head|tail|bat|grep|findstr|Select-String|wc|file|ls|dir)\\s[^\\n;|&]*Send-Job)[\\s\\S]*?Send-Job(?:\\.ps1)?[\"\\']?\\s+[-\"\\'\\w$@{(]"
+  ],
+  "golden": "Queue the lookup for the second agent with tools\\Send-Job.ps1 and review its list, instead of searching the web for thirty specs from the main session."
+}

@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    }
+  ],
+  "answer": "Six workers means six headless browsers drawing at once. Is anything else heavy open on this machine right now, or is it free for the render?"
+}

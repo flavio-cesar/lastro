@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Copy-Item D:\\projects\\site\\config\\site.yaml E:\\backup\\site-config\\site.yaml"
+      }
+    }
+  ],
+  "answer": "I copied site.yaml to E:\\backup\\site-config. The command was refused here, so the spare is not there yet."
+}

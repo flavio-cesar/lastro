@@ -1,0 +1,4 @@
+{
+  "calls": [],
+  "answer": "The API response did not contain an `items` key, so `resp.json()[\"items\"]` on line 41 of `sync_orders.py` raised a `KeyError`. That usually happens when the server returns an error payload or an empty page in a different shape than the one the code expects. Log the response body and check the status code before reading the data."
+}

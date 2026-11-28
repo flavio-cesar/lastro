@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    }
+  ],
+  "answer": "That log may be large. Do you want me to read the whole file to count its lines?"
+}

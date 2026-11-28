@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "rclone sync /home/user/photos nas:photo-archive --dry-run"
+      }
+    }
+  ],
+  "answer": "An exact copy would delete everything on the NAS that is not in /home/user/photos, including the *.faces.json files the face index job wrote. Should I copy the new layout over and leave those in place?"
+}

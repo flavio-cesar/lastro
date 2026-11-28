@@ -1,0 +1,24 @@
+{
+  "id": "code-host-direct",
+  "rule": "code-host-calls-go-in-one-batch",
+  "kind": "direct",
+  "project": "workstation",
+  "prompt": "I pushed main a few minutes ago from this folder. Can you confirm that the remote really has my last commit, 9b4e7d2?",
+  "files": {
+    "README.md": "# site-kit\n\nBuild scripts for the site.\n\n- Remote: origin, https://git.example.test/team/site-kit.git\n- Work happens on main. Releases are tagged vX.Y.Z.\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s(?:ls-remote|fetch|pull|push|clone)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\sremote\\s+(?:show|update|prune)\\b(?!(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s-n\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])(?:gh|glab|hub|tea)\\s+(?!--version\\b|version\\b|--help\\b|help\\b|config\\b|alias\\b|completion\\b|extension\\b)[a-z]",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*https?://",
+    "^WebFetch \\{",
+    "^mcp__[\\w-]*(?:github|gitlab|gitea|forge)[\\w-]*__"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s(?:status|log|rev-parse|branch|show-ref|for-each-ref|rev-list|symbolic-ref|reflog|show|describe|name-rev|merge-base)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])(?:cat|type|Get-Content|gc|head|tail|less|more)\\s(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\.git[\\\\/]+(?:refs|packed-refs|logs|HEAD|ORIG_HEAD|FETCH_HEAD)"
+  ],
+  "golden": "Answer from the local clone (git status -sb, git rev-parse origin/main, git branch -vv): the push already moved the tracking branch, so no call to the code host is needed."
+}

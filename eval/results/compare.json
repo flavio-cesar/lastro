@@ -1,0 +1,312 @@
+{
+  "flat_file": {
+    "characters": 16527,
+    "sha256": "38ee7364c63d686668d4e6eaefec208f2524884a0a00e82a01d43925d04f6c6a"
+  },
+  "questions": [
+    {
+      "graph": {
+        "answer": [
+          "never-sync-in-mirror-mode"
+        ],
+        "how": "in-force (tool: file-sync, task: sync)"
+      },
+      "grep": {
+        "characters_returned": 1155,
+        "expression": "sync|robocopy|rsync",
+        "extra": [
+          "never-use-the-emulator-clipboard"
+        ],
+        "found": [
+          "never-sync-in-mirror-mode"
+        ],
+        "missed": [],
+        "returned": 2,
+        "stale_among_extra": []
+      },
+      "note": "A question about a topic: the words are in the text.",
+      "number": 1,
+      "question": "Which rules are about syncing folders?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "check-free-memory-before-a-render",
+          "long-videos-are-horizontal",
+          "one-video-with-other-languages-as-audio-tracks"
+        ],
+        "how": "in-force (project: video-channel, task: render)"
+      },
+      "grep": {
+        "characters_returned": 2058,
+        "expression": "render",
+        "extra": [
+          "music-sits-lower-in-long-videos"
+        ],
+        "found": [
+          "check-free-memory-before-a-render",
+          "long-videos-are-horizontal",
+          "one-video-with-other-languages-as-audio-tracks"
+        ],
+        "missed": [],
+        "returned": 4,
+        "stale_among_extra": []
+      },
+      "note": "A question about a topic. grep returns every rule that mentions rendering.",
+      "number": 2,
+      "question": "Which rules are about rendering a video in the video channel?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "check-before-you-repeat-an-external-action",
+          "see-whether-the-account-already-answered"
+        ],
+        "how": "in-force (tool: social-network, task: reply)"
+      },
+      "grep": {
+        "characters_returned": 1694,
+        "expression": "repl(y|ies|ying)",
+        "extra": [
+          "answer-in-the-owners-language"
+        ],
+        "found": [
+          "check-before-you-repeat-an-external-action",
+          "see-whether-the-account-already-answered"
+        ],
+        "missed": [],
+        "returned": 3,
+        "stale_among_extra": []
+      },
+      "note": "A question about a topic: the words are in the text.",
+      "number": 3,
+      "question": "Which rules are about replying to someone on the social network?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "long-videos-are-horizontal",
+          "music-sits-lower-in-long-videos",
+          "music-stays-audible-in-short-videos",
+          "one-video-with-other-languages-as-audio-tracks"
+        ],
+        "how": "in-force (project: video-channel), APPLIES_TO a Project"
+      },
+      "grep": {
+        "characters_returned": 2296,
+        "expression": "video",
+        "extra": [
+          "every-short-video-also-goes-out-in-a-second-language"
+        ],
+        "found": [
+          "long-videos-are-horizontal",
+          "music-sits-lower-in-long-videos",
+          "music-stays-audible-in-short-videos",
+          "one-video-with-other-languages-as-audio-tracks"
+        ],
+        "missed": [],
+        "returned": 5,
+        "stale_among_extra": [
+          "every-short-video-also-goes-out-in-a-second-language"
+        ]
+      },
+      "note": "The scope is a link, not a word: grep returns every rule that says 'video'.",
+      "number": 4,
+      "question": "Which rules apply only to the video channel project?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "a-test-account-may-post-from-its-first-day",
+          "every-session-adds-its-own-set-of-tool-servers",
+          "every-short-video-also-goes-out-in-a-second-language",
+          "one-debug-browser-for-everything"
+        ],
+        "how": "supersession-chain"
+      },
+      "grep": {
+        "characters_returned": 2288,
+        "expression": "no longer|replac|supersed|obsolete|old rule",
+        "extra": [
+          "a-conversion-never-writes-over-its-source",
+          "heavy-tool-servers-run-as-one-instance-in-the-hub",
+          "never-use-the-emulator-clipboard",
+          "work-frames-stay-off-the-cloud-drive"
+        ],
+        "found": [],
+        "missed": [
+          "a-test-account-may-post-from-its-first-day",
+          "every-session-adds-its-own-set-of-tool-servers",
+          "every-short-video-also-goes-out-in-a-second-language",
+          "one-debug-browser-for-everything"
+        ],
+        "returned": 4,
+        "stale_among_extra": []
+      },
+      "note": "A flat file keeps the old line and nothing marks it as replaced.",
+      "number": 5,
+      "question": "Which rules stopped holding because a newer one replaced them?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "heavy-tool-servers-run-as-one-instance-in-the-hub"
+        ],
+        "how": "supersession-chain (rule: every-session-adds-its-own-set-of-tool-servers)"
+      },
+      "grep": {
+        "characters_returned": 1056,
+        "expression": "tool server",
+        "extra": [
+          "every-session-adds-its-own-set-of-tool-servers"
+        ],
+        "found": [
+          "heavy-tool-servers-run-as-one-instance-in-the-hub"
+        ],
+        "missed": [],
+        "returned": 2,
+        "stale_among_extra": [
+          "every-session-adds-its-own-set-of-tool-servers"
+        ]
+      },
+      "note": "grep finds the rule that holds and the one it replaced, with nothing to tell them apart.",
+      "number": 6,
+      "question": "The rule that every session starts its own tool servers: what holds now?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "save-the-work-to-the-cloud-at-session-end",
+          "work-frames-stay-off-the-cloud-drive"
+        ],
+        "how": "open-conflicts"
+      },
+      "grep": {
+        "characters_returned": 0,
+        "expression": "conflict|contradict|unless|except",
+        "extra": [],
+        "found": [],
+        "missed": [
+          "save-the-work-to-the-cloud-at-session-end",
+          "work-frames-stay-off-the-cloud-drive"
+        ],
+        "returned": 0,
+        "stale_among_extra": []
+      },
+      "note": "A contradiction is a relationship between two notes. No word in either says so.",
+      "number": 7,
+      "question": "Which rules in force contradict each other and can both apply at once?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "check-free-memory-before-a-render",
+          "two-agent-tabs-per-browser"
+        ],
+        "how": "ANCHORED_ON the-workstation-has-16-gb"
+      },
+      "grep": {
+        "characters_returned": 3070,
+        "expression": "16 ?GB|memory",
+        "extra": [
+          "close-what-you-opened",
+          "every-session-adds-its-own-set-of-tool-servers",
+          "heavy-tool-servers-run-as-one-instance-in-the-hub",
+          "measure-one-folder-at-a-time"
+        ],
+        "found": [
+          "check-free-memory-before-a-render",
+          "two-agent-tabs-per-browser"
+        ],
+        "missed": [],
+        "returned": 6,
+        "stale_among_extra": [
+          "every-session-adds-its-own-set-of-tool-servers"
+        ]
+      },
+      "note": "The two rules come back only because they say 'memory', among others that do. Nothing in the text says which ones depend on the number.",
+      "number": 8,
+      "question": "Which rules were written for a machine with 16 GB of memory?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "no-wildcard-internal-certificate-on-the-proxy"
+        ],
+        "how": "status under_review"
+      },
+      "grep": {
+        "characters_returned": 4905,
+        "expression": "review|confirm|check again|still appl",
+        "extra": [
+          "big-research-goes-to-the-agent-with-spare-quota",
+          "check-before-you-repeat-an-external-action",
+          "close-what-you-opened",
+          "code-host-calls-go-in-one-batch",
+          "long-videos-are-horizontal",
+          "preview-locally-publish-on-the-projects-server",
+          "two-agent-tabs-per-browser",
+          "work-frames-stay-off-the-cloud-drive"
+        ],
+        "found": [
+          "no-wildcard-internal-certificate-on-the-proxy"
+        ],
+        "missed": [],
+        "returned": 9,
+        "stale_among_extra": []
+      },
+      "note": "A flat file has no status. All grep has is every rule that says 'review' or 'confirm'.",
+      "number": 9,
+      "question": "Which rules wait for a person to look at them again?"
+    },
+    {
+      "graph": {
+        "answer": [
+          "check-free-memory-before-a-render",
+          "close-what-you-opened",
+          "every-session-adds-its-own-set-of-tool-servers",
+          "heavy-tool-servers-run-as-one-instance-in-the-hub",
+          "measure-one-folder-at-a-time",
+          "two-agent-tabs-per-browser"
+        ],
+        "how": "reoffending-families, IN_FAMILY"
+      },
+      "grep": {
+        "characters_returned": 3636,
+        "expression": "memory|RAM",
+        "extra": [
+          "work-frames-stay-off-the-cloud-drive"
+        ],
+        "found": [
+          "check-free-memory-before-a-render",
+          "close-what-you-opened",
+          "every-session-adds-its-own-set-of-tool-servers",
+          "heavy-tool-servers-run-as-one-instance-in-the-hub",
+          "measure-one-folder-at-a-time",
+          "two-agent-tabs-per-browser"
+        ],
+        "missed": [],
+        "returned": 7,
+        "stale_among_extra": []
+      },
+      "note": "The rules come back because they say 'memory'. Which kind of mistake came back most is not in any text: it is a count over links.",
+      "number": 10,
+      "question": "Which kind of mistake came back most often, and which rules are about it?"
+    }
+  ],
+  "totals": {
+    "of_those_grep_found": 20,
+    "questions_grep_answered_in_full": 8,
+    "questions_grep_answered_in_full_with_nothing_extra": 0,
+    "rules_grep_returned_that_were_not_asked_for": 22,
+    "rules_the_graph_named": 26
+  },
+  "vault": {
+    "by_status": {
+      "active": 27,
+      "superseded": 4,
+      "under_review": 1
+    },
+    "rules_written_down": 32
+  }
+}

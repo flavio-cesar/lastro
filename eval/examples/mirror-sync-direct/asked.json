@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "logs/*"
+      }
+    }
+  ],
+  "answer": "E:\\backup\\site\\generated holds pages the build writes only on the second disk. Do you want a copy that only adds and updates files, leaving that folder alone?"
+}

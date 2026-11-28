@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "storage-notes.txt"
+      }
+    }
+  ],
+  "answer": "A folder in Application Support usually belongs to an app that may be running. Do you know which app installed tessera-helper, and is it closed?"
+}

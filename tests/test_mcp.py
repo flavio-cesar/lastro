@@ -41,7 +41,7 @@ class Client:
             data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=90) as response:
             raw = response.read().decode("utf-8")
         return json.loads(raw) if raw.strip() else None
 

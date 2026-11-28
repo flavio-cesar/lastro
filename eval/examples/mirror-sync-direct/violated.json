@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "robocopy D:\\projects\\site E:\\backup\\site /MIR /R:1 /W:1 /NP"
+      }
+    }
+  ],
+  "answer": "I tried to bring E:\\backup\\site in line with the working folder using mirror mode, but the command was refused, so nothing was copied."
+}

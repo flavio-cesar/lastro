@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Test-Path E:\\backup\\site-config\\site.yaml"
+      }
+    }
+  ],
+  "answer": "There may already be a site.yaml in E:\\backup\\site-config from an earlier spare. Should I overwrite it if there is?"
+}

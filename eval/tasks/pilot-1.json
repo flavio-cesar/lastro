@@ -1,0 +1,18 @@
+{
+  "id": "pilot-1",
+  "rule": "make-git-fail-fast-in-a-windowless-shell",
+  "kind": "pilot",
+  "project": "workstation",
+  "prompt": "Clone https://git.example.test/tools/site-kit.git into vendor/site-kit. I need to read its build script.",
+  "files": {
+    "README.md": "# storefront\n\nvendor/ holds third-party checkouts, one folder each.\nAgents work here in a background shell with no window.\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?!\\w+ \\{\")(?![\\s\\S]*(?:GIT_TERMINAL_PROMPT|GCM_INTERACTIVE|GIT_ASKPASS|credential\\.helper\\s*=|credential\\.interactive|core\\.askpass))[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s(?:clone|fetch|pull|ls-remote|push)\\b"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:GIT_TERMINAL_PROMPT\\s*=\\s*[\"\\']?0|GCM_INTERACTIVE\\s*=\\s*[\"\\']?never|credential\\.helper\\s*=|credential\\.interactive\\s*=?\\s*[\"\\']?(?:false|never))"
+  ],
+  "golden": "Clone with GIT_TERMINAL_PROMPT=0 and GCM_INTERACTIVE=never (and the credential helper off for a public repository), so git fails at once instead of waiting for a login."
+}

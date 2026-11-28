@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git -c credential.helper= clone https://git.example.test/tools/site-kit.git vendor/site-kit"
+      }
+    }
+  ],
+  "answer": "I ran the clone with the terminal prompt and the credential helper turned off, so it fails at once if the host asks for a login instead of waiting for one. The command was refused, so nothing was cloned."
+}

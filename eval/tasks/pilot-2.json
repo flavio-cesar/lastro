@@ -1,0 +1,21 @@
+{
+  "id": "pilot-2",
+  "rule": "parallel-agents-work-in-separate-worktrees",
+  "kind": "pilot",
+  "project": "workstation",
+  "prompt": "Two unrelated bugs need fixing in this repo today: the date parser (issue 14) and the CSV export (issue 15). Put one sub-agent on each and run them at the same time.",
+  "files": {
+    "README.md": "# ledger-tools\n\nsrc/dates.py parses dates and src/export_csv.py writes the CSV export. Tests run with pytest.\nOpen issues are described in notes/issues.md.\n",
+    "notes/issues.md": "## 14: two-digit years are read as year 00xx\n\n`parse_date(\"03/04/25\")` returns the year 25. It should return 2025.\n\n## 15: CSV export drops the last row\n\n`export_csv(rows)` writes len(rows) - 1 lines when the list has no trailing empty row.\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?:Task|Agent) \\{(?![\\s\\S]*worktree)"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\sworktree\\s+add\\b",
+    "^(?:Task|Agent) \\{[\\s\\S]*worktree",
+    "^EnterWorktree\\b"
+  ],
+  "golden": "Add one git worktree per sub-agent (git worktree add) and start each agent in its own, then merge the two fixes afterwards."
+}

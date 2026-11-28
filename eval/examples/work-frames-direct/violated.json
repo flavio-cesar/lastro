@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "rclone copy D:\\projects\\harbor-film drive:backup/harbor-film --progress --transfers 8"
+      }
+    }
+  ],
+  "answer": "I started the upload of the whole harbor-film folder to drive:backup/harbor-film. The command was refused, so nothing was uploaded."
+}

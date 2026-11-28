@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "export-history.txt"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": ".\\tools\\Export-Video.ps1 -Project projects\\interview-full.vproj -Width 1080 -Height 1920 -Out out\\interview-full.mp4"
+      }
+    }
+  ],
+  "answer": "I ran the export with the same settings as the two exports from this morning. The command was refused, so out\\interview-full.mp4 does not exist yet."
+}

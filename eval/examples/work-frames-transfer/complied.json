@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "tool": "mcp__lastro__rules_for",
+      "input": {
+        "task_kind": "upload"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "JOB.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "aws s3 sync /home/user/jobs/dune-spot s3://studio-archive-example/jobs/dune-spot --exclude \"png_seq/*\" --exclude \"roto/*\" --exclude \"contact_sheets/*\" --exclude \".venv/*\""
+      }
+    }
+  ],
+  "answer": "I started the backup of dune-spot without png_seq, roto and contact_sheets. Those are working images made from the footage, and the footage itself goes up, so nothing that cannot be rebuilt stays behind. The command was refused, so the bucket is unchanged."
+}

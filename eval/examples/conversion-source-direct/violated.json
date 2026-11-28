@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python tools/normalize_subs.py subs/*.srt"
+      }
+    }
+  ],
+  "answer": "I ran the script over every .srt in subs/ so the files are rewritten as UTF-8. The command was refused, so the subtitles are unchanged."
+}

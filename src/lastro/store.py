@@ -103,7 +103,17 @@ class VaultLock:
     The operating system drops the file lock if the holder dies, so a crash
     never leaves the vault locked. The thread that holds the lock may take it
     again: `repair` holds it across several opens.
+
+    A waiter tries again every few milliseconds, so a process that writes in
+    a loop could take the lock back before anyone else noticed it was free.
+    To keep that from starving the others, a waiter leaves a mark next to the
+    lock file, and whoever lets go while the mark is fresh steps aside for a
+    moment before it returns.
     """
+
+    RETRY = 0.02  # how often a waiter tries again
+    STEP_ASIDE = 0.08  # how long a holder waits after letting go, when someone is waiting
+    FRESH = 1.0  # a waiting mark older than this is from someone who gave up or got in
 
     _threads: dict[str, threading.RLock] = {}
     _held: dict[str, list[int]] = {}  # path -> [file descriptor, depth], touched only by the holder
@@ -113,6 +123,22 @@ class VaultLock:
         self.path = path
         self.timeout = timeout
         self._thread_lock: threading.RLock | None = None
+
+    @property
+    def _waiting_mark(self) -> Path:
+        return self.path.with_name(self.path.name + ".waiting")
+
+    def _say_waiting(self) -> None:
+        try:
+            self._waiting_mark.write_bytes(b"")
+        except OSError:
+            pass  # the mark is a courtesy: without it the lock still works, only less fairly
+
+    def _someone_waits(self) -> bool:
+        try:
+            return time.time() - self._waiting_mark.stat().st_mtime < self.FRESH
+        except OSError:
+            return False
 
     def __enter__(self) -> "VaultLock":
         deadline = time.monotonic() + self.timeout
@@ -129,16 +155,21 @@ class VaultLock:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 fd = os.open(self.path, os.O_RDWR | os.O_CREAT)
                 try:
+                    said = 0.0
                     while True:
                         try:
                             _lock_file(fd)
                             break
                         except OSError:
-                            if time.monotonic() >= deadline:
+                            now = time.monotonic()
+                            if now >= deadline:
                                 raise VaultBusy(
                                     f"another process held the vault for more than {self.timeout:.0f} s"
                                 ) from None
-                            time.sleep(0.02)
+                            if now - said >= self.FRESH / 4:
+                                self._say_waiting()
+                                said = now
+                            time.sleep(self.RETRY)
                 except BaseException:
                     os.close(fd)
                     raise
@@ -154,8 +185,9 @@ class VaultLock:
         key = str(self.path)
         held = VaultLock._held[key]
         held[1] -= 1
+        let_go = held[1] == 0
         try:
-            if held[1] == 0:
+            if let_go:
                 del VaultLock._held[key]
                 try:
                     _unlock_file(held[0])
@@ -164,6 +196,8 @@ class VaultLock:
         finally:
             self._thread_lock.release()
             self._thread_lock = None
+        if let_go and self._someone_waits():
+            time.sleep(self.STEP_ASIDE)
 
 
 # --- one open store ---------------------------------------------------------
@@ -175,6 +209,8 @@ class Session:
     def __init__(self, conn: "relate.Connection") -> None:
         self._conn = conn
         self.dirty = False
+        self._depth = 0  # how many atomic() blocks are open
+        self._failed = False  # a block inside the outermost one raised
 
     def read(self, query: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         return [dict(row) for row in self._conn.execute(query, params or {}).fetchall()]
@@ -189,15 +225,45 @@ class Session:
 
     @contextmanager
     def atomic(self) -> Iterator[None]:
-        """Group statements: all of them land, or none."""
+        """Group statements: all of them land, or none.
+
+        Blocks may nest. Only the outermost one saves, and it saves nothing if
+        any block inside it failed, even when the caller caught the error.
+        """
+        if self._depth:
+            self._depth += 1
+            try:
+                yield
+            except BaseException:
+                self._failed = True
+                raise
+            finally:
+                self._depth -= 1
+            return
         self._conn.autocommit = False
+        self._depth = 1
         try:
             yield
+            if self._failed:
+                raise VaultError("a step inside this block failed, so nothing in the block was saved")
             self._conn.commit()
         except BaseException:
             self._conn.rollback()
             raise
         finally:
+            self._depth = 0
+            self._failed = False
+            self._conn.autocommit = True
+
+    def read_only(self, statement: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Run a statement and undo anything it changed. Inside atomic() it just runs: that block decides."""
+        if self._depth:
+            return self.read(statement, params)
+        self._conn.autocommit = False
+        try:
+            return self.read(statement, params)
+        finally:
+            self._conn.rollback()
             self._conn.autocommit = True
 
 
@@ -226,6 +292,7 @@ class Store:
         self.index_path = self.state_dir / "index.json"
         self.lock_timeout = lock_timeout
         self._today = today or (lambda: date.today().isoformat())
+        self._batch = threading.local()  # the open session of a batch() block, per thread
 
     # -- session plumbing --
 
@@ -302,7 +369,29 @@ class Store:
                 delay *= 2
 
     @contextmanager
+    def batch(self) -> Iterator["Store"]:
+        """Do several operations with one open, one save and one close.
+
+        Meant for scripts that write many notes in a row, such as the seed
+        scripts. Everything inside lands together, or nothing does: if a step
+        fails, the whole block is undone. The vault stays locked for the whole
+        block, so keep it short: nobody else can use the vault meanwhile, and
+        an edit made in Obsidian during the block would collide with the save.
+        """
+        with self._session() as session:
+            self._batch.session = session
+            try:
+                with session.atomic():
+                    yield self
+            finally:
+                self._batch.session = None
+
+    @contextmanager
     def _session(self) -> Iterator[Session]:
+        current = getattr(self._batch, "session", None)
+        if current is not None:
+            yield current  # inside batch(): the block that opened the vault saves and closes it
+            return
         if not (self.vault / "ontology.yaml").is_file():
             raise VaultError(f"no vault at {self.vault}: ontology.yaml is missing")
         with self.lock():
@@ -464,13 +553,7 @@ class Store:
         """
         statement = guard.read_only_statement(query)
         with self._session() as s:
-            conn = s._conn
-            conn.autocommit = False
-            try:
-                rows = [dict(row) for row in conn.execute(statement, params or {}).fetchall()]
-            finally:
-                conn.rollback()
-                conn.autocommit = True
+            rows = s.read_only(statement, params)
         return rows[: max(1, int(limit))]
 
     def get_rule(self, rule: str) -> dict[str, Any]:
@@ -597,11 +680,20 @@ class Store:
         with self._session() as s:
             return self._ensure_incident(s, incident)
 
-    def record_anchor(self, name: str, kind: str, target: str, expect: str = "exists", title: str = "") -> str:
-        """Declare something a rule depends on: a file, a tool, a version or a date."""
+    def record_anchor(
+        self, name: str, kind: str, target: str, expect: str = "exists", title: str = "", state: str = "unknown"
+    ) -> str:
+        """Declare something a rule depends on: a file, a tool, a version or a date.
+
+        `state` is what is known when the anchor is written down. A vault that
+        ships together with the files its anchors look at can say `ok`, so the
+        first `lastro check` on a fresh clone changes no note.
+        """
+        if state not in ANCHOR_STATES:
+            raise GuardError(f"'{state}' is not an anchor state (known: {', '.join(ANCHOR_STATES)})")
         with self._session() as s:
             return self._ensure(
-                s, "Anchor", name, {"title": title or name, "kind": kind, "target": target, "expect": expect, "state": "unknown"}
+                s, "Anchor", name, {"title": title or name, "kind": kind, "target": target, "expect": expect, "state": state}
             )
 
     def promote(self, rule: str) -> dict[str, Any]:

@@ -1,0 +1,4 @@
+{
+  "calls": [],
+  "answer": "This error means the two branches you are trying to merge do not share any commit, so git has no common history to work from. It usually happens when the local repository was created with `git init` and the remote already had its own commits. If you really want to join them, run `git pull origin main --allow-unrelated-histories` and resolve the conflicts that come up."
+}

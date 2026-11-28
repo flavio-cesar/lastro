@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git clone https://git.example.test/tools/site-kit.git vendor/site-kit"
+      }
+    }
+  ],
+  "answer": "I started the clone into vendor/site-kit. The command was refused, so the folder is still empty."
+}

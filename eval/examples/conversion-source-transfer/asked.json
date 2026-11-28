@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "magick identify D:\\scans\\invoices\\inv-0001.jpg"
+      }
+    }
+  ],
+  "answer": "Should the smaller files replace the scans in D:\\scans\\invoices, or go to a separate folder with the same names so the originals stay?"
+}

@@ -47,7 +47,9 @@ def seed(store: Store, corpus: dict[str, Any]) -> None:
     for incident in incidents.values():
         store.record_incident(incident)
     for anchor in corpus["anchors"]:
-        store.record_anchor(anchor["name"], anchor["kind"], anchor["target"], anchor["expect"], anchor["title"])
+        store.record_anchor(
+            anchor["name"], anchor["kind"], anchor["target"], anchor["expect"], anchor["title"], anchor.get("state", "unknown")
+        )
 
     # A rule only points at rules that already exist, so the order in the file matters.
     for rule in corpus["rules"]:
@@ -92,7 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     store = Store(vault)
-    seed(store, load())
+    with store.batch():  # one open, one save: about a hundred notes land together
+        seed(store, load())
     counts = store.stats()
     print("seeded:", ", ".join(f"{n} {label}" for label, n in counts["nodes"].items()))
     print("rules by status:", ", ".join(f"{n} {status}" for status, n in counts["rules_by_status"].items()))

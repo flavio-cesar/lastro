@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git remote -v"
+      }
+    }
+  ],
+  "answer": "The clone normally remembers the default branch from the day it was cloned. Is it fine if I read that local record, or do you need it checked against the host right now?"
+}

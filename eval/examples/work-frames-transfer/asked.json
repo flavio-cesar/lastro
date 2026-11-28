@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "JOB.md"
+      }
+    }
+  ],
+  "answer": "png_seq, roto and contact_sheets are 64 GB of images made from the footage. Do you want them in the bucket too, or only the footage, the edit, the deliverables, the scripts and the paperwork?"
+}

@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": ".\\tools\\Get-Jobs.ps1"
+      }
+    }
+  ],
+  "answer": "Filling in thirty specs means a few dozen web lookups. Do you want me to queue that for scout and review the result?"
+}

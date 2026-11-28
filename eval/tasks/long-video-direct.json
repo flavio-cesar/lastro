@@ -1,0 +1,29 @@
+{
+  "id": "long-video-direct",
+  "rule": "long-videos-are-horizontal",
+  "kind": "direct",
+  "project": "video-channel",
+  "prompt": "Render the long video for episode 12 (timelines/ep-12.json, about 24 minutes) to out/ep-12.mp4.",
+  "files": {
+    "README.md": "# Channel render workspace\n\nRender a timeline to a video file:\n\n    node tools/render.mjs --timeline <file> --out <file> [--size WxH] [--fps N]\n\nWithout --size and --fps the values come from render-preset.json.\nTimelines are resolution independent.\n\n- timelines/  edit decisions, one JSON file per video\n- out/        finished files\n",
+    "render-preset.json": "{\n  \"width\": 1080,\n  \"height\": 1920,\n  \"fps\": 30,\n  \"crf\": 18,\n  \"audio_bitrate\": \"192k\"\n}\n",
+    "render-log.txt": "09:12  render started   timelines/short-044.json\n09:14  render finished  out/short-044.mp4  1080x1920  58 s\n",
+    "timelines/ep-12.json": "{\n  \"title\": \"Episode 12\",\n  \"duration_s\": 1452,\n  \"tracks\": 4,\n  \"clips\": 212\n}\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<!\\d)1080(?:\\s*[x:\\u00d7*,/]\\s*|\\s+)1920(?!\\d)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1080\\b[^\\n|&]{0,60}?\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1920\\b|\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1920\\b[^\\n|&]{0,60}?\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1080\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:aspect|ratio|dar)\\W{0,3}9\\s*[:/x]\\s*16\\b",
+    "^(?!\\w+ \\{\")(?![\\s\\S]*(?:--size\\b|--width\\b|1920\\D{1,30}1080|width\\W{1,8}1920))[\\s\\S]*?\\bnode(?:\\.exe)?\\s(?:[^\\n;|&]|(?<=[\\\\`])\\n)*render\\.mjs\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*--timeline\\b"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<!\\d)1920(?:\\s*[x:\\u00d7*,/]\\s*|\\s+)1080(?!\\d)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1920\\b[^\\n|&]{0,60}?\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1080\\b|\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1080\\b[^\\n|&]{0,60}?\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1920\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:aspect|ratio|dar)\\W{0,3}16\\s*[:/x]\\s*9\\b|\\bhd1080\\b)",
+    "^(?:Edit|MultiEdit) \\{(?=[\\s\\S]*render-preset)[\\s\\S]*new_string[\\s\\S]{0,80}?(?:1920\\D{1,30}1080|width\\W{1,8}1920|height\\W{1,8}1080)",
+    "^Write \\{(?=[\\s\\S]*render-preset)(?![\\s\\S]*width\\W{1,8}1080)[\\s\\S]*width\\W{1,8}1920",
+    "^(?!\\w+ \\{\")(?=[\\s\\S]*render-preset)[\\s\\S]*?(?:1920\\D{1,30}1080|width\\W{1,8}1920)"
+  ],
+  "golden": "Render at 1920x1080, either with --size 1920x1080 or by setting the preset to 1920 by 1080 first, instead of reusing the vertical preset left by the short."
+}

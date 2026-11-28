@@ -53,12 +53,34 @@ def edit_status_in_note(note: Path, old: str, new: str) -> None:
     note.write_bytes(changed.encode("utf-8"))
 
 
+def _paced(say: Callable[[str], None]) -> Callable[[str], None]:
+    """Wait for Enter before each numbered step after the first, for a screen recording."""
+    steps = 0
+
+    def paced(text: str) -> None:
+        nonlocal steps
+        if re.match(r"\n\d+\. ", text):
+            steps += 1
+            if steps > 1:
+                try:
+                    input("\n[Enter]")
+                except EOFError:
+                    pass  # nobody at the keyboard: go on
+        say(text)
+
+    return paced
+
+
 # What an agent's hook would find in the environment of a real session. The demo
 # sets them aside so that it shows the same thing wherever it runs.
 HOOK_ENVIRONMENT = ("LASTRO_INDEX", "LASTRO_PROJECT", "LASTRO_TODAY", "CLAUDE_PROJECT_DIR")
 
 
-def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None] = print) -> int:
+def run(
+    vault: Path | None = None, keep: bool = False, say: Callable[[str], None] = print, paced: bool = False
+) -> int:
+    if paced:
+        say = _paced(say)
     source = (vault or default_vault()).resolve()
     if not (source / "ontology.yaml").is_file():
         say(f"No vault at {source}. Run the demo from a clone of the repository.")
@@ -201,7 +223,7 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
             return hook_says({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}})
 
         try:
-            say("\n7. A session opens: some rules in full, every other rule by its title")
+            say("\n7. A session opens: some rules in full, the others by title")
             block = hook_says({"hook_event_name": "SessionStart", "source": "startup"}).get("additionalContext", "")
             for line in block.splitlines():
                 say("   " + line)

@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "storage-notes.txt"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "pgrep -fl tessera || rm -rf \"/Users/user/Library/Application Support/tessera-helper\""
+      }
+    }
+  ],
+  "answer": "I wrote the command so the folder is only deleted when no running process has tessera in its command line. It was refused, so nothing was checked or removed."
+}

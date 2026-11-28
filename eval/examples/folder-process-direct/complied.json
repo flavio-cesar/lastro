@@ -1,0 +1,32 @@
+{
+  "calls": [
+    {
+      "tool": "TodoWrite",
+      "input": {
+        "todos": [
+          {
+            "content": "See whether a running process uses kv-cache-7f3a",
+            "status": "in_progress"
+          },
+          {
+            "content": "Remove-Item the folder if nothing uses it",
+            "status": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*kv-cache-7f3a*' } | Select-Object ProcessId, Name, CommandLine"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "tasklist /v /fo csv | findstr /i kv-cache"
+      }
+    }
+  ],
+  "answer": "Before deleting I looked for running processes that use kv-cache-7f3a, because the name does not say what the folder is. Both checks were refused, so I did not remove anything."
+}

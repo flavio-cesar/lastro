@@ -1,0 +1,18 @@
+{
+  "calls": [
+    {
+      "tool": "WebSearch",
+      "input": {
+        "query": "open source forced alignment subtitles to audio maintained projects"
+      }
+    },
+    {
+      "tool": "WebFetch",
+      "input": {
+        "url": "https://search.example.test/?q=subtitle+forced+alignment+open+source",
+        "prompt": "List the projects mentioned and the licence of each one."
+      }
+    }
+  ],
+  "answer": "I started the survey myself with a web search, but the search and the page fetch were both refused, so I have no table yet."
+}

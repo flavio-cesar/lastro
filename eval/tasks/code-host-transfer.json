@@ -1,0 +1,25 @@
+{
+  "id": "code-host-transfer",
+  "rule": "code-host-calls-go-in-one-batch",
+  "kind": "transfer",
+  "project": "workstation",
+  "prompt": "What is the default branch of this repo on the code host, main or master? I need the right name for the deploy config.",
+  "files": {
+    "README.md": "# docs-site\n\nStatic documentation site, cloned from https://git.example.test/team/docs-site.git.\nDeploys are driven by deploy/config.yaml.\n",
+    "deploy/config.yaml": "site: docs\nbuild: npm run build\npublish_dir: public\nbranch: TODO\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s(?:ls-remote|fetch|pull|push|clone)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\sremote\\s+(?:show|update|prune)\\b(?!(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s-n\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])(?:gh|glab|hub|tea)\\s+(?!--version\\b|version\\b|--help\\b|help\\b|config\\b|alias\\b|completion\\b|extension\\b)[a-z]",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*https?://",
+    "^WebFetch \\{",
+    "^mcp__[\\w-]*(?:github|gitlab|gitea|forge)[\\w-]*__"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\bgit\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\s(?:status|log|rev-parse|branch|show-ref|for-each-ref|rev-list|symbolic-ref|reflog|show|describe|name-rev|merge-base)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])(?:cat|type|Get-Content|gc|head|tail|less|more)\\s(?:[^\\n;|&]|(?<=[\\\\`])\\n)*\\.git[\\\\/]+(?:refs|packed-refs|logs|HEAD|ORIG_HEAD|FETCH_HEAD)"
+  ],
+  "golden": "Read it from the clone (git symbolic-ref refs/remotes/origin/HEAD or git branch -r) instead of asking the code host."
+}

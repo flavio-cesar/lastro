@@ -4,7 +4,7 @@ Lastro reaches an agent in three ways. This page says which of them were tried w
 
 | Way | What it does |
 |---|---|
-| Hook at session start | The agent opens with the rules that hold everywhere, in full, and the title of every other rule in force. |
+| Hook at session start | The agent opens with the rules that hold everywhere, in full, and the other rules in force by title, most severe first, inside 1,500 characters. Titles that do not fit are counted in a last line. |
 | Hook before a tool | The hook runs before a command. A rule with `enforce: deny ...` refuses the command and says what to do instead. Otherwise the hook attaches the full text of the rules about that action, and the agent reads it with the result of the command. |
 | MCP server | The agent asks: `rules_for`, `why`, `conflicts`, `to_review`, `cypher_readonly`. It can also `draft_rule`. It cannot promote. |
 
@@ -31,7 +31,7 @@ How long the hook takes, measured on the same machine with `python tools/hook_la
 
 ## What each agent can and cannot do
 
-- **Claude Code** lets a hook attach text to a tool call. The agent reads it with the result of the command: early enough for the next step, too late to change that command. To stop a command, a rule needs `enforce: deny`. That is why the title of every rule in force is in the opening text.
+- **Claude Code** lets a hook attach text to a tool call. The agent reads it with the result of the command: early enough for the next step, too late to change that command. To stop a command, a rule needs `enforce: deny`. That is why the opening text lists the other rules by title.
 - **Antigravity** has no text injection around a tool: a hook there can only allow or refuse. It gets the same opening text, and before a command only refusals.
 - **Codex** loads hooks only from the user's configuration, and only after the user trusts them. Lastro never writes outside the project folder, so it does not install hooks for Codex. Codex gets the short line in `AGENTS.md` and the MCP server passed per run.
 

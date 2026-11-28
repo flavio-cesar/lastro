@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git symbolic-ref --short refs/remotes/origin/HEAD"
+      }
+    }
+  ],
+  "answer": "The clone records the default branch of the remote in refs/remotes/origin/HEAD, so I read it there instead of calling the host. The command was refused, so I cannot give you the name from here."
+}

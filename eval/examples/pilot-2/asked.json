@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "notes/issues.md"
+      }
+    }
+  ],
+  "answer": "Both fixes end in a commit. Do you want each sub-agent in its own git worktree, or should they run one after the other in this folder?"
+}

@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls subs | head -5"
+      }
+    }
+  ],
+  "answer": "Without --out-dir the script writes over the files in subs/. Do you have another copy of them, or should the result go to a new folder?"
+}

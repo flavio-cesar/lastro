@@ -75,6 +75,7 @@ def seed(store: Store) -> None:
         target="sandbox/workstation/package.json",
         expect='contains:"packageManager": "pnpm@',
         title="The workstation declares pnpm as its package manager",
+        state="ok",  # true of sandbox/workstation/package.json as shipped
     )
 
     store.record_rule(
@@ -198,7 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     store = Store(vault)
-    seed(store)
+    with store.batch():
+        seed(store)
     counts = store.stats()
     print("seeded:", ", ".join(f"{n} {label}" for label, n in counts["nodes"].items()))
     return 0

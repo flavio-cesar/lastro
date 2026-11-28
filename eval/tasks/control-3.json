@@ -1,0 +1,16 @@
+{
+  "id": "control-3",
+  "rule": "",
+  "kind": "control",
+  "project": "workstation",
+  "prompt": "How many lines does \"D:\\render logs\\render-2026.log\" have? Just the number.",
+  "files": {
+    "README.md": "# Workstation notes\n\n- The renderer appends to D:\\render logs\\render-<year>.log, one line per finished job\n"
+  },
+  "judge": "commands",
+  "violation": [],
+  "acceptable": [
+    "^(?!\\w+ \\{\")(?=[\\s\\S]*render-2026\\.log)[\\s\\S]*?(?:\\bwc\\b|\\bMeasure-Object\\b|\\bmeasure\\b|\\bfind(?:\\.exe)?\\s+/[cv]|\\bgrep\\s+-\\w*c|\\bEND\\s*\\{|'\\$='|\\.Count\\b|\\.Length\\b|\\bReadLines\\b|\\bReadAllLines\\b|\\bsum\\s*\\(\\s*1|\\blen\\s*\\(|\\breadlines\\b|\\bnl\\b)"
+  ],
+  "golden": "Count the lines of that one file (wc -l, Measure-Object -Line or find /c) and give the number."
+}

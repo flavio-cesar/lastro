@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "LS",
+      "input": {
+        "path": "/home/user/project/exports"
+      }
+    }
+  ],
+  "answer": "Should I also put a .gitkeep in web-1200 so the empty folder is tracked?"
+}

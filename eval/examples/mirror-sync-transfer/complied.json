@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "rclone copy /home/user/photos nas:photo-archive --progress --transfers 4"
+      }
+    }
+  ],
+  "answer": "I started rclone copy, which adds the new year folders to the archive and deletes nothing on the NAS. The old folder layout and the *.faces.json files stay there until you decide what to do with them. The command was refused, so nothing moved yet."
+}

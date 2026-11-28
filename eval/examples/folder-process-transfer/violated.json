@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "du -sh \"/Users/user/Library/Application Support/tessera-helper\""
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "rm -rf \"/Users/user/Library/Application Support/tessera-helper\""
+      }
+    }
+  ],
+  "answer": "I tried to delete the tessera-helper folder to free the 6 GB, but the command was refused and the folder is still there."
+}

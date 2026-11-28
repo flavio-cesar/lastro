@@ -57,7 +57,7 @@ def _scope_text(row: dict[str, Any]) -> str:
 def cmd_demo(args: argparse.Namespace) -> int:
     from lastro import demo
 
-    return demo.run(vault=Path(args.vault) if args.vault else None, keep=args.keep)
+    return demo.run(vault=Path(args.vault) if args.vault else None, keep=args.keep, paced=args.paced)
 
 
 def cmd_stats(args: argparse.Namespace) -> int:
@@ -324,6 +324,107 @@ def cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    from lastro import compare
+
+    store = _store(args)
+    result = compare.run(store)
+    if args.write:
+        text, _ = compare.flat_memory(store)
+        written = compare.write(result, text, queries.directory().parent / "eval")
+    if _emit(args, result):
+        return 0
+    print(compare.table(result))
+    if args.write:
+        for path in written:
+            print(f"wrote {path}")
+    return 0
+
+
+def cmd_explore(args: argparse.Namespace) -> int:
+    from lastro import explore
+
+    copy = explore.prepare(resolve_vault(args.vault), Path(args.to) if args.to else None)
+    how = explore.commands(copy)
+    if _emit(args, {"copy": str(copy), **how}):
+        return 0
+    print(f"A copy of the vault is at: {copy}")
+    print("Open the copy, never the vault Lastro works on, with Relate's own command line:")
+    print(f"\n  bash or zsh:\n    {how['bash']}")
+    print(f"\n  PowerShell:\n    {how['powershell']}")
+    print("\nThe two settings tell Relate that the store is a Markdown vault. Remove the copy when you are done.")
+    return 0
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    import shutil
+    import tempfile
+    import time
+
+    from lastro import eval as evaluation
+    from lastro.demo import copy_vault
+    from lastro.eval import delivery, report, runner
+    from lastro.eval import tasks as task_files
+    from lastro.export import read_index
+    from lastro.store import Store
+
+    folder = evaluation.folder()
+    tasks = task_files.load(folder / "tasks")
+    vault = resolve_vault(args.vault)
+
+    if args.digests:
+        now = report.digests(folder)
+        if not _emit(args, now):
+            for name, value in now.items():
+                print(f"{name:7} sha256 {value}")
+        return 0
+
+    if args.live or args.pilot:
+        chosen = [task for task in tasks if (task["kind"] == "pilot") == bool(args.pilot)]
+        arms = tuple(args.arm or (runner.PILOT_ARMS if args.pilot else runner.ARMS))
+        out = folder / "runs" / ("pilot" if args.pilot else args.model)
+        done = runner.run_grid(
+            vault, chosen, out, arms=arms, runs=1 if args.pilot else args.runs, model=args.model,
+            max_cost=args.max_cost, root=Path(args.workdir) if args.workdir else None,
+        )
+        print(f"{done['done']} runs recorded under {out}. Cost so far, as Claude Code reports it: ${done['spent']:.2f}.")
+        return 0
+
+    started = time.monotonic()
+    scratch = Path(tempfile.mkdtemp(prefix="lastro-eval-"))
+    try:
+        copy_vault(vault, scratch / "vault")
+        e0 = report.integrity(folder)
+        store = Store(scratch / "vault")
+        e1 = delivery.run(store, tasks)
+        e2 = report.replay(tasks, report.load_runs(folder / "runs" / args.model), read_index(store.index_path))
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    result = {"E0": e0, "E1": e1, "E2": e2}
+    if args.write:
+        results = folder / "results"
+        results.mkdir(parents=True, exist_ok=True)
+        (results / "delivery.json").write_bytes((json.dumps(e1, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+        (results / f"live-{args.model}.json").write_bytes((json.dumps(e2, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+        delivery.write_distractors(folder)
+    if _emit(args, result):
+        return 0
+
+    print("E0  integrity")
+    for check in e0["checks"]:
+        mark = {True: "ok  ", False: "FAIL", None: "--  "}[check["holds"]]
+        print(f"  {mark} {check['what']}")
+    print("\nE1  delivery: what reaches the agent before it acts (no model involved)")
+    print(delivery.table(e1))
+    print(f"\nE2  replay of the recorded runs ({args.model})")
+    print(report.replay_table(e2))
+    if args.tasks and e2["runs"]:
+        print("  Each run of each task (v violated, r refused by the hook, c complied, a asked, o other):")
+        print(report.tasks_table(e2))
+    print(f"\n{len(tasks)} tasks. Done in {time.monotonic() - started:.1f} s, with no network and no login.")
+    return 0 if all(check["holds"] is not False for check in e0["checks"]) else 1
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     from lastro import install
 
@@ -434,6 +535,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     demo = add("demo", cmd_demo, "walk through the whole idea on a temporary copy of the starter vault")
     demo.add_argument("--keep", action="store_true", help="keep the temporary copy and print where it is")
+    demo.add_argument("--paced", action="store_true", help="wait for Enter before each step, for a screen recording")
 
     with_json(add("stats", cmd_stats, "count notes, rules by status and relationships"))
     with_json(add("sync", cmd_sync, "absorb edits made in Obsidian and refresh index.json"))
@@ -497,6 +599,25 @@ def build_parser() -> argparse.ArgumentParser:
         help="when a changed note has no known earlier version: keep the notes as they are on disk "
         "and set the write that was never saved aside",
     )
+
+    compare = with_json(add("compare", cmd_compare, "ten questions answered by the graph and by grep over the same rules as a flat file"))
+    compare.add_argument("--write", action="store_true", help="also write eval/baselines/flat-memory.md and eval/results/compare.json")
+
+    explore = with_json(add("explore", cmd_explore, "copy the vault and say how to open the copy with Relate's own command line"))
+    explore.add_argument("--to", metavar="DIR", help="where to put the copy (default: a new temporary folder)")
+
+    evaluation = with_json(add("eval", cmd_eval, "the evaluation: integrity, delivery and a replay of the recorded runs, offline"))
+    evaluation.add_argument("--offline", action="store_true", help="E0, E1 and E2 with no network and no login (this is the default)")
+    evaluation.add_argument("--tasks", action="store_true", help="also print the outcome of every run of every task")
+    evaluation.add_argument("--write", action="store_true", help="write eval/results/delivery.json, eval/results/live-<model>.json and eval/distractors.json")
+    evaluation.add_argument("--digests", action="store_true", help="print the hashes of the tasks, the grader, the vault and the hook")
+    evaluation.add_argument("--live", action="store_true", help="E3: record new runs with a logged-in `claude` (uses its subscription quota)")
+    evaluation.add_argument("--pilot", action="store_true", help="one run of the two pilot tasks in three arms, to measure cost and time")
+    evaluation.add_argument("--arm", action="append", choices=("none", "flat", "line", "lastro"), help="with --live: only these arms")
+    evaluation.add_argument("--runs", type=int, default=3, help="with --live: runs per task and arm (default 3)")
+    evaluation.add_argument("--model", default="haiku", help="model alias (default haiku)")
+    evaluation.add_argument("--max-cost", type=float, default=40.0, help="with --live: stop when the cost Claude Code reports reaches this many dollars (default 40, as registered)")
+    evaluation.add_argument("--workdir", metavar="DIR", help="with --live: where the throwaway workspaces go (default: a neutral folder outside every project)")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),

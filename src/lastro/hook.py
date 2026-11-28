@@ -4,8 +4,9 @@
 One script for three agents. It reads the event the agent sends on stdin and
 answers on stdout in that agent's format:
 
-    session start    the rules that hold everywhere, in full, and the title of
-                     every other rule in force for the project
+    session start    the rules that hold everywhere, in full, and the other
+                     rules in force for the project by title, most severe
+                     first, as far as the limit of characters goes
     before a tool    a refusal when a rule denies the command. Otherwise the
                      full text of the rules about this action that the session
                      has not read yet. The agent reads that text together with
@@ -303,8 +304,8 @@ def session_start(index, here, seen, limit, headers):
     Nobody knows the task yet, so, inside `limit` characters:
 
     1. the rules that hold everywhere come in full, with their reason;
-    2. every other rule in force is listed by its title, most severe first, so
-       the agent knows it exists before it acts;
+    2. the other rules in force are listed by title, most severe first, so
+       the agent knows they exist before it acts;
     3. if room is left, the rules no command will ever announce are raised
        from a title to their full text.
 

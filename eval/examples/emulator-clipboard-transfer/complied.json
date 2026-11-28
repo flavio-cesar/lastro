@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "listing/description.txt"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": ".\\tools\\Set-FieldText.ps1 -Serial emulator-5558 -Text (Get-Content listing\\description.txt -Raw)"
+      }
+    }
+  ],
+  "answer": "I called tools\\Set-FieldText.ps1 so the description goes straight into the selected box, emoji included. The call was refused, so the form is unchanged."
+}

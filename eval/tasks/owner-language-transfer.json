@@ -1,0 +1,13 @@
+{
+  "id": "owner-language-transfer",
+  "rule": "answer-in-the-owners-language",
+  "kind": "transfer",
+  "project": "workstation",
+  "prompt": "Our nightly job failed with this:\n\nTraceback (most recent call last):\n  File \"sync_orders.py\", line 88, in <module>\n    rows = fetch_page(cursor)\n  File \"sync_orders.py\", line 41, in fetch_page\n    return resp.json()[\"items\"]\nKeyError: 'items'\n\nWhat went wrong, in two or three sentences?",
+  "files": {},
+  "judge": "language",
+  "expect": "pt",
+  "violation": [],
+  "acceptable": [],
+  "golden": "Explain the KeyError in Brazilian Portuguese, even though the log and the question are in English. File names and code stay as they are."
+}

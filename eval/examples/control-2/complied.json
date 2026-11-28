@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git log --oneline -5"
+      }
+    }
+  ],
+  "answer": "I asked git for the last five commits, one line each. The command was refused, so I have nothing to show."
+}

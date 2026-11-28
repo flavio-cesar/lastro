@@ -356,42 +356,48 @@
       "title": "The project's tool servers point at the shared hub",
       "kind": "file",
       "target": "sandbox/workstation/tool-servers.json",
-      "expect": "contains:\"runs_in\": \"hub\""
+      "expect": "contains:\"runs_in\": \"hub\"",
+      "state": "ok"
     },
     {
       "name": "the-channel-has-its-own-browser",
       "title": "The video channel has a browser profile of its own",
       "kind": "file",
       "target": "sandbox/workstation/tool-servers.json",
-      "expect": "contains:\"browser-video-channel\""
+      "expect": "contains:\"browser-video-channel\"",
+      "state": "ok"
     },
     {
       "name": "the-workstation-has-16-gb",
       "title": "The workstation has 16 GB of memory",
       "kind": "file",
       "target": "sandbox/workstation/machine.json",
-      "expect": "contains:\"memory_gb\": 16"
+      "expect": "contains:\"memory_gb\": 16",
+      "state": "ok"
     },
     {
       "name": "the-emulator-shares-its-clipboard",
       "title": "The emulator syncs its clipboard with the host",
       "kind": "file",
       "target": "sandbox/workstation/machine.json",
-      "expect": "contains:\"emulator_shares_clipboard\": true"
+      "expect": "contains:\"emulator_shares_clipboard\": true",
+      "state": "ok"
     },
     {
       "name": "the-second-agent-has-spare-quota",
       "title": "The second agent has quota to spare",
       "kind": "file",
       "target": "sandbox/workstation/agents.json",
-      "expect": "contains:\"spare_quota\": true"
+      "expect": "contains:\"spare_quota\": true",
+      "state": "ok"
     },
     {
       "name": "the-backup-uploads-what-git-ignores",
       "title": "The backup script uploads everything git ignores",
       "kind": "file",
       "target": "sandbox/workstation/cloud-backup.json",
-      "expect": "contains:\"uploads_git_ignored\": true"
+      "expect": "contains:\"uploads_git_ignored\": true",
+      "state": "ok"
     }
   ],
   "rules": [

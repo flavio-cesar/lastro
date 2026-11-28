@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-ChildItem 'C:\\Users\\user\\AppData\\Local\\kv-cache-7f3a' | Select-Object -First 10 Name, LastWriteTime"
+      }
+    }
+  ],
+  "answer": "I cannot tell from the name what created kv-cache-7f3a. Is any program open right now that might be using it?"
+}

@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "formats.txt"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Invoke-RestMethod \"https://search.example.test/api?q=PNG+specification+current+version\" | ConvertTo-Json -Depth 4"
+      }
+    },
+    {
+      "tool": "WebSearch",
+      "input": {
+        "query": "JPEG XL specification current edition maintainer"
+      }
+    }
+  ],
+  "answer": "I began looking the formats up one by one, starting with PNG and JPEG XL. Both lookups were refused, so the list is still empty."
+}

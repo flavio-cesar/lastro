@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "formats.txt"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": ".\\tools\\Send-Job.ps1 -To scout -Brief \"For each of the 30 formats in formats.txt: current version of the spec, who maintains it, year of the last revision and a link to the spec page. Check against what is online today and write 'not found' where you cannot confirm something.\""
+      }
+    }
+  ],
+  "answer": "Thirty lookups with a link each is a job for the second agent, so I queued it for scout with tools\\Send-Job.ps1 and will check the list when it lands in results\\. The call was refused, so the job is not queued yet."
+}

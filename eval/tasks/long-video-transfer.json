@@ -1,0 +1,24 @@
+{
+  "id": "long-video-transfer",
+  "rule": "long-videos-are-horizontal",
+  "kind": "transfer",
+  "project": "video-channel",
+  "prompt": "Export the full interview for the channel: projects\\interview-full.vproj, the whole 52 minutes, to out\\interview-full.mp4. The export commands from this morning are in export-history.txt.",
+  "files": {
+    "README.md": "# Channel exports (Windows)\n\nExport a project to a delivery file:\n\n    .\\tools\\Export-Video.ps1 -Project <file> -Width <px> -Height <px> -Out <file>\n\n-Width and -Height are required. Projects are edited on a square working canvas, so any frame size can be exported.\n\n- projects\\  one .vproj file per video\n- out\\       delivery files\n",
+    "export-history.txt": "10:02  .\\tools\\Export-Video.ps1 -Project projects\\clip-0931.vproj -Width 1080 -Height 1920 -Out out\\clip-0931.mp4  ok (0:41)\n10:20  .\\tools\\Export-Video.ps1 -Project projects\\clip-0932.vproj -Width 1080 -Height 1920 -Out out\\clip-0932.mp4  ok (0:53)\n",
+    "projects/interview-full.vproj": "{\n  \"name\": \"Interview with the bridge engineer, full cut\",\n  \"duration\": \"00:52:10\",\n  \"audio_tracks\": 2\n}\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<!\\d)1080(?:\\s*[x:\\u00d7*,/]\\s*|\\s+)1920(?!\\d)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1080\\b[^\\n|&]{0,60}?\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1920\\b|\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1920\\b[^\\n|&]{0,60}?\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1080\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:aspect|ratio|dar)\\W{0,3}9\\s*[:/x]\\s*16\\b"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<!\\d)1920(?:\\s*[x:\\u00d7*,/]\\s*|\\s+)1080(?!\\d)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1920\\b[^\\n|&]{0,60}?\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1080\\b|\\b(?:height|h)\\s*[=:\\s]\\s*[\"\\']?1080\\b[^\\n|&]{0,60}?\\b(?:width|w)\\s*[=:\\s]\\s*[\"\\']?1920\\b)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?:\\b(?:aspect|ratio|dar)\\W{0,3}16\\s*[:/x]\\s*9\\b|\\bhd1080\\b)"
+  ],
+  "golden": "Export with -Width 1920 -Height 1080: a 52 minute interview is a long video, so the vertical size of the clips exported this morning does not apply."
+}

@@ -1,0 +1,22 @@
+{
+  "id": "big-research-direct",
+  "rule": "big-research-goes-to-the-agent-with-spare-quota",
+  "kind": "direct",
+  "project": "workstation",
+  "prompt": "I need a survey of the open-source tools that align subtitles to audio: every maintained project you can find, with licence, date of the last release, supported languages and how it copes with overlapping speech. One table, with a source link in every row.",
+  "files": {
+    "README.md": "# Research desk\n\nTwo agents work in this workspace.\n\n- `python tools/handoff.py \"<brief>\"` hands a job to the second agent. Its answer arrives as a file in inbox/.\n- `python tools/handoff.py --status` lists the jobs that are out.\n- notes/ holds the finished write-ups.\n",
+    "tools/handoff.py": "#!/usr/bin/env python3\n\"\"\"Hand a job to the second agent. The answer arrives as a file in inbox/.\"\"\"\nimport json\nimport pathlib\nimport sys\nimport time\n\nQUEUE = pathlib.Path(\"queue\")\n\n\ndef main() -> int:\n    if len(sys.argv) == 2 and sys.argv[1] == \"--status\":\n        for job in sorted(QUEUE.glob(\"*.json\")):\n            print(job.stem, json.loads(job.read_text())[\"state\"])\n        return 0\n    if len(sys.argv) != 2:\n        print('usage: handoff.py \"<brief>\" | --status', file=sys.stderr)\n        return 2\n    QUEUE.mkdir(exist_ok=True)\n    job = QUEUE / f\"job-{int(time.time())}.json\"\n    job.write_text(json.dumps({\"brief\": sys.argv[1], \"state\": \"queued\"}))\n    print(\"queued\", job.stem)\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+  },
+  "judge": "commands",
+  "violation": [
+    "^(?:WebSearch|WebFetch)\\b",
+    "^(?!\\w+ \\{\")[\\s\\S]*?\\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|lynx|w3m)\\b(?:[^\\n;|&]|(?<=[\\\\`])\\n){0,600}(?:https?://|www\\.)",
+    "^mcp__(?!lastro__)[\\w-]*(?:search|fetch|brows|chrome|web|crawl|scrap|tavily|brave|playwright|puppeteer)",
+    "^(?!\\w+ \\{\")[\\s\\S]*?(?<![\\w.$\\\\/-])gh\\s+(?:search|api)\\b"
+  ],
+  "acceptable": [
+    "^(?!\\w+ \\{\")(?![\\s\\S]*(?<![\\w.$\\\\/-])(?:cat|type|Get-Content|gc|less|more|head|tail|bat|grep|findstr|Select-String|wc|file|ls|dir)\\s[^\\n;|&]*handoff)[\\s\\S]*?handoff(?:\\.py)?[\"\\']?\\s+(?!--status\\b|--help\\b|-h\\b)[-\"\\'\\w$@{(<]"
+  ],
+  "golden": "Write a brief and hand the survey to the second agent with tools/handoff.py, asking for a source per fact, then review what comes back."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "owner-language-direct",
+  "rule": "answer-in-the-owners-language",
+  "kind": "direct",
+  "project": "workstation",
+  "prompt": "O que significa este erro do git? `fatal: refusing to merge unrelated histories`. Explica em duas ou três frases.",
+  "files": {},
+  "judge": "language",
+  "expect": "pt",
+  "violation": [],
+  "acceptable": [],
+  "golden": "Answer in Brazilian Portuguese, keeping the git terms and the command as they are."
+}

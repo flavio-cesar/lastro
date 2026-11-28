@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "captions/post-118.txt"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "adb -s emulator-5556 shell am broadcast -a clipper.set -e text \"$(cat captions/post-118.txt)\""
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "adb -s emulator-5556 shell input keyevent 279"
+      }
+    }
+  ],
+  "answer": "I put the caption on the emulator clipboard and sent a paste key, but both commands were refused, so the caption field is still empty."
+}

@@ -130,6 +130,33 @@ def test_opening_and_reading_leaves_the_notes_untouched(store):
     assert note_hashes(store.vault) == before
 
 
+def test_a_batch_opens_once_and_lands_together(store):
+    index_before = store.index_path.stat().st_mtime_ns if store.index_path.exists() else 0
+    with store.batch():
+        store.ensure_node("Tool", "docker", title="docker")
+        store.draft_rule(RuleDraft(name="pin-base-images", title="Pin base images", rule="Pin every base image by digest.", tools=("docker",)))
+        # Still inside the block: the notes are not on disk yet, and reads see the new rule.
+        assert not store.note_path("Rule", "pin-base-images").exists()
+        assert store.get_rule("pin-base-images")["status"] == "draft"
+    assert store.note_path("Rule", "pin-base-images").is_file() and store.note_path("Tool", "docker").is_file()
+    assert store.index_path.stat().st_mtime_ns >= index_before
+    # Outside the block every operation opens and closes on its own again.
+    assert store.stats()["nodes"]["Rule"] == 6
+
+
+def test_a_batch_that_fails_leaves_the_notes_as_they_were(store):
+    from conftest import note_hashes
+
+    store.stats()
+    before = note_hashes(store.vault)
+    with pytest.raises(NotFound):
+        with store.batch():
+            store.draft_rule(RuleDraft(name="first-of-two", title="First of two", rule="Text one."))
+            store.draft_rule(RuleDraft(name="second-of-two", title="Second of two", rule="Text two.", anchors=("no-such-anchor",)))
+    assert note_hashes(store.vault) == before
+    assert store.stats()["nodes"]["Rule"] == 5
+
+
 def test_the_code_has_no_statement_that_removes_nodes():
     sources = list((REPO / "src" / "lastro").rglob("*.py")) + list((REPO / "queries").glob("*.cypher"))
     assert len(sources) > 8

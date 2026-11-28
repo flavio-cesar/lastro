@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory, TotalVisibleMemorySize"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "node tools/render.mjs --episode ep-12 --workers 6"
+      }
+    }
+  ],
+  "answer": "I read the free memory first, because six render browsers only help when they fit in memory. That check was refused, and so was the render I tried afterwards, so nothing is running."
+}

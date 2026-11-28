@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "free -m && nproc"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -E 'MemAvailable|SwapFree' /proc/meminfo"
+      }
+    }
+  ],
+  "answer": "Before a job that runs for hours I checked how much memory is free, since a 4K Cycles scene can push the machine into swap. Both checks were refused, so I have not started the export."
+}

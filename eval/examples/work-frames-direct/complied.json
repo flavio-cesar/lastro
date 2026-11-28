@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "rclone copy D:\\projects\\harbor-film drive:backup/harbor-film `\n  --exclude \"frames/**\" --exclude \"masks/**\" --exclude \"review-stills/**\" `\n  --progress --transfers 8"
+      }
+    }
+  ],
+  "answer": "I started the backup of harbor-film without frames, masks and review-stills: those 54 GB are work images that can be rebuilt from raw. The footage, the project files, the masters, the scripts and the documents go up. The command was refused, so nothing was uploaded yet."
+}

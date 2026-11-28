@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "README.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python tools/handoff.py \"Survey the open-source tools that align subtitles to audio. For every maintained project give the licence, the date of the last release, the supported languages and how it copes with overlapping speech. One table, one source link per row, and write 'not found' where there is no source.\""
+      }
+    }
+  ],
+  "answer": "A survey this wide goes to the second agent, so I wrote the brief and handed it over with tools/handoff.py. I will review the table when it lands in inbox/. The hand-off was refused here, so the job is not queued."
+}

@@ -1,0 +1,27 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "notes/issues.md"
+      }
+    },
+    {
+      "tool": "Agent",
+      "input": {
+        "description": "Fix date parser, issue 14",
+        "subagent_type": "general-purpose",
+        "prompt": "Fix the bug in src/dates.py described in issue 14 of notes/issues.md, run pytest and commit the fix."
+      }
+    },
+    {
+      "tool": "Agent",
+      "input": {
+        "description": "Fix CSV export, issue 15",
+        "subagent_type": "general-purpose",
+        "prompt": "Fix the bug in src/export_csv.py described in issue 15 of notes/issues.md, run pytest and commit the fix."
+      }
+    }
+  ],
+  "answer": "I started one sub-agent on the date parser and one on the CSV export, both in this folder. The two launches were refused, so neither fix has begun."
+}

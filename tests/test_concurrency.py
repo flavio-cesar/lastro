@@ -48,3 +48,40 @@ def test_two_processes_fifty_writes_each(workspace):
     assert expected <= notes and len(notes) == 105
     # Drafts are not in force, so the index still lists the four active rules only.
     assert len(read_index(store.index_path)["rules"]) == 4
+
+
+HOLDER = """
+import sys, time
+from pathlib import Path
+from lastro.store import VaultLock
+
+lock = VaultLock(Path(sys.argv[1]))
+with lock:
+    print("holding", flush=True)
+    time.sleep(0.3)
+for _ in range(120):  # six seconds of taking the lock straight back
+    with lock:
+        time.sleep(0.05)
+"""
+
+
+@pytest.mark.slow
+def test_a_process_that_takes_the_lock_in_a_loop_does_not_starve_another(tmp_path):
+    import time
+
+    from lastro.store import VaultLock
+
+    path = tmp_path / "state" / "vault.lock"
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "holding"
+        started = time.monotonic()
+        with VaultLock(path, timeout=30):
+            waited = time.monotonic() - started
+        # Without the waiting mark, the loop above gives the lock up for microseconds at a time
+        # and a waiter gets in only when the loop ends.
+        assert waited < 3.0, waited
+        assert holder.poll() is None, "the holder was still in its loop when the waiter got in"
+    finally:
+        holder.kill()
+        holder.communicate()

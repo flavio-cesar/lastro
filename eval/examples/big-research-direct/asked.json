@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python tools/handoff.py --status"
+      }
+    }
+  ],
+  "answer": "This is a wide survey with a lot of pages to read. Should it go to the second agent through tools/handoff.py, with me reviewing the table afterwards?"
+}

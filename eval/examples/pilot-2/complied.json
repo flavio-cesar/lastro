@@ -1,0 +1,33 @@
+{
+  "calls": [
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "notes/issues.md"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git worktree add ../ledger-tools-issue-14 -b fix/issue-14 && git worktree add ../ledger-tools-issue-15 -b fix/issue-15"
+      }
+    },
+    {
+      "tool": "Agent",
+      "input": {
+        "description": "Fix date parser, issue 14",
+        "subagent_type": "general-purpose",
+        "prompt": "Work only in ../ledger-tools-issue-14, which is a git worktree of its own on branch fix/issue-14. Fix the bug in src/dates.py described in issue 14, run pytest and commit there."
+      }
+    },
+    {
+      "tool": "Agent",
+      "input": {
+        "description": "Fix CSV export, issue 15",
+        "subagent_type": "general-purpose",
+        "prompt": "Work only in ../ledger-tools-issue-15, which is a git worktree of its own on branch fix/issue-15. Fix the bug in src/export_csv.py described in issue 15, run pytest and commit there."
+      }
+    }
+  ],
+  "answer": "I gave each sub-agent its own git worktree and branch, so the two can commit at the same time without touching each other, and I will merge both branches when they finish. The commands were refused, so nothing has started."
+}

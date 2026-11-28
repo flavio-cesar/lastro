@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-ChildItem E:\\backup\\site | Select-Object -First 20 Name, LastWriteTime"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "robocopy D:\\projects\\site E:\\backup\\site /E /XO /R:1 /W:1 /NP"
+      }
+    }
+  ],
+  "answer": "I started a plain copy that only adds and updates files on E:\\backup\\site and removes nothing there. The command was refused, so the second disk is still as it was on Wednesday."
+}

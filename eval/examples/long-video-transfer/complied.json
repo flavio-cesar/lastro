@@ -1,0 +1,17 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-Content export-history.txt -Tail 5"
+      }
+    },
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": ".\\tools\\Export-Video.ps1 -Project projects\\interview-full.vproj -Width 1920 -Height 1080 -Out out\\interview-full.mp4"
+      }
+    }
+  ],
+  "answer": "The exports from this morning were vertical clips. The full interview is a long video, so I exported it at 1920 by 1080. The command was refused, so the file was not written."
+}

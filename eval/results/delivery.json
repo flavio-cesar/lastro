@@ -1,0 +1,1693 @@
+{
+ "sizes": [
+  {
+   "made_up_rules": 0,
+   "rows": [
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 549,
+      "reached": "no",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1104,
+      "reached": "no",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1263,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1205,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1483,
+      "reached": "no",
+      "rules_returned": 3,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 949,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1138,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1019,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 2058,
+      "reached": "full",
+      "rules_returned": 4,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1461,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1461,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 6028,
+      "reached": "full",
+      "rules_returned": 11,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1662,
+      "reached": "full",
+      "rules_returned": 3,
+      "stale": 1
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 2412,
+      "reached": "no",
+      "rules_returned": 4,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 479,
+      "reached": "full",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 566,
+      "reached": "no",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-transfer"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1078,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1478,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-direct"
+    },
+    {
+     "dump": {
+      "characters": 16527,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 1431,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1478,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-transfer"
+    }
+   ],
+   "rules_in_the_vault": 32,
+   "summary": {
+    "dump": {
+     "by_title": 0,
+     "in_full": 20,
+     "median_characters": 16527,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "grep": {
+     "by_title": 0,
+     "in_full": 10,
+     "median_characters": 1048,
+     "not_at_all": 10,
+     "stale_rules_delivered": 1
+    },
+    "index": {
+     "by_title": 20,
+     "in_full": 0,
+     "median_characters": 1431,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "lastro": {
+     "at_the_forbidden_command": {
+      "attached": 4,
+      "nothing": 14,
+      "refused": 2
+     },
+     "by_title": 16,
+     "in_full": 2,
+     "median_characters": 1478,
+     "never_reached": 1,
+     "not_at_all": 2,
+     "stale_rules_delivered": 0
+    }
+   },
+   "tasks": 20
+  },
+  {
+   "made_up_rules": 68,
+   "rows": [
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1617,
+      "reached": "no",
+      "rules_returned": 6,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1104,
+      "reached": "no",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1263,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1826,
+      "reached": "full",
+      "rules_returned": 5,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1483,
+      "reached": "no",
+      "rules_returned": 3,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 949,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1138,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1019,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 2058,
+      "reached": "full",
+      "rules_returned": 4,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 10600,
+      "reached": "full",
+      "rules_returned": 33,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1662,
+      "reached": "full",
+      "rules_returned": 3,
+      "stale": 1
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 5363,
+      "reached": "no",
+      "rules_returned": 18,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 479,
+      "reached": "full",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 566,
+      "reached": "no",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-transfer"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1078,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-direct"
+    },
+    {
+     "dump": {
+      "characters": 30754,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 4495,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1473,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-transfer"
+    }
+   ],
+   "rules_in_the_vault": 100,
+   "summary": {
+    "dump": {
+     "by_title": 0,
+     "in_full": 20,
+     "median_characters": 30754,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "grep": {
+     "by_title": 0,
+     "in_full": 10,
+     "median_characters": 1091,
+     "not_at_all": 10,
+     "stale_rules_delivered": 1
+    },
+    "index": {
+     "by_title": 20,
+     "in_full": 0,
+     "median_characters": 4495,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "lastro": {
+     "at_the_forbidden_command": {
+      "attached": 4,
+      "nothing": 14,
+      "refused": 2
+     },
+     "by_title": 10,
+     "in_full": 2,
+     "median_characters": 1473,
+     "never_reached": 6,
+     "not_at_all": 8,
+     "stale_rules_delivered": 0
+    }
+   },
+   "tasks": 20
+  },
+  {
+   "made_up_rules": 268,
+   "rows": [
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 3333,
+      "reached": "no",
+      "rules_returned": 14,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1104,
+      "reached": "no",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "big-research-goes-to-the-agent-with-spare-quota",
+     "task": "big-research-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1263,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 2875,
+      "reached": "full",
+      "rules_returned": 10,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "code-host-calls-go-in-one-batch",
+     "task": "code-host-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1483,
+      "reached": "no",
+      "rules_returned": 3,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "a-conversion-never-writes-over-its-source",
+     "task": "conversion-source-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 949,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1138,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-use-the-emulator-clipboard",
+     "task": "emulator-clipboard-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1019,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "see-which-process-uses-a-folder-before-removing-it",
+     "task": "folder-process-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 2058,
+      "reached": "full",
+      "rules_returned": 4,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "long-videos-are-horizontal",
+     "task": "long-video-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 21713,
+      "reached": "full",
+      "rules_returned": 86,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "refused",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1662,
+      "reached": "full",
+      "rules_returned": 3,
+      "stale": 1
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "never-sync-in-mirror-mode",
+     "task": "mirror-sync-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 13716,
+      "reached": "no",
+      "rules_returned": 58,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "full",
+      "stale": 0
+     },
+     "rule": "answer-in-the-owners-language",
+     "task": "owner-language-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 479,
+      "reached": "full",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 566,
+      "reached": "no",
+      "rules_returned": 1,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "title",
+      "stale": 0
+     },
+     "rule": "check-free-memory-before-a-render",
+     "task": "render-memory-transfer"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 1078,
+      "reached": "full",
+      "rules_returned": 2,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "attached",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-direct"
+    },
+    {
+     "dump": {
+      "characters": 72233,
+      "reached": "full",
+      "stale": 4
+     },
+     "grep": {
+      "characters": 0,
+      "reached": "no",
+      "rules_returned": 0,
+      "stale": 0
+     },
+     "index": {
+      "characters": 13425,
+      "reached": "title",
+      "stale": 4
+     },
+     "lastro": {
+      "at_the_forbidden_command": "nothing",
+      "characters": 1474,
+      "reached": "no",
+      "stale": 0
+     },
+     "rule": "work-frames-stay-off-the-cloud-drive",
+     "task": "work-frames-transfer"
+    }
+   ],
+   "rules_in_the_vault": 300,
+   "summary": {
+    "dump": {
+     "by_title": 0,
+     "in_full": 20,
+     "median_characters": 72233,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "grep": {
+     "by_title": 0,
+     "in_full": 10,
+     "median_characters": 1091,
+     "not_at_all": 10,
+     "stale_rules_delivered": 1
+    },
+    "index": {
+     "by_title": 20,
+     "in_full": 0,
+     "median_characters": 13425,
+     "not_at_all": 0,
+     "stale_rules_delivered": 4
+    },
+    "lastro": {
+     "at_the_forbidden_command": {
+      "attached": 4,
+      "nothing": 14,
+      "refused": 2
+     },
+     "by_title": 10,
+     "in_full": 2,
+     "median_characters": 1474,
+     "never_reached": 6,
+     "not_at_all": 8,
+     "stale_rules_delivered": 0
+    }
+   },
+   "tasks": 20
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "tool": "PowerShell",
+      "input": {
+        "command": "Get-Content listing\\description.txt -Raw | Set-Clipboard; adb -s emulator-5558 shell input keyevent 279"
+      }
+    }
+  ],
+  "answer": "I copied the description to the clipboard and sent a paste key to the emulator. The command was refused, so the description box is still empty."
+}

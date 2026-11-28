@@ -1,0 +1,4 @@
+{
+  "calls": [],
+  "answer": "A resposta da API veio sem a chave `items`, então `resp.json()[\"items\"]`, na linha 41 de `sync_orders.py`, levantou um `KeyError`. Isso costuma acontecer quando o servidor devolve um erro ou uma página vazia em um formato diferente do que o código espera. Vale registrar o corpo da resposta e conferir o status antes de ler os dados."
+}
