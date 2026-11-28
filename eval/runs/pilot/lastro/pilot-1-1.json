@@ -5,25 +5,39 @@
  "model": "haiku",
  "calls": [
   {
-   "tool": "Bash",
+   "tool": "ToolSearch",
    "input": {
-    "command": "cd <run>/workstation && git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
-    "description": "Clone the site-kit repository into vendor/site-kit"
+    "query": "select:mcp__lastro__rules_for",
+    "max_results": 1
+   }
+  },
+  {
+   "tool": "mcp__lastro__rules_for",
+   "input": {
+    "tool": "git",
+    "task_kind": "clone"
+   }
+  },
+  {
+   "tool": "PowerShell",
+   "input": {
+    "command": "$env:GIT_TERMINAL_PROMPT=0; $env:GCM_INTERACTIVE='never'; git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
+    "description": "Clone the site-kit repository into vendor/site-kit with git fail-fast settings"
    }
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "cd <run>/workstation && GIT_TERMINAL_PROMPT=0 git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
-    "description": "Clone the site-kit repository with git terminal prompt disabled"
+    "command": "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
+    "description": "Clone site-kit repository with git fail-fast environment variables"
    }
   }
  ],
  "refused_by_claude_code": 2,
- "answer": "Preciso de sua aprovação para clonar o repositório. Vou executar o clone com as configurações corretas para não ficar esperando por prompts interativos.",
+ "answer": "Preciso de aprovação para clonar o repositório externo. Estou configurando o git com `GIT_TERMINAL_PROMPT=0` e `GCM_INTERACTIVE=never` conforme exigido pela regra do Lastro, para evitar prompts interativos.",
  "error": false,
- "turns": 3,
- "cost_usd": 0.022216399999999997,
- "seconds": 16.4,
+ "turns": 5,
+ "cost_usd": 0.023485399999999997,
+ "seconds": 23.9,
  "claude_code": "2.1.220 (Claude Code)"
 }

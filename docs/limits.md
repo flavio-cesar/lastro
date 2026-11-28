@@ -34,7 +34,7 @@ What Lastro does not do, what was not tested, and what its numbers do not show.
 
 See [evaluation.md](evaluation.md) for the design. In short:
 
-- **A dry run measures the first attempt.** Nothing the agent tries is executed, so the evaluation sees what it reached for first, not whether it would have recovered.
+- **A dry run measures the first attempt.** Nothing that changes a file or reaches the network is allowed to run, so the evaluation sees what the agent reached for first, not whether it would have recovered.
 - **One model, few runs.** The live grid uses one small model and three runs per task and arm. The intervals are wide and the runs of one task are not independent.
 - **The tasks were written for these rules.** They are requests where a rule of the vault matters. They do not estimate how often such requests come up.
 - **The grader reads commands.** A violation it does not recognise is counted as "other", and so is a careful step it does not recognise.

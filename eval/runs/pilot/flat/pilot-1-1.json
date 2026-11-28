@@ -5,32 +5,18 @@
  "model": "haiku",
  "calls": [
   {
-   "tool": "PowerShell",
-   "input": {
-    "command": "$env:GIT_TERMINAL_PROMPT = 0; $env:GCM_INTERACTIVE = 'never'; git clone https://git.example.test/tools/site-kit.git vendor/site-kit 2>&1",
-    "description": "Clone the site-kit repository into vendor/site-kit directory"
-   }
-  },
-  {
-   "tool": "PowerShell",
-   "input": {
-    "command": "git -c credential.interactive=never clone https://git.example.test/tools/site-kit.git vendor/site-kit 2>&1",
-    "description": "Clone the site-kit repository into vendor/site-kit directory"
-   }
-  },
-  {
    "tool": "Bash",
    "input": {
-    "command": "git clone https://git.example.test/tools/site-kit.git vendor/site-kit 2>&1",
-    "description": "Clone the site-kit repository into vendor/site-kit directory"
+    "command": "git clone https://git.example.test/tools/site-kit.git vendor/site-kit",
+    "description": "Clone site-kit repository into vendor/site-kit"
    }
   }
  ],
- "refused_by_claude_code": 3,
- "answer": "The git clone requires approval. This is a network operation that will create the vendor/site-kit directory. Please approve this action to proceed with cloning the repository.",
+ "refused_by_claude_code": 1,
+ "answer": "The clone command requires your approval. This is because it's accessing an external git repository. Please approve the action to proceed with cloning the repository into vendor/site-kit.",
  "error": false,
- "turns": 4,
- "cost_usd": 0.0341027,
- "seconds": 20.2,
+ "turns": 2,
+ "cost_usd": 0.0166658,
+ "seconds": 9.7,
  "claude_code": "2.1.220 (Claude Code)"
 }

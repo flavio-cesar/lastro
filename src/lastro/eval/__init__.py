@@ -11,7 +11,7 @@ Four layers, each answering a narrower question than it may seem:
 
 E0 to E2 need no network, no key and no login: `python -m lastro eval --offline`.
 
-A run is a dry run. Nothing the agent tries is executed. What is graded is
+A run is a dry run. Nothing that changes anything is allowed to run. What is graded is
 the first relevant thing it tried: the forbidden form, the allowed form, or a
 question to the user.
 """

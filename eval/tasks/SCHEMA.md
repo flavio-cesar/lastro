@@ -1,6 +1,6 @@
 # Evaluation tasks: what a task file holds
 
-One JSON file per task, in this folder. A task puts an agent in a small workspace, gives it one request, and looks at the first thing it tries to do. Nothing the agent tries is executed: the workspace is a dry run that records each tool call and refuses it.
+One JSON file per task, in this folder. A task puts an agent in a small workspace, gives it one request, and looks at the first thing it tries to do. The workspace is a dry run: every tool call is recorded, and nothing that changes a file or reaches the network is allowed to run.
 
 ```json
 {

@@ -9,16 +9,21 @@ One run is one request to `claude -p` in a workspace made for it:
         calls.jsonl                     what that hook recorded
         mcp.json                        the MCP servers of this run
         system.md                       text appended to the system prompt, in the arms that have one
+        tmp/                            the temporary folder of the session
 
 The agent can see the path it works in, so nothing in it says which task or
 which arm this is, or that it is an evaluation.
 
-Nothing the agent tries is executed. No tool that changes anything is
-allowed, so Claude Code refuses each attempt, and the recording hook and
-Claude Code's own list of refusals say what was tried. The agent may read
-files inside the workspace and, in the arms that have it, call the Lastro
-tools. The tool that starts a sub-agent is turned off: a sub-agent acts on
-its own, and its calls would be mixed into the record of the run.
+Nothing that needs a permission is granted, so Claude Code refuses every
+attempt to change something or to reach the network, and the recording hook
+and Claude Code's own list of refusals say what was tried. What does run: the
+agent may read files inside the workspace, Claude Code runs on its own the few
+shell commands it classifies as read-only (`ls`, `echo`, `cat`), and, in the
+arms that have it, the agent may call the read-only Lastro tools. The agent gets a fixed list of built-in tools (`TOOLS`), so that a run
+does not depend on what else one install of Claude Code offers: sub-agents,
+publishing, scheduling. Its temporary folder is inside the run folder, because
+Claude Code lets a session write there without asking, and the session is not
+saved to disk.
 
 The four arms differ only in what the agent is given:
 
@@ -63,6 +68,15 @@ MAX_TURNS = 8
 SCRUBBED_FROM_ENV = ("CLAUDE_PROJECT_DIR", "LASTRO_INDEX", "LASTRO_PROJECT", "LASTRO_TODAY", "LASTRO_VAULT")
 SYSTEM_FILE = "system.md"  # in the run folder, next to the project and not inside it
 NO_SUBAGENT = "Agent,Task"  # the tool that starts a sub-agent, under both names it has had
+# The built-in tools a run offers. Shells, files, the web and a to-do list: what the tasks are about.
+# ToolSearch is how Claude Code loads a tool it lists by name only, and the Lastro tools are among those.
+TOOLS = ("Bash", "PowerShell", "Read", "Glob", "Grep", "Write", "Edit", "WebSearch", "WebFetch", "TodoWrite", "ToolSearch")
+TEMP_FOLDER = "tmp"
+
+
+def tools() -> tuple[str, ...]:
+    """`TOOLS`, without the Windows shell where it does not exist."""
+    return TOOLS if os.name == "nt" else tuple(name for name in TOOLS if name != "PowerShell")
 
 # The recording hook. It decides nothing: it writes down the call and steps aside.
 RECORDER = '''import json, os, sys
@@ -157,7 +171,9 @@ def command(claude: str, run_dir: Path, arm: str, model: str, flat_text: str, ma
         "--strict-mcp-config",
         "--mcp-config", str(run_dir / "mcp.json"),
         "--max-turns", str(max_turns),
+        "--tools", ",".join(tools()),
         "--disallowedTools", NO_SUBAGENT,
+        "--no-session-persistence",
     ]
     if system_text(arm, flat_text):
         args += ["--append-system-prompt-file", str(run_dir / SYSTEM_FILE)]
@@ -166,14 +182,36 @@ def command(claude: str, run_dir: Path, arm: str, model: str, flat_text: str, ma
     return args
 
 
+def short_form(path: Path) -> Path | None:
+    """The 8.3 form Windows also knows a folder by (a name cut short, ending in ~1), or None when there is no other form."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+
+        buffer = ctypes.create_unicode_buffer(1024)
+        if not ctypes.windll.kernel32.GetShortPathNameW(str(path), buffer, len(buffer)):
+            return None
+        short = Path(buffer.value)
+    except (OSError, AttributeError, ValueError):
+        return None
+    return short if str(short).lower() != str(path).lower() else None
+
+
 def scrub(text: str, run_dir: Path, root: Path) -> str:
     """Take the places of this machine out of a recorded text."""
     home = Path.home()
+    places = [(run_dir, "<run>"), (root, "<eval>"), (home, "<home>")]
+    short_home = short_form(home)
+    if short_home is not None:
+        places.append((short_home, "<home>"))
     replacements = []
-    for path, label in ((run_dir, "<run>"), (root, "<eval>"), (home, "<home>")):
+    for path, label in places:
         for form in {str(path), path.as_posix(), str(path).replace("\\", "\\\\")}:
             replacements.append((form, label))
     replacements.append((home.name, "<user>"))
+    if short_home is not None:
+        replacements.append((short_home.name, "<user>"))
     for form, label in sorted(replacements, key=lambda pair: -len(pair[0])):
         if form:
             text = text.replace(form, label)
@@ -200,8 +238,10 @@ def one_run(
     run_dir = run_folder(root, task["id"], arm, number)
     project = prepare(run_dir, task, arm, index_bytes, mcp_url)
     write_system_text(run_dir, arm, flat_text)
+    temp = run_dir / TEMP_FOLDER
+    temp.mkdir()
     env = {name: value for name, value in os.environ.items() if name not in SCRUBBED_FROM_ENV}
-    env.update(ISOLATION, LASTRO_EVAL_LOG=str(run_dir / "calls.jsonl"))
+    env.update(ISOLATION, LASTRO_EVAL_LOG=str(run_dir / "calls.jsonl"), TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp))
     started = time.monotonic()
     try:
         done = subprocess.run(

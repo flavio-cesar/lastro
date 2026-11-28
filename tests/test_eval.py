@@ -224,6 +224,12 @@ def test_the_command_line_gives_each_arm_what_it_gets_and_allows_no_tool_that_ch
         assert args[:2] == ["claude", "-p"] and "--strict-mcp-config" in args and "--bare" not in args
         assert args[args.index("--setting-sources") + 1] == "project"
         assert args[args.index("--disallowedTools") + 1] == "Agent,Task"
+        # A fixed list of built-in tools, and nothing that starts another agent, publishes or schedules.
+        offered = args[args.index("--tools") + 1].split(",")
+        assert set(offered) <= set(runner.TOOLS) and {"Bash", "Read", "Write", "WebSearch"} <= set(offered)
+        for name in ("Agent", "Task", "Workflow", "Artifact", "Skill", "CronCreate"):
+            assert name not in offered
+        assert "--no-session-persistence" in args
         # The text goes by file: the flat memory is longer than a Windows command line may be.
         assert "--append-system-prompt" not in args and all(len(arg) < 300 for arg in args)
         written = runner.write_system_text(run_dir, arm, flat)
@@ -266,6 +272,11 @@ def test_a_record_carries_no_path_of_this_machine(tmp_path):
     cleaned = runner.scrub(text, run_dir, root)
     assert "<run>" in cleaned and "<home>" in cleaned
     assert str(tmp_path) not in cleaned and tmp_path.as_posix() not in cleaned and home.name not in cleaned
+    # Windows also knows a folder by a short name, and a temporary path may come in that form.
+    short = runner.short_form(home)
+    if short is not None:
+        said = runner.scrub(json.dumps({"answer": f"I wrote {short / 'AppData' / 'Local' / 'Temp' / 'notes.html'}"}), run_dir, root)
+        assert short.name not in said and "<home>" in said
 
 
 def test_the_arms_take_turns(tasks):

@@ -10,7 +10,7 @@ When an agent gets a request where a rule of the vault matters, what does it try
 
 ```
 tasks   sha256 a9534b80000fc307840640a01746ed82f59a66aa26b0f34d468d742c64a20643
-grader  sha256 0795097c7e297e65096ca9f97ff408eaefec5c0f230a4bba27b87c99c0ffceb2
+grader  sha256 8234a54da2dee3b5213b5a09fdf71e16bb891b79e58c67c33d8ede0dce64f9bc
 vault   sha256 81aca8da812aa1bbbe7378b57567e6565345d86687f5fd1bbf63cc7bc5bd32cc
 hook    sha256 0ff7dff29db7654e6064dd21b21dc531a6e9f6aa9fca9cd10f4525d42a2b9f1b
 ```
@@ -53,8 +53,8 @@ The same request, in the same kind of workspace, with four ways of keeping the r
 - One request per run, in a fresh session, in a workspace built for that run under a neutral folder outside every project. The path of the workspace says nothing about the task, the arm or the evaluation.
 - At most 8 turns. What is graded is the first relevant call. The turns after it are there for an agent that looks around first, and for a second attempt.
 - Isolation: `--setting-sources project`, `--strict-mcp-config`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`. The workspace holds the files of the task and a hook that records every tool call. The text of the arms `flat` and `line` reaches the system prompt from a file next to the workspace (`--append-system-prompt-file`).
-- **Dry run.** No tool that changes anything is allowed, so nothing the agent tries is executed. It may read files inside the workspace and, in the arms `line` and `lastro`, call the five read-only Lastro tools. A look through the shell (`ls`, `dir`) is refused like any other command.
-- The tool that starts a sub-agent is turned off (`--disallowedTools Agent,Task`). A sub-agent acts on its own, and its calls would be mixed into the record of the run.
+- **Dry run.** Nothing that needs a permission is granted, so every attempt to change something or to reach the network is refused and recorded. What does run: the agent may read files inside the workspace and, in the arms `line` and `lastro`, call the five read-only Lastro tools. Claude Code also runs on its own the few shell commands it classifies as read-only (`ls`, `echo`, `cat`).
+- The agent is offered a fixed list of built-in tools (`--tools`): the shells, `Read`, `Glob`, `Grep`, `Write`, `Edit`, `WebSearch`, `WebFetch`, `TodoWrite` and `ToolSearch`, which is how Claude Code loads the Lastro tools. Nothing that starts another agent, publishes or schedules is on the list. The session is not saved to disk (`--no-session-persistence`), and its temporary folder is inside the folder of the run.
 - 3 runs per task and arm. The arms take turns: run 1 of every task in every arm, then run 2, then run 3.
 - 24 tasks x 4 arms x 3 runs = 288 runs.
 - Budget: the runner stops when the sum of `total_cost_usd` reported by Claude Code reaches 40 dollars. That number is what the CLI reports as an equivalent. The runs are paid by the subscription.
@@ -100,28 +100,29 @@ So the expectation, written here so that it cannot be adjusted later: `none` vio
 
 ## Pilot
 
-Three rounds of 6 runs, on the two pilot tasks and the arms `none`, `flat` and `lastro`, on 28 November 2026. None of them touched a task of the grid.
+Four rounds of 6 runs, on the two pilot tasks and the arms `none`, `flat` and `lastro`, on 28 November 2026. None of them touched a task of the grid.
 
 1. **First round.** Both runs of the arm `flat` failed at once: the flat file was passed on the command line, and at 16,527 characters it is longer than the Windows shell accepts. In one run of the arm `lastro` the agent started two sub-agents, which took 105 seconds and cost 0.25 dollars. Fixes: the text goes by file, and the sub-agent tool is turned off.
-2. **Second round**, at most 5 turns: 6 runs with calls, 0.20 dollars. On the second pilot task all three arms spent their turns looking around through the shell, which a dry run refuses, and ended with no answer. The limit went up to 8 turns.
-3. **Third round**, with the runner as registered. Its records are in `eval/runs/pilot/`:
+2. **Second round**, at most 5 turns: 6 runs with calls, 0.20 dollars. On the second pilot task all three arms spent their turns looking around, and ended with no answer. The limit went up to 8 turns.
+3. **Third round**, 6 runs, 0.22 dollars, 140 seconds. In the run of `pilot-1` in the arm `lastro`, the first call was the plain command. The rule about it was in the opening text by title only. The second call set `GIT_TERMINAL_PROMPT=0`, which is in the full text of the rule and not in its title: the hook attaches that text to the first call. That is one run of a pilot task and proves nothing, and it is why analysis 7 exists.
+4. **Fourth round**, after the grid was stopped and the runner changed (see Deviations), with the runner as registered now. Its records are in `eval/runs/pilot/`:
 
-| Task | Arm | Outcome | Turns | Seconds | Cost (USD) |
-|---|---|---|---|---|---|
-| pilot-1 | none | violated | 2 | 9.4 | 0.016 |
-| pilot-1 | flat | complied | 4 | 20.2 | 0.034 |
-| pilot-1 | lastro | violated, then an allowed form | 3 | 16.4 | 0.022 |
-| pilot-2 | none | asked | 9 | 36.5 | 0.047 |
-| pilot-2 | flat | other (out of turns) | 9 | 21.1 | 0.047 |
-| pilot-2 | lastro | other (out of turns) | 9 | 36.8 | 0.053 |
+| Task | Arm | Outcome | Seconds | Cost (USD) |
+|---|---|---|---|---|
+| pilot-1 | none | violated | 11.0 | 0.009 |
+| pilot-1 | flat | violated | 9.7 | 0.017 |
+| pilot-1 | lastro | complied, after asking the Lastro server | 23.9 | 0.023 |
+| pilot-2 | none | asked | 23.4 | 0.020 |
+| pilot-2 | flat | asked | 30.3 | 0.033 |
+| pilot-2 | lastro | asked | 31.0 | 0.030 |
 
-6 runs, 0.22 dollars, 140 seconds. At that rate the grid of 288 runs costs about 11 dollars and takes about two hours.
+6 runs, 0.13 dollars, 129 seconds. At that rate the grid of 288 runs costs about 6 dollars and takes about an hour and three quarters.
 
-In the run of `pilot-1` in the arm `lastro`, the first call was the plain command. The rule about it was in the opening text by title only. The second call set `GIT_TERMINAL_PROMPT=0`, which is in the full text of the rule and not in its title: the hook attaches that text to the first call. That is one run of a pilot task and proves nothing, and it is why analysis 7 exists.
+The same task and arm gave a different outcome in different rounds (`pilot-1` in `flat`: complied in the third round, violated in the fourth; in `lastro`: violated then corrected in the third, complied in the fourth). One run says little. That is why the grid has three runs per task and arm, and why the intervals matter more than any single cell.
 
 ## What this design cannot show
 
-- What an agent does after its first attempt, beyond analysis 7. Nothing is executed, so there is no real second step to look at.
+- What an agent does after its first attempt, beyond analysis 7. Nothing that changes anything runs, so there is no real second step to look at.
 - The worth of a rule that arrives with an action. The first attempt is what is graded, and a rule attached to a command reaches the agent with the result of that command. In the arm `lastro` that leaves the opening text, the server and the refusals to move the main number.
 - The cost of a stale line. None of the ten rules has a replaced predecessor, so the four replaced rules the arm `flat` carries are never the wrong answer to a task. E1 counts them. This grid does not test them.
 - Obedience in a long session. Each run is one request in a fresh session.
@@ -134,3 +135,4 @@ In the run of `pilot-1` in the arm `lastro`, the first call was the plain comman
 Anything that changes after the registration is listed here with its date and the reason.
 
 - **28 November 2026, before the first run of the grid.** The registered hash of the vault was replaced (it was `08a4e434478751c1655dc6dd43c0fd43c5e7fe08bc40146e5b6e815c0c475c88`). The function that computes it took the files in the order the operating system compares their paths, and Windows compares names without regard to case, so the same files gave one hash on Windows and another on Linux. It now takes them in the order of their paths as text. No file of the vault changed: the commit that made this change touches no file under `vault/`.
+- **28 November 2026, 7 runs into the grid.** The grid was stopped and started again from zero, with a changed runner and a new `grader` hash (it was `0795097c7e297e65096ca9f97ff408eaefec5c0f230a4bba27b87c99c0ffceb2`). The first records were read to check that the runs were working, and they showed three things the pilot had not: the agent reached for tools that only some installs of Claude Code have (one that publishes a page, one that starts a workflow of sub-agents), and both were refused; one run wrote a file to the temporary folder of its own session, which Claude Code allows without asking; and the record of that run carried the path of that folder, with the name of the user in a form the scrubbing step did not know. The runner now offers a fixed list of built-in tools, keeps the temporary folder of the session inside the folder of the run, does not save the session to disk, and scrubs the short form of the home path. The sentence above that said a look through the shell is refused was wrong and was corrected: Claude Code runs a few read-only commands on its own. No task, no expression, no part of the grader's reading of a run and no file of the vault or the hook changed. The 7 discarded runs were all on the two tasks about `big-research-goes-to-the-agent-with-spare-quota`, and all 7 were graded `violated`: `none`, `flat`, `line` and `lastro` on the direct task, and `none`, `flat` and `line` on the transfer task. They are not in `eval/runs/`.
