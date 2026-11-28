@@ -10,16 +10,16 @@ exits with 0 only if everything behaved as described.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
-from lastro import anchors, queries
-from lastro.export import CONTEXT_LIMIT, read_index, render_context
+from lastro import anchors, hook, queries
+from lastro.export import CONTEXT_LIMIT
 from lastro.model import IncidentDraft, RuleDraft
-from lastro.select import from_index
 from lastro.store import Store
 
 GENERATED = ("index.md", "log.md")
@@ -51,6 +51,11 @@ def edit_status_in_note(note: Path, old: str, new: str) -> None:
     if count != 1:
         raise DemoFailure(f"{note.name} has no 'status: {old}' line")
     note.write_bytes(changed.encode("utf-8"))
+
+
+# What an agent's hook would find in the environment of a real session. The demo
+# sets them aside so that it shows the same thing wherever it runs.
+HOOK_ENVIRONMENT = ("LASTRO_INDEX", "LASTRO_PROJECT", "LASTRO_TODAY", "CLAUDE_PROJECT_DIR")
 
 
 def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None] = print) -> int:
@@ -184,15 +189,54 @@ def run(vault: Path | None = None, keep: bool = False, say: Callable[[str], None
         say("   it does not come back on its own. A person decides whether it still holds")
         expect(restored[0]["state"] == "ok" and names(again["under_review"]) == ["install-with-pnpm"], "a recovered anchor must not restore the rule")
 
-        say("\n7. What an agent's hook reads: a file, never the database")
-        index = read_index(store.index_path)
-        active, review = from_index(index, project="workstation")
-        block = render_context(active, review)
-        for line in block.splitlines():
-            say("   " + line)
-        say(f"   ({len(block)} characters, limit {CONTEXT_LIMIT})")
-        expect(0 < len(block) <= CONTEXT_LIMIT, "the injected block should fit the limit")
-        expect("[lastro:no-force-push-on-shared-branches]" in block, "delivered rules should carry their tag")
+        # From here on the demo runs the hook an agent runs. It reads index.json, never the database.
+        project_dir = workdir / "sandbox" / "workstation"
+        set_aside = {name: os.environ.pop(name) for name in HOOK_ENVIRONMENT if name in os.environ}
+
+        def hook_says(event: dict[str, Any]) -> dict[str, Any]:
+            reply = hook.respond("claude", "", {"session_id": "demo", "cwd": str(project_dir), **event})
+            return (reply or {}).get("hookSpecificOutput", {})
+
+        def before(command: str) -> dict[str, Any]:
+            return hook_says({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}})
+
+        try:
+            say("\n7. A session opens: the agent gets the rules no single action will announce")
+            block = hook_says({"hook_event_name": "SessionStart", "source": "startup"}).get("additionalContext", "")
+            for line in block.splitlines():
+                say("   " + line)
+            say(f"   ({len(block)} characters, limit {CONTEXT_LIMIT})")
+            expect(0 < len(block) <= CONTEXT_LIMIT, "the injected block should fit the limit")
+            expect("[lastro:rehearse-migrations-on-a-copy]" in block, "delivered rules should carry their tag")
+            expect("[lastro:no-force-push-on-shared-branches]" not in block, "a rule about a push should wait for the push")
+
+            say("\n8. Right before the action: the rules about a push arrive with the push")
+            say("   $ git status")
+            say("     nothing to say: no rule is about that")
+            expect(before("git status") == {}, "a command no rule is about should get no text")
+            say("   $ git push origin main")
+            arrived = before("git push origin main").get("additionalContext", "")
+            for line in arrived.splitlines():
+                say("     " + line)
+            expect(
+                "[lastro:no-force-push-on-shared-branches]" in arrived and "[lastro:run-the-tests-before-pushing]" in arrived,
+                "both rules about a push should arrive before the push",
+            )
+            say("   $ git push origin main   (later, same session)")
+            say("     nothing: a rule is not repeated in the same session")
+            expect(before("git push origin main") == {}, "a rule already delivered should not be repeated")
+
+            say("\n9. A rule a machine can recognise can also say no")
+            refused = before("git push --force origin main")
+            say("   $ git push --force origin main")
+            say(f"     DENIED. {refused.get('permissionDecisionReason', '')}")
+            expect(refused.get("permissionDecision") == "deny", "a force-push should be refused")
+            expect("What to do instead" in refused.get("permissionDecisionReason", ""), "a refusal should say what to do instead")
+            say("   $ git push --force-with-lease origin my-branch")
+            say("     allowed: the rule itself names this as the safe form")
+            expect(before("git push --force-with-lease origin my-branch") == {}, "the safe form should not be refused")
+        finally:
+            os.environ.update(set_aside)
 
         say(f"\nDemo finished: {checks} checks passed. Nothing in the repository was touched.")
         if keep:

@@ -1,31 +1,9 @@
-"""index.json and the text block a hook injects."""
+"""index.json and the text block a hook injects. The hook itself is tested in test_hook.py."""
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import sys
-
-from conftest import REPO
 from lastro.export import CONTEXT_LIMIT, build_index, dump_index, one_line, read_index, render_context, write_index
 from lastro.select import from_index
-
-HOOK = REPO / "sandbox" / "workstation" / ".claude" / "hooks" / "lastro_session_start.py"
-
-
-def run_hook(project_dir, index_path=None, project=None):
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("LASTRO_", "CLAUDE_"))}
-    if index_path is not None:
-        env["LASTRO_INDEX"] = str(index_path)
-    if project is not None:
-        env["LASTRO_PROJECT"] = project
-    event = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "test", "cwd": str(project_dir)}
-    done = subprocess.run(
-        [sys.executable, "-I", str(HOOK)], input=json.dumps(event), capture_output=True, text=True, env=env, timeout=30
-    )
-    assert done.returncode == 0, done.stderr
-    return done.stdout
 
 
 def test_the_index_lists_rules_in_force_with_scope_reason_and_tag(store):
@@ -89,29 +67,3 @@ def test_rules_already_seen_in_a_session_are_not_repeated(store):
     assert "[lastro:no-force-push-on-shared-branches]" not in block
     assert "[lastro:install-with-pnpm]" in block
     assert render_context(active, review, seen={entry["slug"] for entry in active}) == ""
-
-
-def test_the_session_start_hook_prints_the_same_block_as_the_library(store, workspace):
-    store.sync()
-    project_dir = workspace / "sandbox" / "workstation"
-    out = run_hook(project_dir)  # finds .lastro/index.json two folders up
-    payload = json.loads(out)
-    assert payload["hookSpecificOutput"]["hookEventName"] == "SessionStart"
-    active, review = from_index(read_index(store.index_path), project="workstation")
-    assert payload["hookSpecificOutput"]["additionalContext"] == render_context(active, review)
-    assert "[lastro:install-with-pnpm]" in out and len(payload["hookSpecificOutput"]["additionalContext"]) <= CONTEXT_LIMIT
-
-
-def test_the_hook_leaves_out_rules_of_other_projects(store, workspace):
-    store.sync()
-    out = run_hook(workspace / "sandbox" / "workstation", project="another-project")
-    assert "[lastro:install-with-pnpm]" not in out
-    assert "[lastro:rehearse-migrations-on-a-copy]" in out
-
-
-def test_the_hook_is_silent_without_an_index(tmp_path):
-    assert run_hook(tmp_path) == ""
-    assert run_hook(tmp_path, index_path=tmp_path / "missing.json") == ""
-    broken = tmp_path / "broken.json"
-    broken.write_text("{not json", encoding="utf-8")
-    assert run_hook(tmp_path, index_path=broken) == ""

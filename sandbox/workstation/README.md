@@ -15,6 +15,8 @@ Change `"memory_gb": 16` to `32` and `lastro check` sends the two rules written 
 
 **`package.json` is the anchor of the starter vault** (`examples/starter-vault/`). The rule "install with pnpm" depends on this file declaring pnpm. `python -m lastro demo` shows it on a temporary copy: the `packageManager` line changes and the rule drops to review.
 
-**`.claude/settings.json` wires a Claude Code hook that only exists inside this folder.** Start Claude Code here and the session opens with the rules in force for this project. The repository root has no hook on purpose.
+**The agents are wired here, and only here.** This folder holds what `python -m lastro install` writes into a project: two Claude Code hooks in `.claude/`, the hooks and the server entry for Antigravity in `.agents/`, the server entry for Claude Code in `.mcp.json`, and one short line in `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. The repository root has none of this on purpose.
 
-The hook reads `.lastro/index.json` at the repository root. Run `python -m lastro sync` once to create it.
+Start Claude Code in this folder and the session opens with the rules that hold everywhere. A rule about one action waits for it: before `robocopy` the hook hands over the rule about mirror mode, and `robocopy /MIR` is refused with what to do instead. `docs/support-matrix.md` says what was tried with which agent.
+
+The hook reads `.lastro/index.json` at the repository root. Run `python -m lastro sync` once to create it. For the tools an agent can call, also run `python -m lastro serve`.

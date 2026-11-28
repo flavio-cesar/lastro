@@ -10,9 +10,6 @@ original_pt: |-
 severity: high
 status: active
 title: Save the work to the cloud at the end of every session
-APPLIES_TO:
-  - "[[TaskKind/upload]]"
-  - "[[Tool/cloud-backup]]"
 BORN_FROM:
   - "[[Incident/a-failed-disk-took-what-only-it-held]]"
 IN_FAMILY:

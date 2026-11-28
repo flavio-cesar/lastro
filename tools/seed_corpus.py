@@ -60,6 +60,7 @@ def seed(store: Store, corpus: dict[str, Any]) -> None:
                 how_to_apply=rule["how_to_apply"],
                 origin="human",
                 severity=rule["severity"],
+                enforce=rule.get("enforce", "none"),
                 created_on=rule["created_on"],
                 original_pt=rule["original_pt"],
                 projects=tuple(rule.get("projects", ())),

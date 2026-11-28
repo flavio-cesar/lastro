@@ -2,7 +2,7 @@
 type: Rule
 confirmed_on: "2026"
 created_on: "2026"
-enforce: none
+enforce: deny adb clipboard
 name: never-use-the-emulator-clipboard
 origin: human
 original_pt: Nunca gravar na área de transferência dentro do emulador Android nem na do computador como atalho. Para digitar acento ou emoji, definir o texto do campo pela interface de acessibilidade.

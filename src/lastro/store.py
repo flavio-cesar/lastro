@@ -32,7 +32,7 @@ from typing import Any, Callable, Iterator
 import relate
 
 from lastro import guard, lifecycle, queries, vaultfiles
-from lastro.export import INDEX_QUERY, build_index, write_index
+from lastro.export import INDEX_QUERY, TRIGGER_QUERY, build_index, write_index
 from lastro.guard import GuardError
 from lastro.model import (
     ANCHOR_STATES,
@@ -313,7 +313,7 @@ class Store:
                 yield session
                 if session.dirty:
                     self._flush(conn)
-                write_index(self.index_path, build_index(session.read(INDEX_QUERY)))
+                write_index(self.index_path, build_index(session.read(INDEX_QUERY), session.read(TRIGGER_QUERY)))
             except relate.Error as exc:
                 raise self._explain(exc) from exc
             finally:
@@ -443,6 +443,35 @@ class Store:
     def supersession_chain(self, rule: str | None = None) -> list[dict[str, Any]]:
         """Each chain of rules that replaced one another, newest first."""
         return self.query("supersession-chain", {"rule": rule or None})
+
+    def conflicts(self, include_settled: bool = False) -> list[dict[str, Any]]:
+        """Pairs of rules in force that say opposite things. Open ones can both apply at once."""
+        return self.query("open-conflicts", {"include_settled": bool(include_settled)})
+
+    def anchor_drift(self) -> list[dict[str, Any]]:
+        """Rules whose anchor broke, or that are still under review because it once did."""
+        return self.query("anchor-drift")
+
+    def reoffending_families(self, min_incidents: int = 2) -> list[dict[str, Any]]:
+        """Families of mistakes with at least `min_incidents` incidents behind their rules."""
+        return self.query("reoffending-families", {"min_incidents": int(min_incidents)})
+
+    def read_only(self, query: str, params: dict[str, Any] | None = None, limit: int = 200) -> list[dict[str, Any]]:
+        """Run a caller's Cypher that may only read.
+
+        Two fences: statements with a word that writes are refused before they
+        run, and the query runs in a transaction that is always rolled back.
+        """
+        statement = guard.read_only_statement(query)
+        with self._session() as s:
+            conn = s._conn
+            conn.autocommit = False
+            try:
+                rows = [dict(row) for row in conn.execute(statement, params or {}).fetchall()]
+            finally:
+                conn.rollback()
+                conn.autocommit = True
+        return rows[: max(1, int(limit))]
 
     def get_rule(self, rule: str) -> dict[str, Any]:
         with self._session() as s:

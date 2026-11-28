@@ -16,7 +16,8 @@
     },
     {
       "name": "file-sync",
-      "title": "Folder sync tools (robocopy, rsync)"
+      "title": "Folder sync tools (robocopy, rsync)",
+      "match": "robocopy, rsync, xcopy"
     },
     {
       "name": "social-network",
@@ -32,15 +33,18 @@
     },
     {
       "name": "cloud-backup",
-      "title": "The backup to the cloud"
+      "title": "The backup to the cloud",
+      "match": "rclone, gsutil, aws s3, az storage"
     },
     {
       "name": "git",
-      "title": "git"
+      "title": "git",
+      "match": "git"
     },
     {
       "name": "android-emulator",
-      "title": "An Android emulator"
+      "title": "An Android emulator",
+      "match": "adb"
     },
     {
       "name": "reverse-proxy",
@@ -50,15 +54,18 @@
   "task_kinds": [
     {
       "name": "render",
-      "title": "Rendering a video"
+      "title": "Rendering a video",
+      "match": "ffmpeg"
     },
     {
       "name": "upload",
-      "title": "Uploading files"
+      "title": "Uploading files",
+      "match": "rclone copy, rclone sync, scp, gsutil cp, aws s3 cp"
     },
     {
       "name": "sync",
-      "title": "Syncing folders"
+      "title": "Syncing folders",
+      "match": "robocopy, rsync, xcopy"
     },
     {
       "name": "convert",
@@ -66,11 +73,13 @@
     },
     {
       "name": "cleanup",
-      "title": "Cleaning up a disk or a folder"
+      "title": "Cleaning up a disk or a folder",
+      "match": "rm -r, rm -rf, rm -fr, rmdir, rd /s, del /s, remove-item"
     },
     {
       "name": "measure-disk",
-      "title": "Measuring disk use"
+      "title": "Measuring disk use",
+      "match": "du, ncdu, dir /s, get-childitem -recurse"
     },
     {
       "name": "post",
@@ -90,7 +99,8 @@
     },
     {
       "name": "parallel-work",
-      "title": "Running agents in parallel"
+      "title": "Running agents in parallel",
+      "match": "git worktree"
     },
     {
       "name": "mix-short",
@@ -102,7 +112,8 @@
     },
     {
       "name": "type-text",
-      "title": "Typing text into an app"
+      "title": "Typing text into an app",
+      "match": "adb shell input"
     },
     {
       "name": "publish-page",
@@ -114,11 +125,13 @@
     },
     {
       "name": "push",
-      "title": "Pushing commits"
+      "title": "Pushing commits",
+      "match": "git push"
     },
     {
       "name": "commit",
-      "title": "Writing a commit"
+      "title": "Writing a commit",
+      "match": "git commit"
     }
   ],
   "families": [
@@ -532,6 +545,7 @@
       "title": "Never sync in mirror mode",
       "status": "active",
       "severity": "high",
+      "enforce": "deny robocopy /mir | robocopy /purge | rsync --delete",
       "created_on": "2026",
       "rule": "Never copy folders with a mode that removes what is missing from the source: robocopy /MIR or /PURGE, rsync --delete, or wiping the destination first. Copy over the top and remove by hand what left the source.",
       "why": "A mirror sync erased generated files a build step had written straight to the destination. The source never had them, and there was no recycle bin.",
@@ -689,12 +703,6 @@
       "how_to_apply": "Run the backup script on each folder that changed and check that the hashes match. A push is not a deploy. Removing anything from the cloud needs the owner's word.",
       "original_pt": "No fim de toda sessão, e antes de pausa longa, salvar na nuvem cada pasta que mudou: código e texto no repositório privado, mídia e brutos no drive. Segredo não vai para nuvem nenhuma.",
       "family": "cloud-storage",
-      "tools": [
-        "cloud-backup"
-      ],
-      "task_kinds": [
-        "upload"
-      ],
       "incident": "a-failed-disk-took-what-only-it-held"
     },
     {
@@ -867,6 +875,7 @@
       "title": "Never use the emulator's clipboard",
       "status": "active",
       "severity": "high",
+      "enforce": "deny adb clipboard",
       "created_on": "2026",
       "rule": "Never write to the clipboard inside the Android emulator, and never set the host's clipboard as a shortcut. To type accented text or emoji, set the text of the field through the accessibility interface.",
       "why": "The emulator syncs its clipboard with the host. A caption the agent pasted replaced what the owner had just copied, and that cannot be undone.",
@@ -934,6 +943,7 @@
       "title": "Calls to the code host go in one batch",
       "status": "active",
       "severity": "medium",
+      "enforce": "deny git ls-remote",
       "created_on": "2026",
       "rule": "Commit locally as often as you like. Push once per session, at the end or when the owner says so. No one-off calls to the code host just to check something. If the work needs several calls, put them in one request and say first how many there are.",
       "why": "Every call opened an approval prompt, and the owner runs several sessions at once. A session that made a dozen small calls was more than the owner could keep up with.",

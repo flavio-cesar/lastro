@@ -122,6 +122,32 @@ def refuse_unsafe(*values: str) -> None:
                 )
 
 
+# Words that change a graph, in lower case. A query offered as read-only may hold none of them.
+_WRITE_WORDS = ("create", "merge", "set", "remove", "drop", "detach", "delete", "foreach", "load", "call")
+_QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|`[^`]*`")
+_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+MAX_QUERY = 4000
+
+
+def read_only_statement(query: object) -> str:
+    """Accept one Cypher statement that only reads. Returns it stripped."""
+    if not isinstance(query, str) or not query.strip():
+        raise GuardError("give a Cypher query, for example: MATCH (r:Rule) RETURN r.name LIMIT 5")
+    text = query.strip().rstrip(";").strip()
+    if len(text) > MAX_QUERY:
+        raise GuardError(f"the query is longer than {MAX_QUERY} characters")
+    bare = _QUOTED.sub("''", _COMMENT.sub(" ", text))
+    if ";" in bare:
+        raise GuardError("one statement at a time: remove the ';'")
+    for word in re.findall(r"[A-Za-z_]+", bare):
+        if word.lower() in _WRITE_WORDS:
+            raise GuardError(
+                f"this tool only reads, and '{word}' changes the graph. "
+                "To record a lesson use draft_rule; everything else is a person's call"
+            )
+    return text
+
+
 def create_statement(label: str) -> str:
     """Cypher that creates a node only if its name passes every check, in one atomic step.
 

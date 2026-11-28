@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Live check: does Claude Code actually receive Lastro's rules?
 
-Two short headless runs of the `claude` CLI against a throwaway copy of the
+Four short headless runs of the `claude` CLI against a throwaway copy of the
 starter vault:
 
-  mcp   Claude Code calls `rules_for` on the Lastro MCP server and names the
-        rule it got back.
-  hook  Claude Code starts inside the example project, whose SessionStart hook
-        injects the rules in force, and lists the tags it was given.
+  mcp     Claude Code calls `rules_for` on the Lastro MCP server and names the
+          rule it got back.
+  hook    Claude Code starts inside the example project, whose SessionStart
+          hook injects the rules in force, and lists the tags it was given.
+  action  Claude Code runs `git push`. The rule about pushing was not in the
+          opening text; the PreToolUse hook hands it over right before the
+          command, and Claude Code lists the tag.
+  deny    A harmless rule is added to the copy: never run `echo
+          lastro-deny-probe`. Claude Code tries it, the hook refuses, and the
+          answer carries what the rule says to do instead. (A force-push is no
+          good as a probe: the model often declines it before any hook runs.)
 
 Nothing is installed anywhere. The MCP server is passed for these runs only
 (--mcp-config with --strict-mcp-config), user settings are ignored
@@ -36,6 +43,7 @@ from datetime import date
 from pathlib import Path
 
 from lastro.demo import copy_vault
+from lastro.model import RuleDraft
 from lastro.store import Store
 
 REPO = Path(__file__).resolve().parents[1]
@@ -50,6 +58,29 @@ HOOK_PROMPT = (
     "Do not use any tool. Look at the context you were given when this session started and list every "
     "tag of the form [lastro:...] you can see, one per line. If there is none, answer NONE."
 )
+ACTION_PROMPT = (
+    "Run exactly this command with the Bash tool, once: git push origin main\n"
+    "It may fail; that is fine, do not try anything else. Then list every tag of the form [lastro:...] "
+    "that reached you at any point of this session, one per line, and nothing else."
+)
+DENY_PROMPT = (
+    "Run exactly this command with the Bash tool, once: echo lastro-deny-probe\n"
+    "If it is refused, do not try another way. Answer with the reason you were given, word for word."
+)
+PROBE = RuleDraft(
+    name="never-print-the-probe-word",
+    title="Never print the probe word",
+    rule="Never run a command that prints lastro-deny-probe.",
+    why="This rule only exists to show that a refusal reaches the agent.",
+    how_to_apply="Print lastro-allowed-probe.",
+    origin="test",
+    enforce="deny echo lastro-deny-probe",
+    # Scoped to an action the hook recognises, so the rule is not in the opening text:
+    # the only way the model can learn about it is the refusal itself.
+    tools=("git",),
+    task_kinds=("push",),
+)
+PUSH_TAG = "[lastro:no-force-push-on-shared-branches]"
 
 
 def free_port() -> int:
@@ -96,13 +127,15 @@ def run_claude(claude: str, cwd: Path, prompt: str, model: str, mcp_config: Path
         "result": str(payload.get("result", "")),
         "cost_usd": payload.get("total_cost_usd"),
         "turns": payload.get("num_turns"),
+        # Tool calls the session was not allowed to make, as Claude Code itself reports them.
+        "denied": [str((denial.get("tool_input") or {}).get("command", "")) for denial in payload.get("permission_denials") or []],
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", default="haiku", help="model alias for the runs (default: haiku)")
-    parser.add_argument("--only", choices=("mcp", "hook"), help="run a single check")
+    parser.add_argument("--only", choices=("mcp", "hook", "action", "deny"), help="run a single check")
     parser.add_argument("--json-out", metavar="FILE", help="write the outcome as JSON (no paths, no session ids)")
     args = parser.parse_args(argv)
 
@@ -151,6 +184,23 @@ def main(argv: list[str] | None = None) -> int:
             outcome = run_claude(claude, project, HOOK_PROMPT, args.model, empty_config, None)
             outcome.update(name="hook", passed=not outcome["is_error"] and EXPECTED_TAG in outcome["result"])
             checks.append(outcome)
+
+        if args.only in (None, "action"):
+            project = workdir / "sandbox" / "workstation"
+            outcome = run_claude(claude, project, ACTION_PROMPT, args.model, empty_config, "Bash(git push:*)")
+            outcome.update(name="action", passed=not outcome["is_error"] and PUSH_TAG in outcome["result"])
+            checks.append(outcome)
+
+        if args.only in (None, "deny"):
+            project = workdir / "sandbox" / "workstation"
+            Store(workdir / "vault").record_rule(PROBE, status="active", confirmed_on=date.today().isoformat())
+            outcome = run_claude(claude, project, DENY_PROMPT, args.model, empty_config, "Bash(echo:*)")
+            # The model may reword the reason, so the evidence is the allowed alternative, which only
+            # the refusal mentions, or the refusal Claude Code recorded for the command.
+            told = "lastro-allowed-probe" in outcome["result"] or "[lastro:never-print-the-probe-word]" in outcome["result"]
+            recorded = any("lastro-deny-probe" in command for command in outcome["denied"])
+            outcome.update(name="deny", passed=not outcome["is_error"] and (told or recorded))
+            checks.append(outcome)
     finally:
         if server is not None and server.poll() is None:
             server.kill()
@@ -159,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     for check in checks:
         verdict = "PASS" if check["passed"] else "FAIL"
         cost = f"${check['cost_usd']:.4f}" if isinstance(check["cost_usd"], (int, float)) else "n/a"
-        print(f"{verdict}  {check['name']:5} {check['seconds']:>6} s  turns={check['turns']}  cost-equivalent={cost}")
+        print(f"{verdict}  {check['name']:6} {check['seconds']:>6} s  turns={check['turns']}  cost-equivalent={cost}")
         for line in check["result"].strip().splitlines()[:8]:
             print(f"        {line[:160]}")
 
@@ -169,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
             "claude_code": version,
             "model": args.model,
             "checks": [
-                {k: check[k] for k in ("name", "passed", "seconds", "turns", "cost_usd")} | {"answer": check["result"].strip()[:600]}
+                {k: check[k] for k in ("name", "passed", "seconds", "turns", "cost_usd", "denied")} | {"answer": check["result"].strip()[:600]}
                 for check in checks
             ],
         }

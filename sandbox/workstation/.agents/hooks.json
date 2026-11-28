@@ -1,0 +1,23 @@
+{
+  "lastro": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python -I hooks/lastro_hook.py --agent agy --event SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I hooks/lastro_hook.py --agent agy --event PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

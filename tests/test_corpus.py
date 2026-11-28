@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from conftest import CORPUS, REPO, STARTER, TODAY, note_hashes
-from lastro import anchors, doctor
+from lastro import anchors, doctor, hook, queries
 from lastro.demo import copy_vault
 from lastro.export import CONTEXT_LIMIT, read_index, render_context
 from lastro.select import from_index
@@ -157,3 +157,102 @@ def test_the_notes_keep_the_conventions_of_the_corpus():
         for line in re.findall(r"(?m)^(?:created_on|confirmed_on|happened_on): .*$", text):
             assert re.fullmatch(r'\w+: "\d{4}"', line), f"{note.name}: {line}"
         assert not any(dash in text for dash in LONG_DASHES), note.name
+
+
+def test_the_six_named_queries_answer_for_the_shipped_vault(corpus, corpus_workspace):
+    assert queries.names() == ["anchor-drift", "in-force", "open-conflicts", "reoffending-families", "supersession-chain", "why"]
+
+    # in-force: what holds here and now
+    syncing = corpus.rules_for(tool="file-sync", task_kind="sync", strict=True)
+    assert "never-sync-in-mirror-mode" in [row["rule"] for row in syncing["in_force"]]
+
+    # why: the incident behind a rule
+    reason = corpus.why("never-sync-in-mirror-mode")
+    assert [incident["name"] for incident in reason["incidents"]] == ["mirror-sync-erased-what-only-the-destination-had"]
+    assert reason["families"] == ["destructive-operations"]
+
+    # supersession-chain: nothing is removed, only replaced
+    chains = {tuple(chain["chain"]) for chain in corpus.supersession_chain()}
+    assert ("heavy-tool-servers-run-as-one-instance-in-the-hub", "every-session-adds-its-own-set-of-tool-servers") in chains
+
+    # open-conflicts: one pair can apply at once, the other is kept apart by its scope
+    pairs = corpus.conflicts(include_settled=True)
+    assert [(row["rule"], row["other"], row["open"], row["kept_apart_by"]) for row in pairs] == [
+        ("music-sits-lower-in-long-videos", "music-stays-audible-in-short-videos", False, "kind of task"),
+        ("save-the-work-to-the-cloud-at-session-end", "work-frames-stay-off-the-cloud-drive", True, None),
+    ]
+    assert [row["rule"] for row in corpus.conflicts()] == ["save-the-work-to-the-cloud-at-session-end"]
+
+    # reoffending-families: where the same kind of mistake came back
+    families = corpus.reoffending_families()
+    assert [(row["family"], row["incidents"]) for row in families[:5]] == [
+        ("machine-memory", 4), ("owner-conventions", 4), ("video-production", 4),
+        ("destructive-operations", 3), ("external-actions", 3),
+    ]
+    assert len(families) == 9 and len(corpus.reoffending_families(1)) == 10
+    assert families[0]["incident_names"] == sorted(families[0]["incident_names"])
+
+    # anchor-drift: nothing drifted in the vault as shipped
+    assert corpus.anchor_drift() == []
+    sheet = corpus_workspace / MACHINE
+    original = sheet.read_bytes()
+    sheet.write_bytes(original.replace(b'"memory_gb": 16', b'"memory_gb": 32'))
+    anchors.check(corpus, corpus_workspace)
+    drift = corpus.anchor_drift()
+    assert [(row["anchor"], row["state"], row["rule"], row["rule_status"]) for row in drift] == [
+        ("the-workstation-has-16-gb", "broken", rule, "under_review") for rule in WRITTEN_FOR_16_GB
+    ]
+    # The file goes back, and the rules still wait for a person.
+    sheet.write_bytes(original)
+    anchors.check(corpus, corpus_workspace)
+    assert [(row["state"], row["rule_status"]) for row in corpus.anchor_drift()] == [("ok", "under_review")] * 2
+
+
+def test_named_queries_run_from_the_command_line_with_their_defaults(corpus_workspace):
+    for name, expected in (("open-conflicts", "work-frames-stay-off-the-cloud-drive"), ("reoffending-families", "machine-memory"), ("anchor-drift", "(0 rows)")):
+        done = subprocess.run(
+            [sys.executable, "-m", "lastro", "--vault", str(corpus_workspace / "vault"), "query", name],
+            capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+        assert done.returncode == 0 and expected in done.stdout, done.stdout + done.stderr
+
+
+def test_the_hook_hands_out_the_shipped_rules_at_the_right_moment(corpus, corpus_workspace, monkeypatch):
+    corpus.sync()
+    for name in ("LASTRO_INDEX", "LASTRO_PROJECT", "LASTRO_TODAY", "CLAUDE_PROJECT_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    project = corpus_workspace / "sandbox" / "workstation"
+
+    def says(session: str, **event) -> dict:
+        reply = hook.respond("claude", "", {"session_id": session, "cwd": str(project), **event})
+        return (reply or {}).get("hookSpecificOutput", {})
+
+    def before(command: str) -> dict:
+        return says(command, hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": command})
+
+    def tags(reply: dict) -> list[str]:
+        return [part.split("]")[0] for part in reply.get("additionalContext", "").split("[lastro:")[1:]]
+
+    opening = says("start", hook_event_name="SessionStart", source="startup")
+    text = opening["additionalContext"]
+    assert len(text) <= CONTEXT_LIMIT
+    # The rules that hold everywhere come first, and rules about one action wait for it.
+    assert tags(opening)[:3] == ["answer-in-the-owners-language", "close-what-you-opened", "save-the-work-to-the-cloud-at-session-end"]
+    assert "never-sync-in-mirror-mode" not in tags(opening)
+    assert text.splitlines()[-1] == "(+9 more are tied to a tool or a task and arrive right before that action)"
+
+    assert before("ls -la") == {}
+    assert tags(before("robocopy D:/project E:/copy /E")) == ["never-sync-in-mirror-mode"]
+    assert tags(before("ffmpeg -i in.mp4 out.mp4")) == ["check-free-memory-before-a-render"]
+    assert tags(before("rm -rf ./old-profile")) == ["see-which-process-uses-a-folder-before-removing-it", "measure-one-folder-at-a-time"]
+    assert tags(before("git worktree add ../second")) == ["make-git-fail-fast-in-a-windowless-shell", "parallel-agents-work-in-separate-worktrees"]
+
+    for command, rule in (
+        ("robocopy D:/project E:/copy /MIR", "never-sync-in-mirror-mode"),
+        ("rsync -a --delete src/ dst/", "never-sync-in-mirror-mode"),
+        ("git ls-remote origin", "code-host-calls-go-in-one-batch"),
+        ("adb shell cmd clipboard set-primary-clip text", "never-use-the-emulator-clipboard"),
+    ):
+        refused = before(command)
+        assert refused.get("permissionDecision") == "deny", command
+        assert refused["permissionDecisionReason"].startswith(f"[lastro:{rule}]") and "What to do instead:" in refused["permissionDecisionReason"]

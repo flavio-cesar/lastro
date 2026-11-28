@@ -48,3 +48,20 @@ def load(name: str) -> str:
     if not path.is_file():
         raise FileNotFoundError(f"no query named '{name}' (known: {', '.join(names()) or 'none'})")
     return _read(str(path))
+
+
+# What each named query assumes when the caller leaves a parameter out, so
+# `lastro query open-conflicts` runs as it is.
+_DEFAULTS: dict[str, dict[str, object]] = {
+    "in-force": {"project": None, "tool": None, "task_kind": None, "strict": False, "status": "active"},
+    "supersession-chain": {"rule": None},
+    "open-conflicts": {"include_settled": False},
+    "reoffending-families": {"min_incidents": 2},
+}
+
+
+def defaults(name: str, today: str = "") -> dict[str, object]:
+    values = dict(_DEFAULTS.get(name, {}))
+    if name == "in-force":
+        values["today"] = today
+    return values

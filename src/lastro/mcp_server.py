@@ -4,30 +4,36 @@ Claude Code, Codex and other agents connect to the same local HTTP endpoint.
 Each call goes through `Store`, which opens the vault, does one thing and
 closes it again under a lock.
 
-Two tools for now: `rules_for` reads, `draft_rule` writes a draft. There is no
-tool that makes a rule active, on purpose: promotion belongs to a person, in
-Obsidian or with `lastro promote`. That is a process rule, not a security
-boundary. Anything that can edit the files can edit the vault.
+Six tools. Five read: `rules_for`, `why`, `conflicts`, `to_review` and
+`cypher_readonly`. One writes, and only a draft: `draft_rule`. There is no
+tool that makes a rule active, sends one to review or archives one, on
+purpose: what is in force belongs to a person, in Obsidian or at the command
+line. That is a process rule, not a security boundary. Anything that can edit
+the files can edit the vault.
 
 Needs the optional dependency:  pip install -e ".[mcp]"
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from lastro import __version__
 from lastro.guard import GuardError, slugify
-from lastro.model import IncidentDraft, RuleDraft, tag
+from lastro.model import LABELS, RELATIONSHIPS, TAG_PREFIX, IncidentDraft, RuleDraft, tag
 from lastro.store import Store, VaultError
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 17717
 MCP_PATH = "/mcp"
+TOOLS = ("rules_for", "why", "conflicts", "to_review", "cypher_readonly", "draft_rule")
+ROW_LIMIT = 50
 
 INSTRUCTIONS = (
     "Lastro keeps the rules this workspace learned from past incidents. "
-    "Call rules_for before a risky step to see what holds for the project, the tool and the kind of task at hand. "
+    "Call rules_for before a step that is hard to undo, to see what holds for the project, the tool and the "
+    "kind of task at hand. Call why to read the incident behind a rule, and conflicts when two rules disagree. "
     "When the user corrects you, call draft_rule to record the lesson. It is saved as a draft: "
     "only a person can make a rule active."
 )
@@ -39,6 +45,14 @@ def _scope(value: str) -> str | None:
     if not value:
         return None
     return slugify(value) or value.lower()
+
+
+def _rule_name(value: str) -> str:
+    """Accept a bare name or the tag an agent was handed: '[lastro:some-rule]'."""
+    value = (value or "").strip()
+    if value.startswith(TAG_PREFIX) and value.endswith("]"):
+        value = value[len(TAG_PREFIX):-1]
+    return value.strip()
 
 
 def _brief(row: dict[str, Any]) -> dict[str, Any]:
@@ -57,6 +71,11 @@ def _brief(row: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
+def _plain(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rows as JSON types: a date or a node becomes text."""
+    return json.loads(json.dumps(rows, default=str))
+
+
 def build_server(store: Store) -> Any:
     """Create the MCP server for one vault. Raises VaultError when the SDK is not installed."""
     try:
@@ -69,6 +88,12 @@ def build_server(store: Store) -> Any:
     # reported as a bare "Error executing tool", which tells an agent nothing.
     server = MCPServer(name="lastro", version=__version__, instructions=INSTRUCTIONS, log_level="WARNING")
 
+    def guarded(work: Any) -> Any:
+        try:
+            return work()
+        except (GuardError, VaultError, FileNotFoundError) as exc:
+            raise ToolError(str(exc)) from exc
+
     @server.tool(
         name="rules_for",
         description=(
@@ -78,14 +103,66 @@ def build_server(store: Store) -> Any:
         ),
     )
     def rules_for(project: str = "", tool: str = "", task_kind: str = "") -> dict[str, Any]:
-        try:
-            found = store.rules_for(_scope(project), _scope(tool), _scope(task_kind))
-        except (GuardError, VaultError) as exc:
-            raise ToolError(str(exc)) from exc
+        found = guarded(lambda: store.rules_for(_scope(project), _scope(tool), _scope(task_kind)))
         return {
             "in_force": [_brief(row) for row in found["in_force"]],
             "under_review": [_brief(row) for row in found["under_review"]],
         }
+
+    @server.tool(
+        name="why",
+        description=(
+            "The incident behind a rule: what happened, when, and which family of mistakes it belongs to. "
+            "Pass the name of the rule, or the [lastro:name] tag you were given."
+        ),
+    )
+    def why(rule: str) -> dict[str, Any]:
+        return guarded(lambda: store.why(_rule_name(rule)))
+
+    @server.tool(
+        name="conflicts",
+        description=(
+            "Pairs of rules in force that pull in opposite directions. `open` holds the pairs that can both "
+            "apply to the same situation: ask the user which one wins before acting on either. Pass "
+            "include_settled=true to also see the pairs their scope keeps apart."
+        ),
+    )
+    def conflicts(include_settled: bool = False) -> dict[str, Any]:
+        rows = guarded(lambda: store.conflicts(include_settled=True))
+        answer: dict[str, Any] = {"open": [row for row in rows if row["open"]]}
+        if include_settled:
+            answer["settled"] = [row for row in rows if not row["open"]]
+        return answer
+
+    @server.tool(
+        name="to_review",
+        description=(
+            "What waits for a person: draft rules nobody has promoted yet, and rules under review with the "
+            "reason they dropped. You cannot promote or archive. Tell the user what is waiting."
+        ),
+    )
+    def to_review() -> dict[str, Any]:
+        queue = guarded(store.review_queue)
+        keep = ("rule", "title", "origin", "severity", "created_on", "review_reason", "needs_why", "source")
+        return {
+            part: [{key: row[key] for key in keep if row.get(key)} for row in rows]
+            for part, rows in queue.items()
+        }
+
+    @server.tool(
+        name="cypher_readonly",
+        description=(
+            "Run one read-only Cypher query on the rule graph and get up to 50 rows. "
+            f"Labels: {', '.join(LABELS)}. Every relationship starts at a Rule: {', '.join(RELATIONSHIPS)}. "
+            "A rule has name, title, status, rule, why, how_to_apply, severity, origin, created_on, "
+            "confirmed_on and valid_until. Statements that write are refused, and the query runs in a "
+            "transaction that is rolled back. Example: MATCH (r:Rule)-[:BORN_FROM]->(i:Incident) "
+            "RETURN r.name, i.title LIMIT 5"
+        ),
+    )
+    def cypher_readonly(query: str) -> dict[str, Any]:
+        rows = guarded(lambda: store.read_only(query, limit=ROW_LIMIT + 1))
+        return {"rows": _plain(rows[:ROW_LIMIT]), "more": len(rows) > ROW_LIMIT}
 
     @server.tool(
         name="draft_rule",
@@ -110,7 +187,7 @@ def build_server(store: Store) -> Any:
         incident_what_happened: str = "",
         incident_date: str = "",
     ) -> dict[str, Any]:
-        try:
+        def save() -> dict[str, Any]:
             slug = (name or "").strip() or slugify(title)
             if not slug:
                 raise GuardError("give the rule a title with at least two letters or digits")
@@ -125,7 +202,7 @@ def build_server(store: Store) -> Any:
                     what_happened=incident_what_happened,
                     happened_on=incident_date.strip(),
                 )
-            saved = store.draft_rule(
+            return store.draft_rule(
                 RuleDraft(
                     name=slug,
                     title=title,
@@ -140,8 +217,8 @@ def build_server(store: Store) -> Any:
                     incident=incident,
                 )
             )
-        except (GuardError, VaultError) as exc:
-            raise ToolError(str(exc)) from exc
+
+        saved = guarded(save)
         return {
             **saved,
             "tag": tag(saved["name"]),

@@ -2,7 +2,7 @@
 type: Rule
 confirmed_on: "2026"
 created_on: "2026"
-enforce: none
+enforce: deny git ls-remote
 name: code-host-calls-go-in-one-batch
 origin: human
 original_pt: Commit local à vontade. Push uma vez por sessão, no fim ou quando o dono mandar. Nada de chamada avulsa ao repositório remoto só para conferir. Se precisar de várias, juntar num pedido só e dizer antes quantas são.

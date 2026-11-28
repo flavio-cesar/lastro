@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("mcp")
 
+from lastro.model import RuleDraft  # noqa: E402
 from lastro.store import Store  # noqa: E402
 
 
@@ -94,7 +95,8 @@ def payload(result: dict) -> dict:
 def test_the_server_offers_reading_and_drafting_and_nothing_that_promotes(server):
     client, _ = server
     tools = {tool["name"] for tool in client.post("tools/list")["result"]["tools"]}
-    assert tools == {"rules_for", "draft_rule"}
+    assert tools == {"rules_for", "why", "conflicts", "to_review", "cypher_readonly", "draft_rule"}
+    assert not {name for name in tools if "promot" in name or "archiv" in name or "activ" in name}
 
 
 def test_rules_for_returns_the_expected_rule(server):
@@ -137,3 +139,79 @@ def test_bad_drafts_come_back_as_tool_errors(server):
     duplicate = client.call("draft_rule", title="Install with pnpm", rule="Use yarn instead.", why="x")
     assert duplicate.get("isError") and "already exists" in duplicate["content"][0]["text"]
     assert "pnpm" in store.get_rule("install-with-pnpm")["rule"]
+
+
+def test_why_takes_the_tag_an_agent_was_given(server):
+    client, _ = server
+    reason = payload(client.call("why", rule="[lastro:install-with-pnpm]"))
+    assert reason["rule"] == "install-with-pnpm"
+    assert [incident["name"] for incident in reason["incidents"]] == ["two-lockfiles-broke-the-build"]
+    missing = client.call("why", rule="no-such-rule")
+    assert missing.get("isError") and "no rule named" in missing["content"][0]["text"]
+
+
+def test_conflicts_separates_what_is_open_from_what_scope_settles(server):
+    client, store = server
+    assert payload(client.call("conflicts")) == {"open": []}
+    store.record_rule(
+        RuleDraft(
+            name="always-rebase-before-pushing",
+            title="Always rebase before pushing",
+            rule="Rebase on main before every push.",
+            origin="human",
+            tools=("git",),
+            task_kinds=("push",),
+            conflicts_with=("no-force-push-on-shared-branches",),
+        ),
+        status="active",
+        confirmed_on="2026-11-01",
+    )
+    store.record_rule(
+        RuleDraft(
+            name="install-with-yarn-in-the-docs-site",
+            title="Install with yarn in the docs site",
+            rule="Use yarn in the docs site.",
+            origin="human",
+            projects=("docs-site",),
+            task_kinds=("install",),
+            conflicts_with=("install-with-pnpm",),
+        ),
+        status="active",
+        confirmed_on="2026-11-01",
+    )
+    found = payload(client.call("conflicts", include_settled=True))
+    assert [(row["rule"], row["other"]) for row in found["open"]] == [
+        ("always-rebase-before-pushing", "no-force-push-on-shared-branches")
+    ]
+    assert [(row["rule"], row["kept_apart_by"]) for row in found["settled"]] == [("install-with-pnpm", "project")]
+
+
+def test_to_review_lists_what_waits_for_a_person(server):
+    client, store = server
+    client.call("draft_rule", title="Tag every release", rule="Tag every release.", why="Nobody could find the build.")
+    store.send_to_review("install-with-pnpm", "The team is trying bun.")
+    queue = payload(client.call("to_review"))
+    assert [(row["rule"], row["origin"]) for row in queue["drafts"]] == [("tag-every-release", "agent")]
+    assert queue["under_review"][0]["review_reason"] == "The team is trying bun."
+
+
+def test_cypher_readonly_reads_and_never_writes(server):
+    client, store = server
+    query = "MATCH (r:Rule)-[:BORN_FROM]->(i:Incident) RETURN r.name AS rule, i.name AS incident ORDER BY rule"
+    found = payload(client.call("cypher_readonly", query=query))
+    assert found["more"] is False and len(found["rows"]) == 3
+    assert found["rows"][0] == {"rule": "install-with-pnpm", "incident": "two-lockfiles-broke-the-build"}
+
+    for query in (
+        "MATCH (r:Rule {name: 'install-with-pnpm'}) SET r.status = 'archived' RETURN r.name",
+        "CREATE (r:Rule {name: 'planted'}) RETURN r.name",
+        "MATCH (r:Rule) RETURN r.name; MATCH (i:Incident) RETURN i.name",
+    ):
+        refused = client.call("cypher_readonly", query=query)
+        assert refused.get("isError"), query
+    merged = client.call("cypher_readonly", query="MERGE (r:Rule {name: 'x'}) RETURN r")
+    assert "only reads" in merged["content"][0]["text"]
+    # A word that writes may appear inside a string: there it is data, not a statement.
+    quoted = payload(client.call("cypher_readonly", query="MATCH (r:Rule) WHERE r.title CONTAINS 'create' RETURN count(r) AS n"))
+    assert quoted["rows"] == [{"n": 0}]
+    assert store.get_rule("install-with-pnpm")["status"] == "active" and store.stats()["nodes"]["Rule"] == 5

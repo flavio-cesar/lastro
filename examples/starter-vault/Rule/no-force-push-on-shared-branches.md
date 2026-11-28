@@ -2,7 +2,7 @@
 type: Rule
 confirmed_on: 2026-09-19
 created_on: 2026-09-18
-enforce: none
+enforce: deny git push --force | git push -f
 name: no-force-push-on-shared-branches
 origin: human
 severity: high

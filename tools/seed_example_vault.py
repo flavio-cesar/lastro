@@ -51,8 +51,9 @@ MIGRATION = IncidentDraft(
 
 def seed(store: Store) -> None:
     store.ensure_node("Project", "workstation", title="Example workstation")
-    store.ensure_node("Tool", "git", title="git")
-    store.ensure_node("TaskKind", "push", title="Pushing commits")
+    # `match` tells the before-tool hook which commands are this tool and this kind of task.
+    store.ensure_node("Tool", "git", title="git", match="git")
+    store.ensure_node("TaskKind", "push", title="Pushing commits", match="git push")
     store.ensure_node("TaskKind", "install", title="Installing dependencies")
     store.ensure_node("TaskKind", "migrate", title="Running a schema migration")
     store.ensure_node("TaskKind", "cleanup", title="Cleaning the working tree")
@@ -94,6 +95,8 @@ def seed(store: Store) -> None:
             ),
             origin="human",
             severity="high",
+            # A rule a machine can recognise may also refuse the command outright.
+            enforce="deny git push --force | git push -f",
             created_on="2026-09-18",
             tools=("git",),
             task_kinds=("push",),

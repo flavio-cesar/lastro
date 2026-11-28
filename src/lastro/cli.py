@@ -314,12 +314,40 @@ def cmd_query(args: argparse.Namespace) -> int:
             params[key] = json.loads(value)
         except ValueError:
             params[key] = value
-    rows = _store(args).query(args.name, params)
+    store = _store(args)
+    rows = store.query(args.name, {**queries.defaults(args.name, store.today()), **params})
     if _emit(args, rows):
         return 0
     for row in rows:
-        print(json.dumps(row, ensure_ascii=False))
+        print(json.dumps(row, ensure_ascii=False, default=str))
     print(f"({len(rows)} rows)")
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    from lastro import install
+
+    done = install.install(args.project, args.agent or (), python=args.python or "", url=args.url)
+    if _emit(args, done):
+        return 0
+    for agent, lines in done.items():
+        print(agent)
+        for line in lines:
+            print(f"  {line}")
+    print("Everything is inside the project folder. `lastro uninstall` takes it out again.")
+    return 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    from lastro import install
+
+    done = install.uninstall(args.project, args.agent or ())
+    if _emit(args, done):
+        return 0
+    for agent, lines in done.items():
+        print(agent)
+        for line in lines or ["nothing of Lastro was there"]:
+            print(f"  {line}")
     return 0
 
 
@@ -469,6 +497,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="when a changed note has no known earlier version: keep the notes as they are on disk "
         "and set the write that was never saved aside",
     )
+
+    for name, func, text in (
+        ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),
+        ("uninstall", cmd_uninstall, "take out of a project exactly what `lastro install` put in"),
+    ):
+        sub = with_json(add(name, func, text))
+        sub.add_argument("project", metavar="FOLDER", help="the project folder. Nothing is written outside it")
+        sub.add_argument("--agent", action="append", choices=("claude-code", "codex", "agy"), help="repeat to pick several (default: all three)")
+        if name == "install":
+            sub.add_argument("--python", help="interpreter the hooks call (default: python, or python3 when that is what the system has)")
+            sub.add_argument("--url", default="http://127.0.0.1:17717/mcp", help="where `lastro serve` listens")
 
     serve = add("serve", cmd_serve, "run the MCP server agents connect to")
     serve.add_argument("--host", default="127.0.0.1")
