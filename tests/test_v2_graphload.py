@@ -632,11 +632,18 @@ def test_the_export_validates_and_opens_small(loaded, tmp_path):
     node = next(n for n in skeleton["nodes"] if n["id"] == a)
     assert {"always_read", "stale", "out_of_force", "pending"} <= set(node["flags"])
     detail = details[node["group"]]["nodes"][a]
-    assert detail["weight_why"] == "lei · sempre lida · 2 menções" and len(detail["mentions"]) == 2
-    assert detail["superseded_by"] == [node_of(r, "D")] and {e["event"] for e in detail["timeline"]} >= {"superseded_by", "queue"}
-    assert [item["name"] for item in details["queue"]["queue"]] == ["r-c", "r-a", "r-b"]
-    assert details["queue"]["queue"][0]["winner"] == node_of(r, "C_rev")
-    assert len(details["references"]["references"]) == 2
+    assert detail["weight_why"] == "lei · sempre lida · 2 menções" and detail["source"] and detail["line"] >= 1
+    events = [e["event"] for e in detail["timeline"]]
+    assert f"replaced by {node_of(r, 'D')}" in events and any(e.startswith("in the queue:") for e in events)
+    assert sum(e.startswith("cited in") for e in events) == 2
+    assert [item["id"] for item in details["queue"]["queue"]] == ["Resolution/r-c", "Resolution/r-a", "Resolution/r-b"]
+    assert all(item["command"].startswith("lastro decide ") for item in details["queue"]["queue"])
+    assert len(details["references"]["members"]["nodes"]) == 2
+    # the graph page accepts every detail file as it is
+    from lastro.graphview.export import check_detail, check_skeleton
+    check_skeleton(skeleton)
+    for group, detail_file in details.items():
+        check_detail(group, detail_file, skeleton)
     conflict = [e for e in skeleton["edges"] if e["type"] == "CONFLICTS_WITH"]
     assert [e["state"] for e in conflict] == ["conflict"]
     again = export_mod.export(norte(r), tmp_path / "grafo2", generated_at="2026-12-07T00:00:00Z")

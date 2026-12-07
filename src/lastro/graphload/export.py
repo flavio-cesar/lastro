@@ -151,7 +151,7 @@ def collect(session: ReadSession) -> GraphData:
             "id": nid, "type": label, "label": (props.get("title") or props["name"])[:160],
             "size": round(6 + 2 * (props.get("weight") or 0), 2), "category": category,
             "read_mode": props.get("read_mode"), "status": props.get("status"), "weight": props.get("weight"),
-            "agents": agents_reading, "flags": flags, "group": group, "sector": topic(props),
+            "agents": agents_reading, "flags": flags, "group": group, "sector": topic(props, rows),
         })
         timeline = [{"date": _date_of(props), "event": "stated", "other": props["name"], "detail": props.get("status")}]
         timeline += [{"date": (r["mtime"] or "")[:10] or None, "event": "mentioned", "other": r["path"],
@@ -264,10 +264,48 @@ CLAIM_TYPES = ("Rule", "Decision", "State", "Memory")
 MAX_SECTORS = 12  # slices of the circle: the biggest subjects, "global", and "other"
 
 
-def topic(props: dict[str, Any]) -> str:
-    """The slice a claim sits in: "global" for rules of every project, else the first word of its subject."""
+def family(path: str | None) -> str:
+    """The family of a source file, from its path: the folder, the skill, or the kind of memory note.
+
+    Readers write subjects freely, so they scatter; where a note came from is
+    stable and says something (law, guide, state, a skill, the agent's memory).
+    """
+    if not path:
+        return "other"
+    root, _, path = path.replace("\\", "/").partition("/")  # paths come as "<root>/<relpath>"
+    if not path:
+        root, path = "", root
+    if path.startswith("@extra/"):
+        return "skills"
+    if root.startswith(("claude-", "codex-", "agy-")):
+        name = path.rsplit("/", 1)[-1].removesuffix(".md")
+        for prefix in ("feedback", "project", "reference", "user"):
+            if name.startswith(prefix):
+                return f"memory-{prefix}"
+        return "memory-index" if name.lower() == "memory" else f"memory-{root.split('-')[0]}"
+    parts = path.split("/")
+    if len(parts) > 1:
+        if parts[0] == "documentos" and len(parts) > 2:
+            return parts[1].removesuffix("-senior")[:24] or "documentos"
+        return parts[0][:24]
+    name = parts[0].removesuffix(".md")
+    for prefix in ("feedback", "project", "reference", "user"):
+        if name.startswith(prefix):
+            return f"memory-{prefix}"
+    if name.lower() == "memory":
+        return "memory-index"
+    if name[:1].isdigit():
+        return name[:24]
+    return name.split("-")[0][:24] or "other"
+
+
+def topic(props: dict[str, Any], mentions: list[dict[str, Any]] | None = None) -> str:
+    """The slice a claim sits in: "global" for rules of every project, else the family of its first source."""
     if props.get("notebook") == "global":
         return "global"
+    for row in mentions or []:
+        if row.get("path"):
+            return family(row["path"])
     subject = (props.get("subject") or "").strip()
     return subject.split("-")[0] if subject else "other"
 
@@ -298,7 +336,11 @@ def place(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> None:
     for node in nodes:
         if node["type"] in ("Source", "Resolution"):
             tally = votes.get(node["id"])
-            node["sector"] = min(tally, key=lambda s: (-tally[s], s)) if tally else "other"
+            if tally:
+                node["sector"] = min(tally, key=lambda s: (-tally[s], s))
+            else:  # a file only an agent loads: its own family, if that slice exists
+                own = family(node["label"]) if node["type"] == "Source" else "other"
+                node["sector"] = own if own in keep else "other"
         elif node["type"] == "Agent":
             node["sector"] = "agents"
         elif node["type"] == "Group":
@@ -307,7 +349,60 @@ def place(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> None:
         node.update(x=placed["x"], y=placed["y"], ring=placed["ring"], size=placed["size"])
 
 
-def export(vault: str | Path, out: str | Path, generated_at: str | None = None) -> dict[str, Any]:
+EVENTS = {
+    "en": {"stated": "written down", "mentioned": "cited in {other}, line {line}", "superseded_by": "replaced by {other}",
+           "supersedes": "replaces {other}", "queue": "in the queue: {detail}"},
+    "pt": {"stated": "registrada", "mentioned": "citada em {other}, linha {line}", "superseded_by": "substituída por {other}",
+           "supersedes": "substitui {other}", "queue": "na fila: {detail}"},
+}
+
+
+def _page_node(raw: dict[str, Any], lang: str) -> dict[str, Any]:
+    """One node detail in the shape the graph page reads (graphview.export, docstring)."""
+    if "mentions" in raw:  # a claim
+        first = raw["mentions"][0] if raw["mentions"] else {}
+        steps = []
+        for step in raw.get("timeline", []):
+            text = EVENTS[lang].get(step["event"], step["event"]).format(
+                other=step.get("other"), line=step.get("line"), detail=step.get("detail"))
+            if step["event"] == "mentioned" and step.get("detail") and step["detail"] != "current":
+                text += f" ({step['detail']})"
+            steps.append({"date": step.get("date"), "event": text, "by": None})
+        return {"statement": raw.get("text") or raw.get("title"), "quote": raw.get("quote"),
+                "source": first.get("path"), "line": first.get("line_start"), "date": raw.get("date"),
+                "decided_by": raw.get("decided_by"), "weight_why": raw.get("weight_why"), "timeline": steps}
+    if "loads" in raw:  # an agent
+        word = "Lê ao começar" if lang == "pt" else "Reads at start"
+        listed = "; ".join(f"{l['order']}. {l['path']} ({l['tokens'] or 0} tokens)" for l in raw["loads"][:40])
+        more = f" … +{len(raw['loads']) - 40}" if len(raw["loads"]) > 40 else ""
+        return {"statement": f"{word}: {listed}{more}" if raw["loads"] else word + ": —"}
+    if "path" in raw and "layer" in raw:  # a source
+        parts = [raw.get("layer"), raw.get("kind"), f"{raw.get('tokens') or 0} tokens", raw.get("read_mode")]
+        return {"statement": " · ".join(str(p) for p in parts if p), "source": raw.get("path"),
+                "date": (raw.get("mtime") or "")[:10] or None}
+    if "proposal" in raw:  # a queue item
+        return {"statement": raw.get("proposal"), "date": raw.get("decided_on"), "decided_by": raw.get("decided_by")}
+    return {"statement": ", ".join(f"{k}: {v}" for k, v in raw.items() if v not in (None, "", []))[:400] or None}
+
+
+def _page_queue(item: dict[str, Any], nid: str) -> dict[str, Any]:
+    return {"id": nid, "priority": item.get("priority") or "can_wait", "kind": item.get("kind") or "conflict",
+            "proposal": item.get("proposal") or "", "about": item.get("about", []), "command": item["command"],
+            "say": item.get("proposal") or ""}
+
+
+def _reference_members(references: list[dict[str, Any]], main: list[dict[str, Any]]) -> dict[str, Any]:
+    """The research group's notes, laid out together with the main graph so nothing overlaps."""
+    extra = [{"id": f"Reference/{r['name']}", "type": "Reference", "label": (r.get("title") or r["name"])[:160],
+              "size": 4, "ring": 7, "sector": "research", "category": "reference", "weight": 0,
+              "flags": ["heavy"], "group": "references"} for r in references]
+    placed = layout([dict(n) for n in main] + extra)[len(main):]
+    for node, p in zip(extra, placed):
+        node.update(x=p["x"], y=p["y"], ring=p["ring"], size=p["size"])
+    return {"nodes": extra, "edges": []}
+
+
+def export(vault: str | Path, out: str | Path, generated_at: str | None = None, lang: str = "en") -> dict[str, Any]:
     """Write skeleton.json and details/*.json for one vault. Returns counts."""
     with open_read(vault) as session:
         data = collect(session)
@@ -323,14 +418,15 @@ def export(vault: str | Path, out: str | Path, generated_at: str | None = None) 
     out = Path(out)
     (out / "details").mkdir(parents=True, exist_ok=True)
     _write(out / "skeleton.json", skeleton)
-    groups = dict(data.details)
-    groups.setdefault("queue", {})
+    groups = {group: nodes for group, nodes in data.details.items() if nodes}  # every file needs its group in the skeleton
+    queue_ids = {item["name"]: nid for nid, item in groups.get("queue", {}).items()}
     for group, nodes in sorted(groups.items()):
-        body: dict[str, Any] = {"version": GRAPH_DATA_VERSION, "group": group, "nodes": nodes}
+        body: dict[str, Any] = {"version": GRAPH_DATA_VERSION, "group": group,
+                                "nodes": {nid: _page_node(raw, lang) for nid, raw in nodes.items()}}
         if group == "queue":
-            body["queue"] = data.queue
+            body["queue"] = [_page_queue(item, queue_ids[item["name"]]) for item in data.queue]
         if group == "references":
-            body["references"] = data.references
+            body["members"] = _reference_members(data.references, data.nodes)
         _write(out / "details" / f"{group}.json", body)
     return {"nodes": len(data.nodes), "edges": len(data.edges), "groups": sorted(groups), "references": len(data.references),
             "queue": len(data.queue), "out": out.as_posix()}
