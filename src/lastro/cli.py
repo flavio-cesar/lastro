@@ -1108,6 +1108,10 @@ def build_parser() -> argparse.ArgumentParser:
     from lastro.protocol import cli as protocol_cli  # v2 agent protocol: brief, check-action, capture, ...
 
     protocol_cli.register(add, with_json)
+
+    from lastro.decide import cli as decide_cli  # v2 decisions: decide, apply
+
+    decide_cli.register(add, with_json)
     return parser
 
 
