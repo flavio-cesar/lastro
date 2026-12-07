@@ -388,7 +388,7 @@ def cmd_load_graph(args: argparse.Namespace) -> int:
         models[platform] = model
     try:
         report = load.run(args.workspace, args.inventory, args.verified, args.out, args.pairs, args.resolutions,
-                          args.today, models)
+                          args.today, models, args.claims, args.truncated)
     except (LoadError, ProfileError) as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -1033,6 +1033,8 @@ def build_parser() -> argparse.ArgumentParser:
     load_graph.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file; every notebook that names a vault is loaded")
     load_graph.add_argument("--inventory", required=True, metavar="DIR", help="the folder with inventory.jsonl and boot-chain.json")
     load_graph.add_argument("--verified", required=True, metavar="DIR", help="the folder with verified-claims.jsonl and cards.jsonl")
+    load_graph.add_argument("--claims", metavar="FILE", help="claims.jsonl from `lastro pairs`: load the unified claims instead of the raw readings (optional)")
+    load_graph.add_argument("--truncated", metavar="FILE", help="truncated.jsonl from `lastro resolve`: memory-index lines, marked copy_state truncated (optional)")
     load_graph.add_argument("--pairs", metavar="FILE", help="pairs.jsonl from the pair step (optional)")
     load_graph.add_argument("--resolutions", metavar="FILE", help="resolutions.jsonl from the pair step (optional)")
     load_graph.add_argument("--out", required=True, metavar="DIR", help="where routing-queue.jsonl and load-report.json go, outside every notebook and vault")
