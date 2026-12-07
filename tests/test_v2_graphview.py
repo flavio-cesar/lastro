@@ -276,3 +276,16 @@ def test_the_page_opens_calm_and_keeps_its_motion(demo, tmp_path: Path) -> None:
     assert "NPR[i] !== rank" in script and "PRIO_RANK" in script
     # motion is always on: the owner asked for it explicitly
     assert "prefers-reduced-motion" not in script and "prefers-reduced-motion" not in style
+
+
+def test_the_page_has_focus_on_hover_a_tree_a_key_and_a_flat_fallback(demo, tmp_path: Path) -> None:
+    write_graph(*demo, tmp_path / "page")
+    html = (tmp_path / "page" / "index.html").read_text(encoding="utf-8")
+    script = (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8")
+    assert 'id="tree"' in html and 'id="tree-q"' in html and 'id="key"' in html and 'id="overlay"' in html
+    # pointing at a note lights it and its neighbours, after a short intent, and dims the rest
+    assert "function setHover(i)" in script and "hoverIntent(hit)" in script and "focusIndex()" in script
+    # files are named as a person reads them: no root folder, hash or extension
+    assert "function humanLabel(n)" in script
+    # depth is drawn with two sprites and falls back to the flat map on a slow device or a giant map
+    assert "makeSprites" in script and 'setAttribute("data-quality", "flat")' in script and "rich = N <= 4000" in script

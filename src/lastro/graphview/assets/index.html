@@ -43,10 +43,19 @@
       <div class="presets" id="presets"></div>
       <p class="showing" id="showing" aria-live="polite"></p>
     </section>
-    <section aria-labelledby="h-read">
-      <h2 id="h-read" data-t="howToRead"></h2>
-      <ul class="legend" id="legend"></ul>
+    <section aria-labelledby="h-tree">
+      <h2 id="h-tree" data-t="tree"></h2>
+      <div class="tree-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <label class="sr-only" for="tree-q" data-t="treeFilter"></label>
+        <input id="tree-q" type="search" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="tree" id="tree"></div>
     </section>
+    <details class="more" id="read">
+      <summary data-t="howToRead"></summary>
+      <ul class="legend" id="legend"></ul>
+    </details>
     <details class="more" id="more">
       <summary data-t="moreFilters"></summary>
       <div class="filters">
@@ -75,6 +84,7 @@
     <canvas id="map" tabindex="0" role="img"></canvas>
     <canvas id="overlay" aria-hidden="true"></canvas>
     <div class="tip" id="tip" hidden></div>
+    <div class="key" id="key" aria-hidden="true"></div>
     <div class="zoom" role="group">
       <button class="icon" id="z-in" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only" data-t="zoomIn"></span></button>
       <button class="icon" id="z-out" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span class="sr-only" data-t="zoomOut"></span></button>
