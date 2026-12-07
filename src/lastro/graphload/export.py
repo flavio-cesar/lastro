@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from lastro.graphload.vault import ReadSession, open_read
+from lastro.graphview.layout import layout
 from lastro.schema.contracts import GRAPH_DATA_VERSION, validate_graph
 
 CLAIM_LABELS = ("Rule", "Decision", "State", "Memory")
@@ -150,7 +151,7 @@ def collect(session: ReadSession) -> GraphData:
             "id": nid, "type": label, "label": (props.get("title") or props["name"])[:160],
             "size": round(6 + 2 * (props.get("weight") or 0), 2), "category": category,
             "read_mode": props.get("read_mode"), "status": props.get("status"), "weight": props.get("weight"),
-            "agents": agents_reading, "flags": flags, "group": group,
+            "agents": agents_reading, "flags": flags, "group": group, "sector": topic(props),
         })
         timeline = [{"date": _date_of(props), "event": "stated", "other": props["name"], "detail": props.get("status")}]
         timeline += [{"date": (r["mtime"] or "")[:10] or None, "event": "mentioned", "other": r["path"],
@@ -259,35 +260,58 @@ def collect(session: ReadSession) -> GraphData:
     return data
 
 
-# shortcut: posição provisória, trocar pelo graphview.layout quando o B7 entrar
-RING_OF = {"Agent": 0, "Rule": 1, "Decision": 2, "State": 3, "Memory": 4, "Resolution": 5, "Source": 6, "Group": 7}
-RING_STEP = 120.0
+CLAIM_TYPES = ("Rule", "Decision", "State", "Memory")
+MAX_SECTORS = 12  # slices of the circle: the biggest subjects, "global", and "other"
 
 
-def place(nodes: list[dict[str, Any]]) -> None:
-    """A simple, deterministic position: one ring per type, angle by order inside the ring.
+def topic(props: dict[str, Any]) -> str:
+    """The slice a claim sits in: "global" for rules of every project, else the first word of its subject."""
+    if props.get("notebook") == "global":
+        return "global"
+    subject = (props.get("subject") or "").strip()
+    return subject.split("-")[0] if subject else "other"
 
-    shortcut: posição provisória, trocar pelo graphview.layout quando o B7 entrar.
-    The order inside a ring is the order `collect` gives (category, weight, name).
+
+def place(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> None:
+    """Sectors and positions, through the graph page's deterministic layout.
+
+    Claims keep the topic `collect` gave them when it is among the biggest;
+    the rest go to "other". A source or a queue item sits in the slice most of
+    its claims sit in; agents and research have slices of their own.
     """
-    rings: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    counts: dict[str, int] = defaultdict(int)
     for node in nodes:
-        rings[RING_OF[node["type"]]].append(node)
-    for ring, members in rings.items():
-        radius = RING_STEP * ring
-        for index, node in enumerate(members):
-            angle = 2 * math.pi * index / len(members)
-            node["ring"] = ring
-            node["sector"] = node["category"]
-            node["x"] = round(radius * math.cos(angle), 2)
-            node["y"] = round(radius * math.sin(angle), 2)
+        if node["type"] in CLAIM_TYPES:
+            counts[node["sector"]] += 1
+    biggest = sorted((s for s in counts if s not in ("global", "other")), key=lambda s: (-counts[s], s))
+    keep = set(biggest[: MAX_SECTORS - 2]) | {"global"}
+    for node in nodes:
+        if node["type"] in CLAIM_TYPES and node["sector"] not in keep:
+            node["sector"] = "other"
+    by_id = {node["id"]: node for node in nodes}
+    votes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for edge in edges:
+        ends = (by_id.get(edge["source"]), by_id.get(edge["target"]))
+        for one, other in (ends, ends[::-1]):
+            if one and other and one["type"] in CLAIM_TYPES and other["type"] in ("Source", "Resolution"):
+                votes[other["id"]][one["sector"]] += 1
+    for node in nodes:
+        if node["type"] in ("Source", "Resolution"):
+            tally = votes.get(node["id"])
+            node["sector"] = min(tally, key=lambda s: (-tally[s], s)) if tally else "other"
+        elif node["type"] == "Agent":
+            node["sector"] = "agents"
+        elif node["type"] == "Group":
+            node["sector"] = "research"
+    for node, placed in zip(nodes, layout(nodes)):
+        node.update(x=placed["x"], y=placed["y"], ring=placed["ring"], size=placed["size"])
 
 
 def export(vault: str | Path, out: str | Path, generated_at: str | None = None) -> dict[str, Any]:
     """Write skeleton.json and details/*.json for one vault. Returns counts."""
     with open_read(vault) as session:
         data = collect(session)
-    place(data.nodes)
+    place(data.nodes, data.edges)
     skeleton = {
         "version": GRAPH_DATA_VERSION, "notebook": data.notebook,
         "generated_at": generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
