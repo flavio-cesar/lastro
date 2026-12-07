@@ -24,8 +24,12 @@
 .nd-extra { padding: 14px 18px 4px; border-bottom: 1px solid var(--lt-line); }
 .nd-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--lt-line); background: var(--lt-surface-2); }
 .nd-bar .rd-changes { margin-right: auto; }
-.nd-body { min-height: 0; padding: 22px 22px 80px 30px; }
-.nd-body .rd-edit { min-height: 100%; }
+/* fixed rows: the extra strip hides itself when empty, and must not push the body into an auto row */
+.nd-head { grid-row: 1; } .nd-extra { grid-row: 2; } .nd-bar { grid-row: 3; }
+.nd-body { grid-row: 4; min-height: 0; padding: 22px 22px 80px 30px; }
+/* editing: the text area fills the drawer and scrolls by itself, so the line it opens at stays in view */
+.nd-body.editing { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
+.nd-body.editing .rd-edit { flex: 1 1 auto; height: auto; min-height: 0; overflow: auto; }
 .nd-body .md { font-size: var(--lt-fs-2); max-width: none; }
 .nd-body .has-fact::before { left: -14px; }
 .nd-body li.has-fact::before { left: calc(-1.4em - 14px); }

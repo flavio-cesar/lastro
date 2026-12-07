@@ -84,6 +84,15 @@ async function main() {
   out.drawerLine = await ev(`(document.querySelector('.dec .note-drawer .is-target') || {}).textContent || null`);
   out.trailInDecisions = await ev(`[...document.querySelectorAll('#trail .crumb')].map((c) => c.textContent)`);
   await shot("02-gaveta-na-decisao");
+  // editing in the drawer: the area fills the drawer and opens at the line being read
+  await ev(`document.querySelector('.dec .note-drawer .nd-head button[aria-pressed]').click()`);
+  await until(`!!document.querySelector('.dec .note-drawer .rd-edit')`);
+  await sleep(300);
+  out.drawerEdit = await ev(`(() => { const a = document.querySelector('.dec .note-drawer .rd-edit'), b = a.closest('.nd-body');
+    const n = a.value.slice(0, a.selectionStart).split('\\n').length;
+    return { areaH: a.clientHeight, bodyH: b.clientHeight, line: a.value.split('\\n')[n - 1], scrolled: a.scrollHeight <= a.clientHeight || a.scrollTop > 0 }; })()`);
+  await ev(`document.querySelector('.dec .note-drawer .nd-head button[aria-pressed]').click()`);
+  await sleep(300);
 
   // 2. away and back: same filter, scroll, drawer and card
   await ev(`${listEl}.scrollTop = 220`);

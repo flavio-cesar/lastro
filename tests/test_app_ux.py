@@ -46,6 +46,9 @@ def test_the_note_beside_the_decision_and_the_way_back(size):
     # 1. the note beside the decision, without leaving it
     assert r["drawerOpen"] and r["stayedInDecisions"] and r["cardVisible"], r
     assert "./deploy.sh" in r["drawerLine"]
+    edit = r["drawerEdit"]  # the editor fills the drawer and opens at the line being read
+    assert edit["areaH"] > 0.6 * edit["bodyH"] and edit["areaH"] > 150, edit
+    assert "./deploy.sh" in edit["line"], edit
     # 3. the trail only when there is depth, and it follows the real context
     assert r["trailHiddenAtTop"]
     assert r["trailInDecisions"][1:] == ["Blocking", "working-with-agents.md · line 10"]

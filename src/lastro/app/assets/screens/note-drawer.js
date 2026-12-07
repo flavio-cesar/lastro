@@ -108,6 +108,7 @@ export function createNoteDrawer(ctx, opts) {
     drawHead();
     drawBar();
     report();
+    body.classList.toggle("editing", mode === "edit");
     if (mode === "read") { st.draft = st.note.text; drawRead(); }
     else if (mode === "edit") body.replaceChildren(editorArea(st.draft, st.target.line, (text) => { st.draft = text; drawBar(); }));
     else body.replaceChildren(diffView(st.note.text, st.draft));

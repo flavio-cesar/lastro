@@ -15,15 +15,32 @@ export function editorArea(text, line, onInput) {
   const area = h("textarea", { class: "rd-edit", spellcheck: "false", "aria-label": t("edit") });
   area.value = text;
   area.addEventListener("input", () => onInput(area.value));
-  requestAnimationFrame(() => {
+  setTimeout(() => { // after the area is in the page (a timer still runs when the tab is in the background)
     if (line) {
-      const at = text.split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+      const lines = text.split("\n");
+      const at = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
       area.setSelectionRange(at, at);
-      area.scrollTop = Math.max(0, (line - 6) * 22);
+      area.scrollTop = Math.max(0, offsetOf(area, text.slice(0, at)) - area.clientHeight / 3);
     }
     area.focus({ preventScroll: true });
   });
   return area;
+}
+
+// How far down the text area `before` reaches, measured with a hidden copy that wraps the same way,
+// so long wrapped lines do not throw the view off the line asked for.
+function offsetOf(area, before) {
+  const cs = getComputedStyle(area);
+  const mirror = document.createElement("div");
+  for (const p of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "tabSize",
+    "paddingTop", "paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth", "boxSizing"]) mirror.style[p] = cs[p];
+  Object.assign(mirror.style, { position: "absolute", visibility: "hidden", top: "0", left: "-9999px",
+    width: area.clientWidth + "px", whiteSpace: "pre-wrap", overflowWrap: "break-word" });
+  mirror.textContent = before + "​";
+  document.body.appendChild(mirror);
+  const height = mirror.scrollHeight;
+  mirror.remove();
+  return height - parseFloat(cs.lineHeight || "22");
 }
 
 export function diffView(before, after) {
