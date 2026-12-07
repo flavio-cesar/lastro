@@ -226,15 +226,22 @@ def test_an_agent_memory_is_read_but_never_written(app):
 # --- the map --------------------------------------------------------------------------------
 
 
-def test_the_map_page_needs_the_token_in_its_path(app):
-    token = app.server.token
-    status, body, res = app.call("GET", f"/s/{token}/graph/studio/index.html", token=False)
-    assert status == 200 and b"lastro graph" in body
-    assert "frame-ancestors 'self'" in res.getheader("Content-Security-Policy")
-    assert app.call("GET", f"/s/{token}/graph/studio/data/skeleton.js", token=False)[0] == 200
-    assert app.call("GET", "/s/wrong/graph/studio/index.html", token=False)[0] == 403
-    assert app.call("GET", f"/s/{token}/graph/studio/../../../workspace.yaml", token=False)[0] == 404
-    assert app.call("GET", f"/s/{token}/graph/nobody/index.html", token=False)[0] == 404
+def test_the_map_is_the_graph_module_fed_by_the_api(app):
+    status, body, res = app.call("GET", "/graph/main.js", token=False)
+    assert status == 200 and b"export function mountGraph" in body
+    assert res.getheader("Content-Type").startswith("text/javascript")
+    assert app.call("GET", "/graph/render/nodes.js", token=False)[0] == 200
+    assert app.call("GET", "/graph/graph.css", token=False)[0] == 200
+    assert app.call("GET", "/graph/../export.py", token=False)[0] == 404
+    assert app.call("GET", "/api/graph/data?nb=studio", token=False)[0] == 403, "the data needs the token"
+    status, got, _ = app.call("GET", "/api/graph/data?nb=studio")
+    assert status == 200 and got["notebook"] == "studio" and got["data"]["nodes"] and got["sectors"]
+    groups = {n["group"] for n in got["data"]["nodes"]}
+    assert "queue" in groups
+    status, detail, _ = app.call("GET", "/api/graph/detail?nb=studio&group=queue")
+    assert status == 200 and detail["group"] == "queue" and detail["queue"]
+    assert app.call("GET", "/api/graph/detail?nb=studio&group=nope")[0] == 404
+    assert app.call("GET", "/api/graph/data?nb=nobody")[0] == 404
     status, node, _ = app.call("GET", "/api/node?nb=studio&id=Decision/harvest-board-deploy-1a35bb")
     assert status == 200 and node["source"] == "studio/constitution.md" and node["line"] == 17
     assert any(i["priority"] == "blocking" for i in node["items"])

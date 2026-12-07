@@ -10,10 +10,10 @@ notes they came from, and see where each note sits on the map.
     knowledge.py   what the vaults know (claims, mentions, readers, queue), read once per change
     cards.py       a queue item as a decision card: summary, sides A and B, options
     files.py       the boundary for reading and writing notes
-    graphs.py      the map's page, written on demand from the vault
+    graphs.py      the map's data (skeleton, slice names, details), exported on demand from the vault
     assets/        the front: ES modules, no build step, no network
 
 Depends on `lastro.decide` (where, the decisions log, decide), `lastro.graphload`
-(the vault, the export) and `lastro.graphview` (the page). Nothing depends on it
+(the vault, the export) and `lastro.graphview` (mountGraph, served under /graph/). Nothing depends on it
 except the command line.
 """

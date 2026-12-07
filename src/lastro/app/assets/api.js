@@ -18,9 +18,6 @@ export function takeToken() {
   return token;
 }
 
-export function graphPage(notebook) {
-  return `/s/${encodeURIComponent(token)}/graph/${encodeURIComponent(notebook)}/index.html`;
-}
 
 export class ApiFail extends Error {
   constructor(status, title, detail) {
@@ -60,6 +57,8 @@ export const api = {
   graph: () => call("GET", "graph"),
   file: (path) => call("GET", "file?path=" + encodeURIComponent(path)),
   node: (nb, id) => call("GET", "node?nb=" + encodeURIComponent(nb) + "&id=" + encodeURIComponent(id)),
+  graphData: (nb) => call("GET", "graph/data?nb=" + encodeURIComponent(nb), null, { timeout: 120000 }),
+  graphDetail: (nb, group) => call("GET", "graph/detail?nb=" + encodeURIComponent(nb) + "&group=" + encodeURIComponent(group)),
   decide: (body, opts) => call("POST", "decide", body, opts),
   save: (path, text, sha256) => call("POST", "file", { path, text, sha256 }),
 };

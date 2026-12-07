@@ -18,6 +18,7 @@ export function installPanels(v) {
   var T = v.T;
   v.panelOpen = function () { return v.$("panel").hasAttribute("data-open") || v.$("queue").hasAttribute("data-open"); };
   v.openPanel = function (id) {
+    if (id === "panel" && v.opts.embedded) id = null; // embedded: the host opens its own panel (onSelect)
     ["panel", "queue"].forEach(function (p) {
       var el = v.$(p), open = p === id;
       if (open) { el.setAttribute("data-open", ""); el.removeAttribute("inert"); el.setAttribute("aria-hidden", "false"); }

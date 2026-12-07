@@ -7,11 +7,13 @@ Routes:
 
     GET  /                         the app (index.html), then /assets/... and /brand/... (no data in any)
     GET  /api/state | queue | tree | graph
+    GET  /api/graph/data?nb=<notebook>              the skeleton and slice names, for mountGraph
+    GET  /api/graph/detail?nb=<notebook>&group=<g>  the detail of one group, when the graph asks
     GET  /api/file?path=<notebook>/<path>
     GET  /api/node?nb=<notebook>&id=<node id>
     POST /api/decide   {"item", "effect", "text"?, "reason"?}
     POST /api/file     {"path", "text", "sha256"}
-    GET  /s/<token>/graph/<notebook>/...   the map's page, for the frame of the Map screen
+    GET  /graph/...                the graph's ES modules and graph.css (src/lastro/graphview/assets, no data)
 
 The guard, on every request: the Host must be this server (127.0.0.1 or
 localhost on its port), so a page that rebinds a name to 127.0.0.1 gets
@@ -19,8 +21,8 @@ nothing. On every /api call: the session token (random, made at start and
 given only in the opening URL) in the `X-Lastro-Token` header, compared in
 constant time; a cross-site `Sec-Fetch-Site` or a foreign `Origin` is
 refused; a POST must come with this server's own Origin and a JSON body.
-The map's files carry the token in their path, because a frame cannot send
-a header. Every answer says `no-referrer`, so that path never leaves.
+The map's data comes through the API like the rest; its modules are code only.
+Every answer says `no-referrer`.
 """
 
 from __future__ import annotations
@@ -41,15 +43,13 @@ from lastro.app.api import Api, ApiError, Context
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 BRAND = Path(__file__).resolve().parent.parent / "brand"  # tokens, fonts, logo, icons: src/lastro/brand
+GRAPH = Path(__file__).resolve().parent.parent / "graphview" / "assets"  # mountGraph and its modules
 HOST = "127.0.0.1"
 MAX_BODY = 4_000_000
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png"}
 APP_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
            "connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
-GRAPH_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-             "connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'")
-
 
 class AppServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -145,8 +145,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._asset(route[len("/assets/"):])
         if route.startswith("/brand/"):
             return self._asset(route[len("/brand/"):], BRAND)
-        if route.startswith("/s/"):
-            return self._graph_file(route)
+        if route.startswith("/graph/"):
+            return self._asset(route[len("/graph/"):], GRAPH)
         if route.startswith("/api/"):
             problem = self._api_ok(post=False)
             if problem:
@@ -214,6 +214,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, api.tree())
             if name == "graph":
                 return self._json(200, api.graph())
+            if name == "graph/data":
+                return self._json(200, api.graph_data(arg("nb")))
+            if name == "graph/detail":
+                return self._json(200, api.graph_detail(arg("nb"), arg("group")))
             if name == "file":
                 return self._json(200, api.read_file(arg("path")))
             if name == "node":
@@ -235,20 +239,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._problem(404, "not found", relpath)
         return self._file(target)
 
-    def _graph_file(self, route: str) -> None:
-        bits = route.split("/", 5)  # "", "s", token, "graph", notebook, rest
-        if len(bits) < 5 or not secrets.compare_digest(bits[2].encode(), self.server.token.encode()) or bits[3] != "graph":
-            return self._problem(403, "refused", "missing or wrong session token")
-        notebook, rest = bits[4], (bits[5] if len(bits) > 5 else "index.html") or "index.html"
-        try:
-            target = self.server.api.graphs.file(notebook, rest)
-        except KeyError:
-            target = None
-        except Exception as exc:  # noqa: BLE001 - the page could not be written: say why
-            return self._failed(exc)
-        if target is None:
-            return self._problem(404, "not found", rest)
-        return self._file(target, GRAPH_CSP)
 
 
 # --- the command ----------------------------------------------------------------------------

@@ -80,7 +80,7 @@ export function mount(el, params, ctx) {
   // --- the bar ----------------------------------------------------------------------------
   function drawBar() {
     clear(bar);
-    bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib only-small", on: { click: () => panel("tree") } }));
+    bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small", on: { click: () => panel("tree") } }));
     const note = st.note;
     bar.appendChild(h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
       note.writable ? null : h("span", { class: "rd-lock", title: t("notWritable") }, [icon("lock")])] : []));
@@ -101,7 +101,7 @@ export function mount(el, params, ctx) {
         bar.appendChild(h("button", { type: "button", class: "opt primary", on: { click: write } }, [icon("check"), h("span", { class: "lbl", text: t("write") })]));
       }
     }
-    bar.appendChild(iconButton(t("knows"), "info", { class: "ib only-mid", on: { click: () => panel("facts") } }));
+    bar.appendChild(iconButton(t("knows"), "info", { class: "ib rd-only-mid", on: { click: () => panel("facts") } }));
   }
 
   function setMode(mode) {
@@ -176,7 +176,7 @@ export function mount(el, params, ctx) {
     facts.appendChild(h("h2", { class: "pane-title" }, [icon("target"), h("span", { text: t("knows") })]));
     if (!known.lines.length) { facts.appendChild(h("p", { class: "muted", text: t("noFacts") })); return; }
     const nb = st.note.notebook || (known.lines[0].notebooks || [])[0];
-    facts.appendChild(h("ol", { class: "facts" }, known.lines.map((f) => h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.line) }, [
+    facts.appendChild(h("ol", { class: "rd-fact-list" }, known.lines.map((f) => h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.line) }, [
       h("button", { type: "button", class: "fact-go", on: { click: () => { panel(""); st.line = f.line; trail(st.note.path, f.line); if (st.mode === "read") showLine(st.body, f.line, page); } } }, [
         h("span", { class: "fact-line", text: String(f.line) }), icon(CATEGORY_ICON[f.category] || "note"), h("span", { class: "fact-text", text: f.text }),
       ]),
@@ -205,7 +205,7 @@ export function mount(el, params, ctx) {
     ctx.trail([{ label: t("reader"), icon: "book" }]);
     drawBar();
     clear(facts);
-    const box = h("div", { class: "empty" }, [icon("book", "big"), h("h2", { text: t("noFile") })]);
+    const box = h("div", { class: "state-box" }, [icon("book", "big"), h("h2", { text: t("noFile") })]);
     page.replaceChildren(box);
     try {
       const { items } = await api.queue();

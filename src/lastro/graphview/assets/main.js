@@ -11,6 +11,8 @@
  *                  page holds the symbols inline, as the static page does)
  *     sectors,     {sector: name a person reads} (optional)
  *     hash,        true on the static page: #node=<id> and #ask=<question> in the URL
+ *     embedded,    true inside a host that has its own name, theme switch, questions and note
+ *                  panel (lastro app): the block leaves those out and a click only calls onSelect
  *     onOpenFile(path, line)   open a file at a line; with it, panels show "open in the file"
  *     onSelect(id)             a note was selected (id), or the selection was cleared (null)
  *     onDecide(item)           a queue item {id, priority, kind, proposal, about, command};
@@ -70,6 +72,12 @@ export function mountGraph(el, opts) {
   v.$("q").setAttribute("placeholder", T.searchPh);
   v.$("tree-q").setAttribute("placeholder", T.treeFilter);
   v.$("q-kicker").textContent = opts.onDecide ? T.queueKickerApp : T.queueKicker;
+  if (opts.embedded) { // the host shows these itself: never two of them on screen
+    v.root.querySelector(".brand").hidden = true;
+    v.$("btn-theme").hidden = true;
+    v.$("h-ask").parentNode.hidden = true;
+    v.root.setAttribute("data-embedded", "");
+  }
   // the theme is always a data-theme on the block; with none given it follows the system
   v.followSystem = !(opts.theme === "dark" || opts.theme === "light");
   v.root.setAttribute("data-theme", v.followSystem ? (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : opts.theme);

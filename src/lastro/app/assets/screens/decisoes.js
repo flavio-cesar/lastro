@@ -56,10 +56,10 @@ export function mount(el, params, ctx) {
       : [icon("check"), t("nothing")]);
     head.appendChild(line);
     if (!waiting) return;
-    const bar = h("div", { class: "chips", role: "toolbar", "aria-label": "filter" });
+    const bar = h("div", { class: "dec-chips", role: "toolbar", "aria-label": "filter" });
     // the kinds are icons (their names in the tooltip); only "all" is a word
     const chip = (key, iconName, label, count) => h("button", {
-      type: "button", class: "chip chip-" + key, "aria-pressed": state.filter === key ? "true" : "false", title: label, "aria-label": `${label} ${count}`,
+      type: "button", class: "dec-chip chip-" + key, "aria-pressed": state.filter === key ? "true" : "false", title: label, "aria-label": `${label} ${count}`,
       on: { click: () => { state.filter = key; draw(true); } },
     }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
     bar.appendChild(chip("all", null, t("all"), waiting));
@@ -125,7 +125,7 @@ export function mount(el, params, ctx) {
       h("h3", { class: "card-title", text: c.title || c.summary, title: c.proposal || null }),
       c.why ? h("p", { class: "card-why" }, [c.why, c.status === "deferred" ? h("span", { class: "card-later" }, [icon("clock"), t("later")]) : null]) : null,
     ]), tools]);
-    const sides = h("ol", { class: "sides" }, c.sides.map((s, i) => side(s, i, c.sides.length)));
+    const sides = h("ol", { class: "dec-sides" }, c.sides.map((s, i) => side(s, i, c.sides.length)));
     const opinion = h("textarea", { class: "opinion", rows: "1", placeholder: t("opinion"), "aria-label": t("opinion"), maxlength: "300", disabled: readOnly });
     opinion.addEventListener("input", () => { opinion.style.setProperty("height", "auto"); opinion.style.setProperty("height", opinion.scrollHeight + "px"); });
     const opts = h("div", { class: "opts", role: "group" });
@@ -152,7 +152,7 @@ export function mount(el, params, ctx) {
     const where = s.path ? h("a", { class: "loc", href: readerHref(s.path, s.line), title: t("openFile") }, [
       icon(CATEGORY_ICON[s.category] || "note", "cat"), h("span", { class: "loc-path", text: s.path + (s.line ? ":" + s.line : "") }), icon("open", "go"),
     ]) : null;
-    return h("li", { class: "side" + (s.role === "kept" ? " kept" : "") }, [
+    return h("li", { class: "dec-side" + (s.role === "kept" ? " kept" : "") }, [
       total > 1 ? icon(i === 0 ? "option-a" : "option-b", "side-tag") : icon(CATEGORY_ICON[s.category] || "note", "side-tag"),
       h("div", { class: "side-body" }, [quote(s.quote || s.text), where]),
     ]);
@@ -255,15 +255,15 @@ function skeleton() {
 }
 
 function empty() {
-  return h("div", { class: "empty" }, [icon("check", "big"), h("h2", { text: t("nothing") }), h("p", { text: t("nothingHint") }),
-    h("div", { class: "empty-links" }, [
+  return h("div", { class: "state-box" }, [icon("check", "big"), h("h2", { text: t("nothing") }), h("p", { text: t("nothingHint") }),
+    h("div", { class: "state-links" }, [
       h("a", { class: "opt", href: "#/leitor" }, [icon("book"), h("span", { text: t("reader") })]),
       h("a", { class: "opt", href: "#/mapa" }, [icon("map"), h("span", { text: t("map") })]),
     ])]);
 }
 
 export function problem(err, retry) {
-  return h("div", { class: "empty bad" }, [icon("alert", "big"), h("h2", { text: t("errorTitle") }),
+  return h("div", { class: "state-box bad" }, [icon("alert", "big"), h("h2", { text: t("errorTitle") }),
     h("p", { text: err instanceof ApiFail && err.status === 0 ? t("offline") : String(err.message || err) }),
     retry ? h("button", { type: "button", class: "opt", on: { click: retry } }, [icon("undo"), h("span", { text: t("retry") })]) : null]);
 }

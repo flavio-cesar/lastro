@@ -27,8 +27,8 @@ export function createTree(roots, onPick) {
   let current = null;
   let query = "";
   const input = h("input", { type: "search", class: "tree-q", placeholder: t("searchNotes"), "aria-label": t("searchNotes"), autocomplete: "off", spellcheck: "false" });
-  const list = h("div", { class: "tree scroll", role: "tree" });
-  const el = h("div", { class: "tree-box" }, [h("label", { class: "tree-search" }, [icon("search"), input]), list]);
+  const list = h("div", { class: "rd-tree-list scroll", role: "tree" });
+  const el = h("div", { class: "tree-box" }, [h("label", { class: "rd-tree-search" }, [icon("search"), input]), list]);
   let timer = 0;
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { query = norm(input.value.trim()); draw(); }, 100); });
 

@@ -190,7 +190,7 @@ Three counts have to close: notes at the source equal lines in the ledger; every
 ## 10. The app
 
 `lastro app` serves three screens from `src/lastro/app/` on 127.0.0.1, with the standard library only: Decisions (the queue as cards),
-Reader (the notes, rendered, with what Lastro knows about each line) and Map (the graph page above, framed). They link to each other
+Reader (the notes, rendered, with what Lastro knows about each line) and Map (the graph above, mounted with `mountGraph(..., {embedded: true})` and fed by the API). They link to each other
 by address: `#/decisoes?i=<item>`, `#/leitor?f=<notebook>/<path>&l=<line>`, `#/mapa?nb=<notebook>&n=<node>`.
 
 - **One log.** An answer goes through `lastro.decide.record.decide`, the code of `lastro decide`: the `Resolution` node and the decisions log beside the vault. There is no second format.
