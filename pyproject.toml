@@ -36,6 +36,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "lastro.schema" = ["*.yaml", "*.json", "*.md"]
+"lastro.graphview" = ["assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
