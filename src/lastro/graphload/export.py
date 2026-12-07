@@ -135,7 +135,10 @@ def collect(session: ReadSession) -> GraphData:
         flags = []
         if props.get("read_mode") == "always":
             flags.append("always_read")
-        if nid in conflicted or any(q.get("kind") == "conflict" and q.get("status") in OPEN for q in items):
+        # "Where do notes disagree?" on the page: a conflict link, or an open queue item that is a
+        # conflict or that matters (blocking or important: a replaced rule still cited, a seal, a stale copy).
+        if nid in conflicted or any(q.get("status") in OPEN and (q.get("kind") == "conflict" or q.get("priority") in ("blocking", "important"))
+                                    for q in items):
             flags.append("conflict")
         if props.get("stale") == "yes" or any(r["copy_state"] in ("stale", "divergent") for r in rows):
             flags.append("stale")
