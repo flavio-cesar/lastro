@@ -506,6 +506,12 @@ def test_block_uninstall_gives_back_the_exact_bytes_and_leaves_no_trace(tmp_path
     assert {n: (folder / n).read_bytes() for n in originals} == originals
     assert not (folder / "GEMINI.md").exists()
     assert block.plan_uninstall(folder)[0].action == "unchanged"
+    path = folder / "x.md"
+    for before in ("# CRLF\r\n\r\nLine.\r\n", "# CRLF, no end\r\nline", "", "# LF, no end", "# LF\n\n\n"):
+        after = block.put(before, lines, path)
+        assert block.take(after, path) == before, repr(before)
+        assert block.put(after, lines, path) == after
+    assert block.take(block.put(None, lines, path), path) is None  # a file the install created goes away
 
 
 def test_block_refuses_a_broken_mark_and_a_home_folder(tmp_path):

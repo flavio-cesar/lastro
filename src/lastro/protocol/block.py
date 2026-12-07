@@ -133,8 +133,6 @@ def take(text: str, path: Path) -> str | None:
         return None
     if head.endswith(nl):
         head = head[: -len(nl)]
-    elif head.endswith("\n"):
-        head = head[:-1]
     return head + tail
 
 
