@@ -479,6 +479,118 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pairs(text: str | None, what: str) -> dict[str, str]:
+    from lastro.pack.plan import PlanError
+
+    pairs = {}
+    for chunk in (text or "").split(","):
+        if not chunk.strip():
+            continue
+        key, sep, value = chunk.partition("=")
+        if not sep or not key.strip() or not value.strip():
+            raise PlanError(f"{what}: {chunk.strip()!r} is not NAME=VALUE")
+        pairs[key.strip()] = value.strip()
+    return pairs
+
+
+def _audit_settings(args: argparse.Namespace) -> tuple[Any, dict[str, Any], list[str]]:
+    """Settings of the planner from the command line; the complete runs and the notes of --consumption."""
+    from lastro.pack.plan import PlanError, Settings, read_consumption
+
+    settings = Settings(
+        platforms=tuple(p.strip() for p in args.platforms.split(",") if p.strip()),
+        layers=tuple(x.strip() for x in args.layers.split(",") if x.strip()),
+        cross_rate=args.cross_rate,
+    )
+    if args.seed:
+        settings.seed = args.seed
+    settings.models.update(_pairs(args.models, "--models"))
+    runs: dict[str, Any] = {}
+    notes: list[str] = []
+    if args.consumption:
+        bases, runs, notes = read_consumption(args.consumption)
+        for platform, value in bases.items():
+            settings.base[platform] = value
+            settings.base_from[platform] = f"last BASE record in {Path(args.consumption).name}"
+    for platform, value in _pairs(args.base, "--base").items():
+        if platform not in settings.base or not value.isdigit():
+            raise PlanError(f"--base: {platform}={value} is not a platform and a whole number of tokens")
+        settings.base[platform] = int(value)
+        settings.base_from[platform] = "--base"
+    for spec in args.share or []:
+        layer, sep, rest = spec.partition("=")
+        if layer.strip() not in ("T2", "T3") or not sep:
+            raise PlanError(f"--share: {spec!r} is not T2=platform:weight,... or T3=...")
+        shares = {}
+        for chunk in rest.split(","):
+            platform, colon, weight = chunk.partition(":")
+            try:
+                shares[platform.strip()] = float(weight)
+            except ValueError:
+                raise PlanError(f"--share: {chunk!r} is not platform:weight") from None
+            if not colon or platform.strip() not in settings.base:
+                raise PlanError(f"--share: {chunk!r} is not platform:weight")
+        settings.shares[layer.strip()] = shares
+    return settings, runs, notes
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    import time
+
+    from lastro.pack import plan as planner
+    from lastro.schema.profile import ProfileError, load_workspace
+    from lastro.verify import VerifyError
+    from lastro.verify.ledger import load_inventory
+
+    started = time.monotonic()
+    try:
+        if args.plan and not args.out and not args.dry_run:
+            raise planner.PlanError("--plan needs --out (or --dry-run)")
+        if args.retry and not (args.verified and args.packs):
+            raise planner.PlanError("--retry needs --verified (the folder of `lastro verify`) and --packs")
+        settings, runs, notes = _audit_settings(args)
+        records = load_inventory(args.inventory)
+        base_dir = Path(args.inventory).resolve().parent
+        context = load_workspace(args.workspace).reader_context
+        out = args.out or (args.packs if args.retry else None)
+        if out and not args.dry_run:
+            planner.check_out(out, records, base_dir)
+        if args.retry:
+            from lastro.pack.retry import build_retry, write_retry
+
+            packs, summary = build_retry(args.verified, args.packs, records, base_dir, context, settings)
+            if not args.dry_run:
+                write_retry(out, packs, summary)
+            if _emit(args, summary):
+                return 0
+            for item in summary["packs"]:
+                print(f"{item['id']:22} {item['sources']:>4} files  content {item['content_tokens']:>8,}  call {item['total_tokens']:,} of {item['limit']:,}")
+            if summary["skipped"]:
+                print(f"{len(summary['skipped'])} source(s) skipped, listed in retry-summary.json: {summary['skipped'][0]}")
+        else:
+            result = planner.plan(records, base_dir, context, settings, runs=runs)
+            if not args.dry_run:
+                planner.write(out, result)
+            if _emit(args, result.summary):
+                return 0
+            print("\n".join(planner.table_text(result.summary)))
+            print("base: " + ", ".join(f"{p} {settings.base[p]:,} ({settings.base_from.get(p, 'given')})" for p in settings.platforms))
+            if args.consumption:
+                missing = [p for p, v in result.summary["projection"].items() if not v.get("run") and not v.get("note")]
+                if missing:
+                    print(f"projection: no complete reading run for {', '.join(missing)} in {Path(args.consumption).name} "
+                          "(a run counts when its notes say complete)")
+                if notes:
+                    print(f"consumption: {len(notes)} line(s) skipped ({notes[0]})")
+            packs = result.packs
+    except (planner.PlanError, ProfileError, VerifyError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    seconds = time.monotonic() - started
+    print(f"{len(packs)} packs in {seconds:.1f} s; " + ("dry run, nothing written" if args.dry_run else f"written to {out}"))
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     from lastro import install
 
@@ -693,6 +805,25 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--outputs", required=True, metavar="DIR", help="the reader outputs: <platform>/<pack>/out-NNN.jsonl (one file per batch) or <platform>/<pack>.jsonl")
     verify.add_argument("--out", required=True, metavar="DIR", help="where the seven result files go")
     verify.add_argument("--profiles", nargs="+", metavar="FILE", help="a workspace file or notebook profiles, for the decision marks (without it, marks are skipped)")
+
+    audit = with_json(add("audit", cmd_audit, "plan the reading packs (which file, which platform and model, within each budget) or build retry packs; no model is called"))
+    mode = audit.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan", action="store_true", help="split the inventory into packs per layer and platform and print the table")
+    mode.add_argument("--retry", action="store_true", help="build retry packs with only the sources the verifier found missing or invalid")
+    audit.add_argument("--inventory", required=True, metavar="FILE", help="the inventory (JSON Lines of source records)")
+    audit.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file: its reader section fills the pack header")
+    audit.add_argument("--out", metavar="DIR", help="with --plan: the packs folder (<platform>/<id>.txt and .json, plan-summary.json), replaced; with --retry: where the retry packs go (default: --packs)")
+    audit.add_argument("--base", metavar="P=N,...", help="tokens each reader holds before reading, per platform (default: the last BASE records of --consumption, else the values measured on 2026-12-06)")
+    audit.add_argument("--consumption", metavar="FILE", help="a consumption log (JSON Lines): BASE records give the bases; a complete reading run per platform gives the projection")
+    audit.add_argument("--layers", default="T1,T2,T3", help="layers to pack (default T1,T2,T3)")
+    audit.add_argument("--platforms", default="claude,codex,antigravity", help="platforms that read (default all three)")
+    audit.add_argument("--models", metavar="P=MODEL,...", help="reader model per platform (default claude-haiku-5-5, gpt-6-luna, gemini-4-hydrogen-low)")
+    audit.add_argument("--share", action="append", metavar="LAYER=P:W,...", help="who reads T2 or T3, by tokens (default: T2 in thirds; T3=antigravity:50,codex:30,claude:20)")
+    audit.add_argument("--cross-rate", type=float, default=0.05, help="fraction of the T2 and T3 files also read by a second platform (default 0.05)")
+    audit.add_argument("--seed", help="seed of the cross-check draw (default fixed)")
+    audit.add_argument("--verified", metavar="DIR", help="with --retry: the folder `lastro verify` wrote (retry.json, retry-parts.json)")
+    audit.add_argument("--packs", metavar="DIR", help="with --retry: the packs folder of the plan")
+    audit.add_argument("--dry-run", action="store_true", help="print the table and write nothing")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),

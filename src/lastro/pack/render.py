@@ -7,9 +7,11 @@
     === END FILE s-0123456789ab ===
 
 A file too large for one pack is split by the planner into parts; a part
-keeps the original line numbers and says which part it is:
+keeps the original line numbers and says which part it is. The headings above
+the part come right after the marker, on one line without a number:
 
     === FILE s-0123456789ab | notebook | big.md | 2026-12-06 | part 2 of 3 | lines 301-640 ===
+    (headings above this part, not numbered: # Guide > ## Setup)
 
 Line numbers are what a claim cites, and the quote verifier strips them if a
 reader copies them by mistake.
@@ -44,6 +46,10 @@ class PackFile:
     first_line: int = 1  # number of the first line of this text in the original file
     part: tuple[int, int] | None = None  # (this part, number of parts)
     total_lines: int | None = None  # lines of the whole original file, for parts
+    context: tuple[str, ...] = ()  # headings above a part, outermost first, repeated without numbers
+
+
+CONTEXT_LINE = "(headings above this part, not numbered: {})"
 
 
 def fill_header(values: dict[str, object]) -> str:
@@ -91,6 +97,8 @@ def render_file(item: PackFile) -> str:
     else:
         span = f"lines {len(lines)}"
     out = [f"=== FILE {item.source_id} | {item.notebook} | {item.relpath} | {item.date} | {span} ==="]
+    if item.context:
+        out.append(CONTEXT_LINE.format(" > ".join(item.context)))
     for offset, line in enumerate(lines):
         out.append(f"{item.first_line + offset:0{width}d}| {line}")
     out.append(f"=== END FILE {item.source_id} ===")
