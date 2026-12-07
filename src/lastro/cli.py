@@ -1030,6 +1030,9 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=17717)
 
+    from lastro.protocol import cli as protocol_cli  # v2 agent protocol: brief, check-action, capture, ...
+
+    protocol_cli.register(add, with_json)
     return parser
 
 
