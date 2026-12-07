@@ -62,7 +62,7 @@ def test_rings_follow_the_hierarchy(demo) -> None:
         assert n["ring"] == RING_OF_TYPE[n["type"]]
         spans.setdefault(n["ring"], []).append(math.hypot(n["x"], n["y"]))
     rings = sorted(spans)
-    assert rings == list(range(8))
+    assert rings == [0, 1, 2, 3, 5, 6, 7, 8]  # laws, decisions, states, memories, files, agents, research, queue
     for inner, outer in zip(rings, rings[1:]):
         assert max(spans[inner]) < min(spans[outer]), f"ring {inner} reaches into ring {outer}"
 
@@ -170,10 +170,10 @@ def files_of(folder: Path) -> dict[str, bytes]:
 def test_the_folder_opens_from_disk_with_no_network(demo, tmp_path: Path) -> None:
     write_graph(*demo, tmp_path / "page")
     files = files_of(tmp_path / "page")
-    expected = {"index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js"}
+    expected = {"index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js", "data/sectors.js"}
     expected |= {f"data/detail-{g}.js" for g in demo[1]}
     assert set(files) == expected
-    for name in ("index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js"):
+    for name in ("index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js", "data/sectors.js"):
         text = files[name].decode("utf-8")
         assert "fetch(" not in text, name
         assert "XMLHttpRequest" not in text, name
@@ -183,7 +183,7 @@ def test_the_folder_opens_from_disk_with_no_network(demo, tmp_path: Path) -> Non
         assert "http://" not in text and "https://" not in text, name
     html = files["index.html"].decode("utf-8")
     scripts = re.findall(r'<script src="([^"]+)"', html)
-    assert scripts == ["data/skeleton.js", "assets/graph.js"]
+    assert scripts == ["data/skeleton.js", "data/sectors.js", "assets/graph.js"]
     assert '<link rel="stylesheet" href="assets/graph.css">' in html
     assert files["data/skeleton.js"].decode("utf-8").startswith("window.LASTRO_GRAPH = {")
     script = files["assets/graph.js"].decode("utf-8")
@@ -231,3 +231,48 @@ def test_cli_writes_the_demo_in_either_language(tmp_path: Path, capsys) -> None:
     assert main(["graph", "--demo", "notebook", "--lang", "pt", "--out", str(tmp_path / "pt")]) == 0
     assert '<html lang="pt-BR">' in (tmp_path / "pt" / "index.html").read_text(encoding="utf-8")
     assert '<html lang="en">' in (tmp_path / "en" / "index.html").read_text(encoding="utf-8")
+
+
+# --- the calm page (owner's review, 07/12) ---------------------------------------
+
+
+def test_queue_items_sit_outside_everything_the_map_shows(demo) -> None:
+    nodes = everything(demo)
+    queue = [math.hypot(n["x"], n["y"]) for n in nodes if n["type"] == "Resolution"]
+    rest = [math.hypot(n["x"], n["y"]) + n["size"] for n in nodes if n["type"] != "Resolution"]
+    assert queue and min(queue) > max(rest)  # off the frame: the page marks them on their notes instead
+
+
+def test_slices_get_names_a_person_reads(demo, tmp_path: Path) -> None:
+    from lastro.graphview.export import readable, sector_names
+
+    assert readable("global", "pt") == "Regras globais" and readable("memory-feedback", "en") == "Memory: how to work"
+    assert readable("00-index", "pt") == "Índice" and readable("mobile-app", "pt") == "Mobile app"
+    names = sector_names(*demo, "pt", {"billing": "Cobrança"})
+    assert names["billing"] == "Cobrança" and names["global"] == "Regras globais"
+    assert set(names) == {n["sector"] for n in everything(demo)}
+    given = tmp_path / "names.json"
+    given.write_text(json.dumps({"billing": "Cobrança"}), encoding="utf-8")
+    assert main(["graph", "--demo", "notebook", "--lang", "pt", "--sector-names", str(given), "--out", str(tmp_path / "page")]) == 0
+    text = (tmp_path / "page" / "data" / "sectors.js").read_text(encoding="utf-8")
+    assert text.startswith("window.LASTRO_SECTORS = {") and '"billing":"Cobrança"' in text
+
+
+def test_bad_slice_names_are_refused(tmp_path: Path) -> None:
+    given = tmp_path / "names.json"
+    given.write_text(json.dumps({"billing": 3}), encoding="utf-8")
+    assert main(["graph", "--demo", "notebook", "--sector-names", str(given), "--out", str(tmp_path / "page")]) == 1
+    assert not (tmp_path / "page").exists()
+
+
+def test_the_page_opens_calm_and_keeps_its_motion(demo, tmp_path: Path) -> None:
+    write_graph(*demo, tmp_path / "page")
+    script = (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8")
+    style = (tmp_path / "page" / "assets" / "graph.css").read_text(encoding="utf-8")
+    # no line and no file until a question or a click asks for them
+    assert "allLinks: false, context: false" in script
+    assert "if (isQueue(i)) return false;" in script and 'type: "PAIR"' in script
+    # the alert colour is a ring on the note, by the queue's priority
+    assert "NPR[i] !== rank" in script and "PRIO_RANK" in script
+    # motion is always on: the owner asked for it explicitly
+    assert "prefers-reduced-motion" not in script and "prefers-reduced-motion" not in style

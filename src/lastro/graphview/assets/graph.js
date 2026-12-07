@@ -30,11 +30,13 @@
       modes: { always: "Always read", on_task: "Read for a task", on_demand: "Only when asked", unreached: "No agent reaches it", none: "Not set" },
       states: { all: "Everything", holds: "Holds now", out: "No longer holds", conflict: "In conflict", stale: "Out of date", behind: "Left behind" },
       everyAgent: "Every agent",
-      moreFilters: "More filters",
-      parts: { notes: [" note", " notes"], conflicts: [" conflict", " conflicts"], waiting: [" waiting for you", " waiting for you"] },
-      legend: { lead: "Closer to the centre", leadRest: " = more authority. Laws sit in the middle, research at the edge, and each slice is one subject.",
-        size: "Bigger: weighs more", ring: "Outline: always read",
-        conflict: "Red line: the two disagree", replaced: "Dashed line: replaced", faded: "Faded: no longer holds", pending: "Waits for your decision" },
+      moreFilters: "More filters", showContext: "Show files and agents",
+      parts: { notes: [" note", " notes"], conflicts: [" conflict", " conflicts"], waiting: [" waiting for you", " waiting for you"], blocking: [" blocking", " blocking"] },
+      legend: { lead: "Closer to the centre", leadRest: " = more authority.", order: "From the centre out", each: "Each slice is one subject.",
+        size: "Bigger: weighs more", ring: "Outline: always read", blocking: "Red ring: blocks you, decide first", important: "Amber ring: important, waits for you",
+        conflict: "Red line: the two disagree", replaced: "Dashed line: replaced", faded: "Faded: no longer holds", pending: "Waits for your decision",
+        context: "Files and agents stay hidden until a question or a click needs them." },
+      inQueue: "In the queue", pairedIn: "in the queue with",
       weightOf: function (n) { return "weight " + n; },
       whyWeighs: function (n) { return "Why it weighs " + n; },
       quote: "In the source", where: "File", line: "line", date: "Date", decidedBy: "Decided by", readBy: "Read by", subject: "Subject",
@@ -56,7 +58,7 @@
       noData: "The map data did not load (data/skeleton.js). Run lastro graph again to write this folder.",
       noCanvas: "This browser cannot draw the map.",
       canvasLabel: function (n) { return "Map of " + n + " notes. Use the search box, the questions on the left or the queue to reach a note with the keyboard."; },
-      none: "none", noMatch: "Nothing found"
+      none: "none", noMatch: "Nothing found", tipOpen: "click to see why"
     },
     pt: {
       filters: "Filtros", search: "Buscar no mapa", searchPh: "Busque uma anotação, arquivo ou assunto",
@@ -77,11 +79,13 @@
       modes: { always: "Sempre lida", on_task: "Lida por tarefa", on_demand: "Só quando pedem", unreached: "Nenhum agente chega", none: "Sem modo" },
       states: { all: "Tudo", holds: "Vale agora", out: "Não vale mais", conflict: "Em conflito", stale: "Vencido", behind: "Ficou para trás" },
       everyAgent: "Todos os agentes",
-      moreFilters: "Mais filtros",
-      parts: { notes: [" anotação", " anotações"], conflicts: [" conflito", " conflitos"], waiting: [" esperando você", " esperando você"] },
-      legend: { lead: "Mais perto do centro", leadRest: " = manda mais. As leis ficam no meio, as pesquisas na borda, e cada fatia é um assunto.",
-        size: "Maior: pesa mais", ring: "Contorno: sempre lida",
-        conflict: "Linha vermelha: as duas discordam", replaced: "Linha tracejada: substituída", faded: "Apagada: não vale mais", pending: "Espera a sua decisão" },
+      moreFilters: "Mais filtros", showContext: "Mostrar arquivos e agentes",
+      parts: { notes: [" anotação", " anotações"], conflicts: [" conflito", " conflitos"], waiting: [" esperando você", " esperando você"], blocking: [" bloqueante", " bloqueantes"] },
+      legend: { lead: "Mais perto do centro", leadRest: " = manda mais.", order: "Do centro para fora", each: "Cada fatia é um assunto.",
+        size: "Maior: pesa mais", ring: "Contorno: sempre lida", blocking: "Anel vermelho: trava você, decida primeiro", important: "Anel âmbar: importante, espera você",
+        conflict: "Linha vermelha: as duas discordam", replaced: "Linha tracejada: substituída", faded: "Apagada: não vale mais", pending: "Espera a sua decisão",
+        context: "Arquivos e agentes ficam escondidos até uma pergunta ou um clique precisar deles." },
+      inQueue: "Na fila", pairedIn: "na fila com",
       weightOf: function (n) { return "peso " + n; },
       whyWeighs: function (n) { return "Por que pesa " + n; },
       quote: "Na fonte", where: "Arquivo", line: "linha", date: "Data", decidedBy: "Quem decidiu", readBy: "Quem lê", subject: "Assunto",
@@ -103,7 +107,7 @@
       noData: "Os dados do mapa não carregaram (data/skeleton.js). Rode lastro graph de novo para escrever esta pasta.",
       noCanvas: "Este navegador não consegue desenhar o mapa.",
       canvasLabel: function (n) { return "Mapa de " + n + " anotações. Use a busca, as perguntas à esquerda ou a fila para chegar a uma anotação pelo teclado."; },
-      none: "nenhum", noMatch: "Nada encontrado"
+      none: "nenhum", noMatch: "Nada encontrado", tipOpen: "clique para ver o porquê"
     }
   };
 
@@ -128,6 +132,7 @@
 
   var FLAG = { always_read: 1, conflict: 2, stale: 4, out_of_force: 8, pending: 16, global: 32, heavy: 64 };
   var CATS = ["rule", "decision", "state", "memory", "reference", "source", "agent", "resolution"];
+  var NOTE_CATS = ["rule", "decision", "state", "memory", "reference"];
   var CAT_OF_TYPE = { Rule: "rule", Decision: "decision", State: "state", Memory: "memory", Reference: "reference", Group: "reference",
     Source: "source", Agent: "agent", Resolution: "resolution" };
   var SHAPE_OF_TYPE = { Source: 1, Resolution: 2, Agent: 3, Group: 4 };
@@ -219,6 +224,30 @@
   var V0, VS, E0, ESS, ENT, PING, ANG;
   var animUntil = 0, entranceEnd = 0, edgesIn = { at: 0, len: 0 }, labelsAt = 0, selT = -1, entryT0 = 0;
   var ES, EE, EST, adjStart, adjList;
+  // ETY: what an edge is (EDGE_TYPE); EQ: for a pair line, the queue item it comes from.
+  // NPR: what a note asks of the person (0 nothing, 1 waits, 2 important, 3 blocking); NPROB: it is in a disagreement
+  var ETY, EQ, NPR, NPROB;
+  var EDGE_TYPE = { LOADS: 1, PAIR: 2, CONFLICTS_WITH: 3, SUPERSEDES: 4, ABOUT: 5, MENTIONED_IN: 6 };
+  var PRIO_RANK = { can_wait: 1, important: 2, blocking: 3 };
+  function isContext(i) { var t = nodes[i].type; return t === "Source" || t === "Agent"; }
+  function isQueue(i) { return nodes[i].type === "Resolution"; }
+  var EDGE_STYLES = 7;
+  function edgeStyleOf(e) {
+    if (ETY[e] !== 2) return EST[e];
+    var rank = EQ[e] >= 0 ? NPR[EQ[e]] : 1;
+    return rank >= 3 ? 4 : rank === 2 ? 5 : 6;
+  }
+  // which lines the question being asked is about; none when nothing is asked
+  function edgeMode() {
+    if (activePreset === "always") return "loads";
+    if (activePreset === "conflict" || activePreset === "pending" || filters.state === "conflict" || filters.pending) return "problems";
+    if (activePreset === "behind" || filters.state === "behind" || filters.state === "out") return "behind";
+    return "none";
+  }
+  function edgeInMode(e, mode) {
+    var ty = ETY[e];
+    return mode === "loads" ? ty === 1 : mode === "problems" ? ty === 2 || ty === 3 : mode === "behind" ? ty === 4 : false;
+  }
   var styles = [], styleIndex = new Map();
   var maxSize = 1, grid = new Map(), CELL = 32;
   var ringStats = [], sectors = [], rOuterNotes = 0, rFit = 1;
@@ -272,14 +301,18 @@
       var g = nodes[i].group;
       HIDE[i] = groupNode.has(g) && nodes[i].type !== "Group" && !openGroups.has(g) ? 1 : 0;
     }
-    ES = new Int32Array(E); EE = new Int32Array(E); EST = new Uint8Array(E);
+    ES = new Int32Array(E); EE = new Int32Array(E); EST = new Uint8Array(E); ETY = new Uint8Array(E); EQ = new Int32Array(E).fill(-1);
+    NPR = new Uint8Array(N); NPROB = new Uint8Array(N);
     var degree = new Int32Array(N + 1), kept = 0;
     for (var e = 0; e < E; e++) {
       var s = byId.get(edges[e].source), t = byId.get(edges[e].target);
       if (s === undefined || t === undefined) { ES[e] = -1; continue; }
       ES[e] = s; EE[e] = t; EST[e] = EDGE_STATE[edges[e].state] || 0;
+      ETY[e] = EDGE_TYPE[edges[e].type] || 0;
+      if (edges[e].queue && byId.has(edges[e].queue)) EQ[e] = byId.get(edges[e].queue);
       degree[s]++; degree[t]++; kept++;
     }
+    for (i = 0; i < N; i++) if (FL[i] & FLAG.pending) NPR[i] = 1; // waits; its priority comes with the queue's detail
     adjStart = new Int32Array(N + 1);
     for (i = 0; i < N; i++) adjStart[i + 1] = adjStart[i] + degree[i];
     adjList = new Int32Array(adjStart[N]);
@@ -305,7 +338,8 @@
     var sec = new Map();
     rOuterNotes = 0; rFit = 1;
     for (var i = 0; i < N; i++) {
-      if (HIDE[i]) continue;
+      // the map's frame is what is on it: queue items never, files and agents only when shown
+      if (HIDE[i] || isQueue(i) || (isContext(i) && !filters.context)) continue;
       var d = Math.hypot(X[i], Y[i]);
       var st = ringStats[RING[i]] || (ringStats[RING[i]] = { lo: Infinity, hi: 0 });
       st.lo = Math.min(st.lo, d - R[i]); st.hi = Math.max(st.hi, d + R[i]);
@@ -416,7 +450,7 @@
     // one clock for everything: the springs were started with performance.now(),
     // and some browsers (headless ones with virtual time) stamp frames on another base
     var now = performance.now();
-    var dt = lastT ? Math.min(64, now - lastT) : 16;
+    var dt = lastT ? Math.min(1000, now - lastT) : 16; // the springs take the real time that passed, in 8 ms steps
     lastT = now;
     var ts = now / 1000;
     var moving = stepCamera(dt);
@@ -501,18 +535,19 @@
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    drawRingNames(cx, cy, k, ts);
+    ringBoxes.length = 0;
 
     // edges, in buckets of state and opacity; at the opening they draw in after the rings
     var focus = focusActive(), showAll = filters.allLinks;
     var drawIn = ts < edgesIn.at + edgesIn.len ? easeOut(ramp(ts, edgesIn.at, edgesIn.len)) : 1;
-    var counts = new Int32Array(4 * 6);
+    var NS = EDGE_STYLES, counts = new Int32Array(NS * 6), mode = edgeMode();
     for (var e = 0; e < E; e++) {
       edgeBucket[e] = -1;
       var s = ES[e];
       if (s < 0 || drawIn <= 0) continue;
-      var t = EE[e], state = EST[e];
-      if (state === 0 && !showAll) continue;
+      var t = EE[e], state = edgeStyleOf(e);
+      // calm by default: a line is drawn only when the question asked is about it
+      if (!showAll && !edgeInMode(e, mode)) continue;
       if (s === selected || t === selected) continue; // drawn on their own, growing out of the note
       var vis = Math.min(VC[s], VC[t]);
       if (vis < 0.02) continue;
@@ -524,18 +559,21 @@
       edgeBucket[e] = state * 6 + level;
       counts[state * 6 + level]++;
     }
-    var starts = new Int32Array(24), acc = 0;
-    for (var b = 0; b < 24; b++) { starts[b] = acc; acc += counts[b]; }
+    var starts = new Int32Array(NS * 6), acc = 0;
+    for (var b = 0; b < NS * 6; b++) { starts[b] = acc; acc += counts[b]; }
     var put = starts.slice();
     for (e = 0; e < E; e++) if (edgeBucket[e] >= 0) edgeOrder[put[edgeBucket[e]]++] = e;
     var edgeStyle = [
-      [colors.edge, 1, null, 0.32],
-      [colors.conflict, 2.2, null, 0.95],
-      [colors.ink2, 1.5, [5, 4], 0.85],
-      [colors.pending, 1.6, [1.5, 3.5], 0.95]
+      [colors.edge, 1, null, 0.4],                // a plain link
+      [colors.conflict, 2.2, null, 0.95],         // two notes that disagree
+      [colors.ink2, 1.5, [5, 4], 0.85],           // replaced
+      [colors.pending, 1.4, [1.5, 3.5], 0.9],     // may be a problem
+      [colors.conflict, 2.2, null, 0.95],         // a queue pair that blocks
+      [colors.pending, 2, null, 0.95],            // a queue pair that matters
+      [colors.ink2, 1.2, [3, 3], 0.7]             // a queue pair that can wait
     ];
     ctx.lineCap = "round";
-    for (b = 0; b < 24; b++) {
+    for (b = 0; b < NS * 6; b++) {
       if (!counts[b]) continue;
       var es = edgeStyle[Math.floor(b / 6)];
       ctx.strokeStyle = es[0]; ctx.lineWidth = es[1]; ctx.setLineDash(es[2] || []);
@@ -559,8 +597,8 @@
         if (VC[other] < 0.3) continue;
         var grown = easeOut(ramp(ts, linkStart(j - adjStart[selected]), 0.26));
         if (grown <= 0) continue;
-        var es2 = edgeStyle[EST[e]];
-        ctx.strokeStyle = EST[e] === 0 ? colors.ink2 : es2[0];
+        var si = edgeStyleOf(e), es2 = edgeStyle[si];
+        ctx.strokeStyle = si === 0 ? colors.ink2 : es2[0];
         ctx.lineWidth = es2[1] + 0.4; ctx.setLineDash(es2[2] || []); ctx.globalAlpha = 0.9 * Math.min(VC[selected], VC[other]);
         ctx.beginPath();
         ctx.moveTo(sxs, sys);
@@ -612,7 +650,7 @@
       ctx.fill();
     }
 
-    // marks on top: always-read outline, conflict dot, open-group dash
+    // marks on top: always-read outline, alert ring, open-group dash
     ctx.globalAlpha = 1;
     ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.3;
     ctx.beginPath();
@@ -625,13 +663,19 @@
       }
     }
     ctx.stroke();
-    for (j = 0; j < acc; j++) {
-      i = nodeOrder[j];
-      if ((FL[i] & FLAG.conflict) && AL[i] > 0.55 && SR[i] >= 3) {
-        var dr = Math.max(2.2, SR[i] * 0.34), dx = SX[i] + SR[i] * 0.72, dy = SY[i] - SR[i] * 0.72;
-        ctx.fillStyle = colors.surface; ctx.beginPath(); ctx.arc(dx, dy, dr + 1.3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = colors.conflict; ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+    // what needs the person: one ring in the alert colour, on the note itself.
+    // Red blocks, amber matters; what can wait stays quiet (the queue lists it)
+    for (var rank = 3; rank >= 2; rank--) {
+      ctx.strokeStyle = rank === 3 ? colors.conflict : colors.pending;
+      ctx.lineWidth = rank === 3 ? 2.4 : 2;
+      ctx.beginPath();
+      for (j = 0; j < acc; j++) {
+        i = nodeOrder[j];
+        if (NPR[i] !== rank || AL[i] < 0.3) continue;
+        var ar = SR[i] + ((FL[i] & FLAG.always_read) ? 4.6 : 3);
+        ctx.moveTo(SX[i] + ar, SY[i]); ctx.arc(SX[i], SY[i], ar, 0, Math.PI * 2);
       }
+      ctx.stroke();
     }
     groupNode.forEach(function (gi, name) {
       if (AL[gi] < 0.2) return;
@@ -679,53 +723,9 @@
     octx.globalAlpha = 1;
   }
 
-  function arcText(text, cx, cy, radius, size) {
-    ctx.font = "650 " + size + "px " + FONT;
-    var spacing = size * 0.16, widths = [], total = 0;
-    for (var c = 0; c < text.length; c++) { var w = ctx.measureText(text[c]).width + spacing; widths.push(w); total += w; }
-    total -= spacing;
-    if (total / radius > Math.PI * 0.9) return;
-    ringBoxes.push(cx - total / 2 - 4, cy - radius - size, total + 8, size * 2); // labels keep off it
-    var angle = -total / radius / 2;
-    for (c = 0; c < text.length; c++) {
-      var a = angle + (widths[c] - spacing) / 2 / radius;
-      ctx.save();
-      ctx.translate(cx + radius * Math.sin(a), cy - radius * Math.cos(a));
-      ctx.rotate(a);
-      ctx.fillText(text[c], 0, 0);
-      ctx.restore();
-      angle += widths[c] / radius;
-    }
-  }
-
+  // Ring names are not written on the map: the legend reads it from the centre out, and the
+  // gaps between the bands stay empty. Nothing keeps labels off them any more.
   var ringBoxes = [];
-  function drawRingNames(cx, cy, k, ts) {
-    ringBoxes.length = 0;
-    ctx.fillStyle = colors.ink2; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    var prevHi = 0, quiet = focusActive() ? 0.45 : 1; // the context steps back while a note is in focus
-    for (var r = 0; r < ringStats.length; r++) {
-      var st = ringStats[r];
-      if (!st) continue;
-      var name = (T.rings[r] || "").toUpperCase();
-      ctx.globalAlpha = quiet * (ts < entranceEnd ? ramp(ts, entryT0 + ENTRY.first + r * ENTRY.ringStep + 0.18, 0.3) : 1);
-      if (r === 0 && prevHi === 0) {
-        if (quiet < 1) { prevHi = st.hi; continue; } // the centre is left to the note in focus
-        var room = Math.max(0, st.lo - BAND_PAD) * k;
-        var fs = Math.min(12, room * 0.42);
-        if (fs >= 7.5) {
-          ctx.font = "650 " + fs.toFixed(1) + "px " + FONT;
-          var cw = ctx.measureText(name).width;
-          if (cw < room * 1.8) { ctx.fillText(name, cx, cy); ringBoxes.push(cx - cw / 2 - 3, cy - fs, cw + 6, fs * 2); }
-        }
-      } else {
-        var gap = (st.lo - BAND_PAD - (prevHi + BAND_PAD)) * k;
-        var size = Math.min(11.5, gap * 0.62);
-        if (size >= 7.5) arcText(name, cx, cy, ((prevHi + BAND_PAD) + (st.lo - BAND_PAD)) / 2 * k, size);
-      }
-      prevHi = st.hi;
-    }
-    ctx.globalAlpha = 1;
-  }
 
   // Labels go only where they fit: never over another label, a node, a ring
   // name or the zoom buttons. A grid of screen cells keeps this cheap.
@@ -772,7 +772,7 @@
       ctx.globalAlpha = namesIn * (focus ? 0.5 : 1);
       var rad = (rOuterNotes + 16) * k;
       sectors.forEach(function (s) {
-        var text = s.name, w = ctx.measureText(text).width;
+        var text = sectorName(s.name), w = ctx.measureText(text).width;
         var sx = cx + Math.sin(s.mid) * rad, sy = cy - Math.cos(s.mid) * rad;
         var side = Math.sin(s.mid), x = side > 0.2 ? sx : side < -0.2 ? sx - w : sx - w / 2;
         var y = Math.cos(s.mid) > 0.6 ? sy - 9 : Math.cos(s.mid) < -0.6 ? sy + 9 : sy;
@@ -806,7 +806,8 @@
       if (labelled[n] === labelPass) return; // a neighbour linked twice is still named once
       labelled[n] = labelPass;
       if (AL[n] < (force ? 0.2 : 0.62) || nodeBucket[n] < 0) return;
-      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : 4;
+      // at the opening only the laws are named; the rest get their names as the eye comes closer
+      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : RING[n] === 0 ? 4.5 : 8;
       if (SR[n] < minR) return;
       var font = RING[n] === 0 || nodes[n].type === "Group" ? strong : plain;
       if (font !== current) { ctx.font = font; current = font; }
@@ -829,22 +830,24 @@
   }
 
   // --- filters ---------------------------------------------------------------
-  var filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: true };
+  var filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: false, context: false };
   var activePreset = "all";
 
   function passes(i) {
     var n = nodes[i], f = FL[i];
+    if (isQueue(i)) return false; // an open question is a mark on the notes it is about, not a node of its own
+    if (isContext(i) && !filters.context) return false; // files and agents are context, shown when asked for
     if (filters.cats && !filters.cats.has(catOf(n))) return false;
-    if (filters.modes && !filters.modes.has(n.read_mode || "none")) return false;
+    if (filters.modes && !filters.modes.has(n.read_mode || "none") && !(isContext(i) && n.type === "Agent")) return false;
     if (filters.agent && !(n.type === "Agent" ? n.label === filters.agent : (n.agents || []).indexOf(filters.agent) >= 0)) return false;
     if ((n.weight || 0) < filters.minWeight && n.type !== "Agent" && n.type !== "Group") return false;
-    if (filters.pending && !(f & FLAG.pending)) return false;
+    if (filters.pending && !NPR[i]) return false;
     var out = (f & FLAG.out_of_force) || OUT_STATUS[n.status];
     switch (filters.state) {
       case "holds": return !FADED[i];
       case "out": return !!out;
       case "stale": return !!(f & FLAG.stale);
-      case "conflict": return !!(f & FLAG.conflict);
+      case "conflict": return !!(f & FLAG.conflict) || !!NPROB[i];
       case "behind": return !!FADED[i];
     }
     return true;
@@ -853,20 +856,28 @@
   // A filter answers in a wave from the centre out, the order the map is read in:
   // what leaves goes at once, what arrives comes ring after ring (and, with
   // `sweep`, round the ring from the top, as when a closed group opens).
+  // The note in focus brings its neighbours along, whatever the filter hides.
   function applyFilters(sweep) {
-    var count = 0, total = 0, ts = clock();
+    var count = 0, total = 0, ts = clock(), near = new Uint8Array(N);
+    if (selected >= 0) {
+      near[selected] = 1;
+      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) {
+        var other = ES[adjList[j]] === selected ? EE[adjList[j]] : ES[adjList[j]];
+        if (!isQueue(other)) near[other] = 1;
+      }
+    }
     for (var i = 0; i < N; i++) {
       var g = nodes[i].group;
       HIDE[i] = groupNode.has(g) && nodes[i].type !== "Group" && !openGroups.has(g) ? 1 : 0;
-      var ok = !HIDE[i] && passes(i);
+      var ok = !HIDE[i] && (near[i] || passes(i));
       var target = ok ? 1 : 0;
       if (target !== VT[i]) {
         V0[i] = crit(V0[i], VT[i], ts - VS[i], W_FAST);
         VT[i] = target;
-        VS[i] = ts + (target ? RING[i] * 0.035 + ANG[i] * (sweep || 0.06) : 0);
+        VS[i] = ts + (target ? Math.min(RING[i], 6) * 0.035 + ANG[i] * (sweep || 0.06) : 0);
         schedule(VS[i] + 0.62);
       }
-      if (!HIDE[i]) { total++; if (ok) count++; }
+      if (!HIDE[i] && !isQueue(i) && (!isContext(i) || filters.context)) { total++; if (ok) count++; }
     }
     if (selected >= 0 && !VT[selected]) clearSelection();
     else setEmphasis();
@@ -897,11 +908,17 @@
   // when the link to the n-th neighbour starts growing, after the camera has set off
   function linkStart(order) { return selT + 0.12 + Math.min(order, 10) * 0.035; }
   var pingUntil = 0;
+  // when a question changes, its lines draw themselves in, a moment after the rest has faded
+  function linesAnswer() { var ts = clock(); edgesIn = { at: ts + 0.18, len: 0.5 }; schedule(ts + 0.75); }
   function ping(i, at) { PING[i] = at; if (at + 0.8 > pingUntil) pingUntil = at + 0.8; schedule(at + 0.8); }
 
   function setPreset(name) {
     activePreset = name;
-    filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: filters.allLinks };
+    var hadContext = filters.context;
+    filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: filters.allLinks,
+      context: name === "always" }; // "what is always read?" is the one question about files and agents
+    if (selected >= 0 && name !== "heaviest") clearSelection();
+    linesAnswer();
     if (name === "holds") filters.state = "holds";
     if (name === "always") filters.modes = new Set(["always"]);
     if (name === "conflict") filters.state = "conflict";
@@ -910,6 +927,7 @@
     if (name === "heaviest") filters.cats = new Set(["rule"]);
     syncControls();
     applyFilters();
+    if (hadContext !== filters.context && name !== "all") fit(); // the frame follows what is on the map
     if (name === "heaviest") {
       var best = -1;
       for (var i = 0; i < N; i++) {
@@ -917,7 +935,7 @@
         if (best < 0 || (nodes[i].weight || 0) > (nodes[best].weight || 0)) best = i;
       }
       if (best >= 0) select(best, { focus: true });
-    } else if (name === "pending") openQueue();
+    } else if (name === "pending") { openQueue(); fit(); } // the map steps aside for the queue
     else if (name === "all") { clearSelection(); fit(); }
   }
 
@@ -934,7 +952,7 @@
         on: { click: function () { setPreset(p[0]); } } }, [h("span", { html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + PRESET_ICONS[p[0]] + "</svg>" }), p[1]]));
     });
     var kinds = $("f-kinds");
-    CATS.concat(["other"]).forEach(function (c) {
+    NOTE_CATS.concat(["other"]).forEach(function (c) { // files, agents and the queue have their own switches
       if (!catCounts[c]) return;
       kinds.appendChild(h("label", { class: "chip" }, [
         h("input", { type: "checkbox", value: c, checked: true, on: { change: readControls } }),
@@ -965,11 +983,12 @@
     $("f-weight").max = String(maxW);
     $("f-weight").addEventListener("input", readControls);
     $("f-pending").addEventListener("change", readControls);
+    $("f-context").addEventListener("change", function () { readControls(); fit(); });
     filters.allLinks = false; // only the links that mean something, until asked: no hairball
     $("f-edges").checked = filters.allLinks;
     $("f-edges").addEventListener("change", function () {
       filters.allLinks = $("f-edges").checked;
-      if (filters.allLinks) { var ts = clock(); edgesIn = { at: ts, len: 0.35 }; schedule(ts + 0.4); } // the links draw in, not pop
+      if (filters.allLinks) linesAnswer(); // the links draw in, not pop
       kick();
     });
   }
@@ -989,7 +1008,9 @@
     filters.state = $("f-state").value;
     filters.minWeight = +$("f-weight").value;
     filters.pending = $("f-pending").checked;
+    filters.context = $("f-context").checked;
     $("f-weight-out").textContent = String(filters.minWeight);
+    linesAnswer();
     activePreset = null;
     doc.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
     applyFilters();
@@ -1003,6 +1024,7 @@
     $("f-weight").value = String(filters.minWeight);
     $("f-weight-out").textContent = String(filters.minWeight);
     $("f-pending").checked = filters.pending;
+    $("f-context").checked = filters.context;
     doc.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-preset") === activePreset ? "true" : "false"); });
   }
 
@@ -1010,17 +1032,26 @@
     var legend = $("legend");
     // the one sentence that unlocks the map comes first, its key words in weight
     legend.appendChild(h("li", { class: "lead" }, [h("b", { text: T.legend.lead }), T.legend.leadRest]));
-    var kinds = h("li", { class: "kinds" });
-    kinds.style.display = "grid";
-    CATS.forEach(function (c) { if (catCounts[c]) kinds.appendChild(h("span", null, [dot(c), T.cat[c]])); });
-    legend.appendChild(kinds);
+    // the rings, read from the centre out, as one line: the map writes no ring names of its own
+    var order = h("li", { class: "order" }, [h("span", { class: "order-label", text: T.legend.order })]);
+    var steps = h("span", { class: "steps" });
+    NOTE_CATS.forEach(function (c, k) {
+      if (!catCounts[c]) return;
+      if (steps.childNodes.length) steps.appendChild(h("span", { class: "arrow", "aria-hidden": "true", text: "\u203a" }));
+      steps.appendChild(h("span", { class: "step" + (k === 0 ? " first" : "") }, [dot(c, k === 0 ? "big" : ""), T.cat[c]]));
+    });
+    order.appendChild(steps);
+    legend.appendChild(order);
+    legend.appendChild(h("li", { class: "note", text: T.legend.each }));
     var row = function (glyph, text) { legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, glyph), text])); };
     row([h("span", { class: "dot small", style: "background: var(--ink-3)" }), h("span", { class: "dot big", style: "background: var(--ink-3); margin-left: 3px" })], T.legend.size);
+    if (nodes.some(function (n) { return n.type === "Resolution"; })) {
+      row([h("span", { class: "dot alert blocking" })], T.legend.blocking);
+      row([h("span", { class: "dot alert important" })], T.legend.important);
+    }
     row([h("span", { class: "dot ringed", style: "background: var(--ink-3)" })], T.legend.ring);
-    row([h("span", { class: "stroke" })], T.legend.conflict);
-    row([h("span", { class: "stroke dashed" })], T.legend.replaced);
     row([h("span", { class: "dot faded", style: "background: var(--ink-2)" })], T.legend.faded);
-    if (catCounts.resolution) row([dot("resolution")], T.legend.pending);
+    legend.appendChild(h("li", { class: "note", text: T.legend.context }));
   }
 
   // --- selection, panel and details ----------------------------------------
@@ -1071,6 +1102,7 @@
       var reach = linkStart(j - adjStart[i]) + 0.2;
       if (!delays.has(other)) { delays.set(other, reach - selT); ping(other, reach); }
     }
+    applyFilters(); // its neighbours come onto the map, files included
     setEmphasis(delays);
     fromQueue = !!opts.fromQueue;
     renderPanel(i);
@@ -1086,7 +1118,7 @@
     if (selected < 0 && !$("panel").hasAttribute("data-open")) return;
     selected = -1;
     if ($("panel").hasAttribute("data-open")) openPanel(null);
-    setEmphasis();
+    applyFilters(); // the neighbours it brought along go back
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ }
   }
 
@@ -1095,6 +1127,8 @@
     if (n.status && T.status[n.status]) parts.push(T.status[n.status]);
     if ((n.flags || []).indexOf("stale") >= 0) parts.push(T.states.stale.toLowerCase());
     if (n.weight != null && n.type !== "Group" && n.type !== "Agent") parts.push(T.weightOf(n.weight));
+    var at = byId.get(n.id);
+    if (at !== undefined && NPR[at] >= 2) parts.push(T.prio[NPR[at] === 3 ? "blocking" : "important"].toLowerCase());
     return parts.join(" · ");
   }
 
@@ -1128,13 +1162,26 @@
         holder.appendChild(h("h3", { text: T.quote }));
         holder.appendChild(h("blockquote", { class: "quote", style: "--qc: var(--c-" + catOf(n) + ")", text: det.quote }));
       }
+      // what the person has to decide about this note comes before the facts
+      var asks = queueAbout(i);
+      if (asks.length) {
+        holder.appendChild(h("h3", { text: T.inQueue + " (" + asks.length + ")" }));
+        asks.forEach(function (q) {
+          holder.appendChild(h("div", { class: "ask " + (q.priority || "") }, [
+            h("p", { class: "top" }, [h("span", { class: "prio " + (q.priority || "") }, [h("i", { "aria-hidden": "true" }), T.prio[q.priority] || ""]),
+              q.kind ? h("span", { text: " \u00b7 " + (T.qkind[q.kind] || q.kind) }) : null]),
+            h("p", { class: "proposal", text: q.proposal || "" }),
+            queueActions(q)
+          ]));
+        });
+      }
       var facts = h("dl", { class: "facts" });
       var fact = function (label, value) { if (value) { facts.appendChild(h("dt", { text: label })); facts.appendChild(h("dd", null, [value])); } };
       if (det.source) fact(T.where, h("code", { text: det.source + (det.line ? " · " + T.line + " " + det.line : "") }));
       fact(T.date, det.date);
       fact(T.decidedBy, det.decided_by);
       if (n.type !== "Agent") fact(T.readBy, (n.agents && n.agents.length ? n.agents.join(", ") : T.none) + (n.read_mode ? " · " + (T.modes[n.read_mode] || n.read_mode).toLowerCase() : ""));
-      fact(T.subject, n.sector);
+      fact(T.subject, sectorName(n.sector));
       if (facts.childNodes.length) holder.appendChild(facts);
       if (n.weight != null && n.type !== "Agent") {
         holder.appendChild(h("h3", { text: T.whyWeighs(n.weight) }));
@@ -1158,9 +1205,9 @@
     var rows = [];
     for (var j = adjStart[i]; j < adjStart[i + 1]; j++) {
       var e = adjList[j], out = ES[e] === i, other = out ? EE[e] : ES[e];
-      if (HIDE[other]) continue;
+      if (HIDE[other] || isQueue(other)) continue; // the queue items are listed above, with their actions
       var type = edges[e].type, state = EST[e];
-      var rel = state === 3 ? T.suspect : (out ? T.rel[type] : T.relIn[type]) || type.toLowerCase().replace(/_/g, " ");
+      var rel = type === "PAIR" ? T.pairedIn : state === 3 ? T.suspect : (out ? T.rel[type] : T.relIn[type]) || type.toLowerCase().replace(/_/g, " ");
       rows.push({ j: other, rel: rel, cls: state === 1 ? "conflict" : "", order: [3, 0, 1, 2][state] * 1e6 - (nodes[other].weight || 0) });
     }
     if (!rows.length) return box;
@@ -1268,12 +1315,12 @@
     entries.forEach(function (q) {
       var about = h("ul", { class: "about links" });
       (q.about || []).forEach(function (id) { if (byId.has(id)) about.appendChild(nodeButton(byId.get(id), null)); });
-      var self = byId.get(q.id);
+      // the item is not on the map: it lives on the notes it is about, so a click goes to the first of them
+      var self = (q.about || []).map(function (id) { return byId.get(id); }).filter(function (x) { return x !== undefined; })[0];
       list.appendChild(h("li", null, [
         h("div", { class: "top" }, [
           h("span", { class: "prio " + (q.priority || ""), text: "" }, [h("i", { "aria-hidden": "true" }), T.prio[q.priority] || ""]),
-          q.kind ? h("span", { text: "· " + (T.qkind[q.kind] || q.kind) }) : null,
-          h("span", { text: "· " + q.id })
+          q.kind ? h("span", { text: "· " + (T.qkind[q.kind] || q.kind) }) : null
         ]),
         self !== undefined ? h("p", { class: "proposal" }, [h("button", { class: "link", type: "button", style: "color: inherit; text-decoration: none; text-align: left; font: inherit",
           text: q.proposal || nodes[self].label, on: { click: function () { select(self, { keyboard: true, fromQueue: true }); } } })]) : h("p", { class: "proposal", text: q.proposal || q.id }),
@@ -1445,9 +1492,10 @@
     var n = nodes[i];
     tip.replaceChildren(h("b", { text: n.label }), h("span", { text: n.type === "Group" ? T.groupHint : statusText(n) }));
     tip.hidden = false;
-    var x = p.x + 14, y = p.y + 14, w = tip.offsetWidth, hh = tip.offsetHeight;
-    if (x + w > W - 8) x = p.x - w - 14;
-    if (y + hh > H - 8) y = p.y - hh - 14;
+    // small and just above the pointer, so the notes around stay in sight
+    var x = p.x + 12, y = p.y - tip.offsetHeight - 10, w = tip.offsetWidth;
+    if (x + w > W - 8) x = p.x - w - 12;
+    if (y < 6) y = p.y + 16;
     tip.style.left = x + "px"; tip.style.top = y + "px";
   }
   function hideTip() { tip.hidden = true; }
@@ -1494,52 +1542,115 @@
   });
   window.addEventListener("hashchange", fromHash);
   function fromHash() {
+    var ask = /^#ask=([a-z]+)$/.exec(location.hash || ""); // a link to a question: #ask=pending
+    if (ask && PRESET_ICONS[ask[1]]) { setPreset(ask[1]); return; }
     var m = /^#node=(.+)$/.exec(location.hash || "");
     if (!m) return;
     var i = byId.get(decodeURIComponent(m[1]));
     if (i !== undefined && i !== selected) select(i, { focus: true });
   }
 
+  // --- slices, the queue on the notes, the sentence at the top -------------------
+  var SECTOR_NAMES = window.LASTRO_SECTORS || {};
+  function sectorName(key) { return SECTOR_NAMES[key] || key; }
+  function noteCount() {
+    var n = 0;
+    nodes.forEach(function (x) { if (x.type === "Group") n += x.weight || 0; else if (NOTE_CATS.indexOf(catOf(x)) >= 0 && x.type !== "Group") n++; });
+    return n;
+  }
+  function queueAbout(i) {
+    var near = {};
+    for (var j = adjStart[i]; j < adjStart[i + 1]; j++) {
+      var e = adjList[j], other = ES[e] === i ? EE[e] : ES[e];
+      if (isQueue(other)) near[nodes[other].id] = 1;
+    }
+    return queueEntries().filter(function (q) { return near[q.id] || (q.about || []).indexOf(nodes[i].id) >= 0; });
+  }
+  var PROBLEM_KINDS = { conflict: 1, duplicate: 1, newer_memory: 1 };
+  // the priority of each queue item lands on the notes it is about, as the ring they wear
+  function applyQueue() {
+    queueEntries().forEach(function (q) {
+      var r = byId.get(q.id), rank = PRIO_RANK[q.priority] || 1;
+      var ends = (q.about || []).map(function (id) { return byId.get(id); }).filter(function (x) { return x !== undefined; });
+      if (r !== undefined) {
+        NPR[r] = Math.max(NPR[r], rank);
+        for (var j = adjStart[r]; j < adjStart[r + 1]; j++) { var e = adjList[j]; ends.push(ES[e] === r ? EE[e] : ES[e]); }
+      }
+      ends.forEach(function (a) {
+        if (a === r) return;
+        NPR[a] = Math.max(NPR[a], rank);
+        if (PROBLEM_KINDS[q.kind]) NPROB[a] = 1;
+      });
+    });
+    summarise();
+    if (filters.pending || filters.state === "conflict") applyFilters();
+    kick();
+  }
+  function summarise() {
+    var waiting = 0, blocking = 0;
+    nodes.forEach(function (n, i) {
+      if (n.type !== "Resolution" || !((n.flags || []).indexOf("pending") >= 0 || NPR[i])) return;
+      waiting++;
+      if (NPR[i] === 3) blocking++;
+    });
+    // the numbers are the words that matter in the sentence: they carry the weight
+    var part = function (n, key) { return [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]; };
+    var summary = $("summary");
+    summary.replaceChildren.apply(summary, part(noteCount(), "notes"));
+    if (waiting) summary.append.apply(summary, [" \u00b7 "].concat(part(waiting, "waiting")));
+    if (blocking) summary.append(" \u00b7 ", h("span", { class: "warn" }, part(blocking, "blocking")));
+    $("queue-count").textContent = String(waiting);
+  }
+
   // --- start -----------------------------------------------------------------
   nodes = G.nodes.slice();
   edges = G.edges.slice();
+  // A queue item is not drawn: it becomes a line between the notes it is about
+  // (shown only when a question or a click asks for it) and a ring on each of them.
+  (function pairLines() {
+    var types = new Map(), about = new Map();
+    nodes.forEach(function (n) { types.set(n.id, n.type); });
+    edges.forEach(function (e) {
+      if (e.type !== "ABOUT" || types.get(e.source) !== "Resolution") return;
+      if (!about.has(e.source)) about.set(e.source, []);
+      about.get(e.source).push(e.target);
+    });
+    about.forEach(function (ends, rid) {
+      for (var k = 1; k < ends.length; k++) {
+        edges.push({ id: "pair:" + rid + ":" + k, source: ends[0], target: ends[k], type: "PAIR", state: "normal", queue: rid });
+      }
+    });
+  })();
   rebuild();
   for (var i0 = 0; i0 < N; i0++) { VT[i0] = V0[i0] = VC[i0] = HIDE[i0] ? 0 : 1; }
   openPanel(null);
   buildControls();
   buildLegend();
   applyFilters();
+  for (i0 = 0; i0 < N; i0++) { V0[i0] = VC[i0] = VT[i0]; VS[i0] = 0; } // the opening below does the arriving
 
-  // the opening: rings bloom from the centre out and round from the top, the
-  // conflict lines draw in once the rings stand, then the names. Frame 0 is
+  // the opening: rings bloom from the centre out and round from the top; then
+  // the names. No line is drawn until a question asks for one. Frame 0 is
   // never empty: the laws are already arriving.
   entryT0 = clock();
   var maxRing = 0;
   for (i0 = 0; i0 < N; i0++) {
-    ENT[i0] = entryT0 + ENTRY.first + RING[i0] * ENTRY.ringStep + ANG[i0] * ENTRY.sweep;
-    if (!HIDE[i0] && RING[i0] > maxRing) maxRing = RING[i0];
+    ENT[i0] = entryT0 + ENTRY.first + Math.min(RING[i0], 6) * ENTRY.ringStep + ANG[i0] * ENTRY.sweep;
+    if (VT[i0] && RING[i0] > maxRing) maxRing = Math.min(RING[i0], 6);
   }
   entranceEnd = entryT0 + ENTRY.first + maxRing * ENTRY.ringStep + ENTRY.sweep + 0.62;
   edgesIn = { at: entryT0 + ENTRY.edgesAt, len: ENTRY.edgesFor };
-  labelsAt = entryT0 + ENTRY.labelsAt;
+  labelsAt = entryT0 + Math.min(ENTRY.labelsAt, entranceEnd - entryT0 - 0.2);
   schedule(Math.max(entranceEnd, labelsAt + 0.3));
 
-  var conflicts = 0, waiting = 0, visible = 0;
-  edges.forEach(function (e) { if (e.state === "conflict") conflicts++; });
-  nodes.forEach(function (n) {
-    if (n.type === "Resolution" && (n.flags || []).indexOf("pending") >= 0) waiting++;
-    if (n.type === "Group") visible += n.weight || 0; else visible++;
-  });
   $("notebook").textContent = G.notebook;
-  doc.title = "Lastro · " + G.notebook;
-  // the numbers are the words that matter in the sentence: they carry the weight
-  var part = function (n, key) { return [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]; };
-  var summary = $("summary");
-  summary.replaceChildren.apply(summary, part(visible, "notes"));
-  if (conflicts) summary.append(" · ", h("span", { class: "warn" }, part(conflicts, "conflicts")));
-  if (waiting) summary.append.apply(summary, [" · "].concat(part(waiting, "waiting")));
-  $("queue-count").textContent = String(waiting || nodes.filter(function (n) { return n.type === "Resolution"; }).length);
-  canvas.setAttribute("aria-label", T.canvasLabel(visible));
+  doc.title = "Lastro \u00b7 " + G.notebook;
+  summarise();
+  canvas.setAttribute("aria-label", T.canvasLabel(noteCount()));
+  // the queue's detail is small and says what blocks: it comes at once, not on a click
+  var queueGroups = new Set();
+  nodes.forEach(function (n) { if (n.type === "Resolution") queueGroups.add(n.group); });
+  queueGroups.forEach(function (g) { ensureGroup(g, applyQueue); });
 
   resize();
   cam.k = tgt.k * 0.88; // the camera arrives with the rings and settles on its spring
