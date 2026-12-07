@@ -44,7 +44,10 @@ ATTACHMENT = re.compile(r"\.[A-Za-z0-9]{1,5}$")
 
 # The lists an agent is told to read first: a heading or sentence with one of
 # these phrases, and the numbered or bulleted items right below it.
-READ_TRIGGER = re.compile(r"\b(?:leia sempre|leia nesta ordem|ler nesta ordem)\b", re.IGNORECASE)
+READ_TRIGGER = re.compile(
+    r"\b(?:leia sempre|leia nesta ordem|ler nesta ordem|read always|always read|read in this order|read these first)\b",
+    re.IGNORECASE,
+)
 LIST_ITEM = re.compile(r"^([ \t]*)(?:\d+[.)]|[-*+])[ \t]+(.*)$")
 
 

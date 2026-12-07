@@ -80,11 +80,28 @@ def normalize_text(text: str) -> str:
 
 _MD_PAIRS = re.compile(r"\*\*|__|`")
 _MD_ITALIC = re.compile(r"(?<![\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])")
+_MD_LINK = re.compile(r"!?\[([^\]\n]*)\]\([^)\n]*\)")
+_WIKILINK = re.compile(r"\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]")
+
+
+def strip_emphasis(text: str) -> str:
+    """The text without emphasis and code markers (**, __, backticks, *one word*). Words stay.
+
+    Claim ids use this one: changing it changes every id already written.
+    """
+    return _MD_ITALIC.sub(r"\1", _MD_PAIRS.sub("", text))
 
 
 def strip_markdown(text: str) -> str:
-    """The text without emphasis and code markers (**, __, backticks, *one word*). Words stay."""
-    return _MD_ITALIC.sub(r"\1", _MD_PAIRS.sub("", text))
+    """The text without emphasis, code and link markup. Words stay.
+
+    Everything `strip_emphasis` takes out, and also `[text](url)` keeps the
+    text, `[[note|alias]]` keeps the alias, `[[note]]` the note. The quote
+    verifier compares with this when the strict comparison fails.
+    """
+    text = _WIKILINK.sub(lambda m: m.group(2) or m.group(1), text)
+    text = _MD_LINK.sub(r"\1", text)
+    return strip_emphasis(text)
 
 
 def normalize_path(path: str) -> str:
@@ -107,7 +124,7 @@ def claim_id(source: str, quote: str) -> str:
     which is what the cross-reading and the recapture count rely on. Emphasis
     and code markers do not count: one reader keeps a bold, another drops it.
     """
-    return "c-" + _short_hash(f"{normalize_path(source)}\n{normalize_text(strip_markdown(quote))}")
+    return "c-" + _short_hash(f"{normalize_path(source)}\n{normalize_text(strip_emphasis(quote))}")
 
 
 def pair_id(a: str, b: str) -> str:

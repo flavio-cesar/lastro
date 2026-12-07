@@ -383,6 +383,17 @@ def test_a_quote_that_only_dropped_emphasis_passes_marked_relaxed() -> None:
     assert c.claim_id("s-a", claim["quote"]) == c.claim_id("s-a", "**Revisão manual da dona** no lugar do crítico automático hoje (economia de tokens e de render).")
 
 
+def test_a_long_quote_that_kept_only_the_link_text_passes_relaxed() -> None:
+    source = SourceText("- [Revisão semanal na terça com a lista inteira](notas/revisao.md) e o resumo no [[painel|painel da equipe]] depois.\n")
+    claim = {"quote": "Revisão semanal na terça com a lista inteira e o resumo no painel da equipe depois.",
+             "line_start": 1, "line_end": 1}
+    result = check_quote(claim, source)
+    assert result.ok and result.markdown_relaxed
+    wrong = {"quote": "Revisão semanal na quarta com a lista inteira e o resumo no painel da equipe depois.",
+             "line_start": 1, "line_end": 1}
+    assert not check_quote(wrong, source).ok
+
+
 @pytest.mark.parametrize("quote", [
     "Revisão manual da dona no lugar do crítico humano hoje (economia de tokens e de render).",  # word swapped
     "Revisao manual da dona no lugar do crítico automático hoje (economia de tokens e de render).",  # accent dropped
