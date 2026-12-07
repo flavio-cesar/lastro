@@ -283,6 +283,36 @@ PAIR_SPEC: Spec = {
     "level": (True, _one_of(JUDGE_LEVELS)),
 }
 
+# An item of the decision queue, as the pair step writes it and the graph
+# loader reads it. `proposal` is what Lastro suggests; nothing changes until a
+# person decides. `rule_applied` names the precedence rule (see the plan, 4.3).
+PRECEDENCE_RULES = (
+    "revoked_or_superseded_by_owner",  # 1. dated revocation or replacement with the owner's words wins
+    "owner_over_agent",                # 2. the owner's words win over an agent's note
+    "law_over_memory",                 # 3. law wins over memory (newer memory with owner's words: update the law)
+    "newer_same_level",                # 4. same level: the newer dated one wins
+    "dated_over_undated",              # 5. dated wins over undated, marked for checking
+    "owner_decides",                   # 6. two laws, or a tie: no proposal, the person decides
+    "copy",                            # not a conflict: the same claim in two places
+)
+RESOLUTION_SPEC: Spec = {
+    "kind": (True, _const("resolution")),
+    "id": (True, _text()),
+    "pair": (True, _text()),
+    "a": (True, _text()),
+    "b": (True, _text()),
+    "notebook": (True, _notebook),
+    "resolution_kind": (True, _one_of(RESOLUTION_KINDS)),
+    "priority": (True, _one_of(PRIORITIES)),
+    "proposal": (True, _text(MAX_STATEMENT_CHARS)),
+    "winner": (True, _nullable(_one_of(("a", "b")))),
+    "rule_applied": (True, _one_of(PRECEDENCE_RULES)),
+    "status": (True, _one_of(RESOLUTION_STATUSES)),
+    "decided_by": (False, _nullable(_text(80))),
+    "decided_on": (False, _regex(DATE_RE, "an ISO date or null", nullable=True)),
+    "reason": (False, _nullable(_text(MAX_WHY_CHARS))),
+}
+
 CONSUMPTION_SPEC: Spec = {
     "kind": (True, _const("consumption")),
     "platform": (True, _one_of(PLATFORMS)),
@@ -317,6 +347,7 @@ SPECS: dict[str, Spec] = {
     "card": CARD_SPEC,
     "batch_done": BATCH_DONE_SPEC,
     "pair": PAIR_SPEC,
+    "resolution": RESOLUTION_SPEC,
     "consumption": CONSUMPTION_SPEC,
 }
 

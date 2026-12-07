@@ -45,6 +45,19 @@ CONSUMPTION = {
 }
 
 
+RESOLUTION = {
+    "kind": "resolution", "id": "q-1", "pair": "p-1", "a": "c-1", "b": "c-2", "notebook": "work",
+    "resolution_kind": "stale_copy", "priority": "important", "proposal": "Update the old copy to the rule of 05/12.",
+    "winner": "b", "rule_applied": "revoked_or_superseded_by_owner", "status": "open",
+}
+
+
+def test_resolution_contract() -> None:
+    assert c.validate(RESOLUTION) == []
+    assert any("priority must be one of" in p for p in c.validate({**RESOLUTION, "priority": "urgent"}))
+    assert any("rule_applied must be one of" in p for p in c.validate({**RESOLUTION, "rule_applied": "vibes"}))
+
+
 @pytest.mark.parametrize("record", [CLAIM, CARD, PAIR, SOURCE, CONSUMPTION, {"kind": "batch_done", "pack": "P", "sources": ["s-1"]}])
 def test_valid_records_pass(record: dict) -> None:
     assert c.validate(record) == []
