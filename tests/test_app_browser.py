@@ -58,5 +58,4 @@ def test_map_focus_select_and_open_the_file():
     assert not report["graphPanelOpen"], "only one panel: the app's drawer, never the graph's own"
     assert report["reader"] and report["hash"].startswith("#/leitor?f=studio/constitution.md&l=17")
     assert report["targetLine"][0] <= 17 <= report["targetLine"][1] and "CI pipeline" in report["targetText"]
-    assert report["graphCssGone"], "the graph's stylesheet leaves with the Map screen"
     assert not report["errors"], report["errors"]

@@ -36,7 +36,7 @@ export function createTree(roots, onPick) {
     const name = rel.split("/").pop();
     const path = `${root}/${rel}`;
     const a = h("a", { class: "tree-file" + (path === current ? " on" : ""), href: readerHref(path), role: "treeitem", style: { "--d": String(depth) },
-      title: path, on: { click: () => onPick && onPick(path) } }, [icon("file"), h("span", { text: name.replace(/\.md$/i, "") })]);
+      "data-tip": path, on: { click: () => onPick && onPick(path) } }, [icon("file"), h("span", { text: name.replace(/\.md$/i, "") })]);
     if (path === current) a.setAttribute("aria-current", "page");
     return a;
   }
@@ -84,5 +84,13 @@ export function createTree(roots, onPick) {
 
   if (roots.length) open.add(roots[0].root);
   draw();
-  return { el, select };
+  // open one notebook (or memory) in the tree and bring it into view
+  function reveal(root) {
+    open.add(root);
+    draw();
+    const head = [...list.querySelectorAll(".tree-root")].find((b) => b.querySelector(".tree-root-name").textContent === root);
+    if (head) { head.scrollIntoView({ block: "start", behavior: "smooth" }); head.focus({ preventScroll: true }); }
+  }
+
+  return { el, select, reveal };
 }

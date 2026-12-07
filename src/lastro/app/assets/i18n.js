@@ -32,6 +32,7 @@ const STRINGS = {
     openReader: "Open in the reader", close: "Close", weight: "weight", noSource: "This node has no file of its own",
     // errors
     offline: "The local server is not answering. Is `lastro app` still running?", errorTitle: "Something failed",
+    noteDrawer: "The note beside the decision", openReaderFull: "Open in the Reader (full screen)", decideLater: "Decide later", answers: "Answers", suggested: "Suggested", option: "Option", otherLabel: "Your answer: the text that should be in the file", otherPlaceholder: "Write the rule as it should read", recordThis: "Record this answer", filter: "Filter",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -61,6 +62,7 @@ const STRINGS = {
     everything: "Tudo", heaviest: "Qual lei pesa mais", behind: "O que ficou para trás", pending: "O que espera por mim",
     openReader: "Abrir no leitor", close: "Fechar", weight: "peso", noSource: "Este ponto não tem arquivo próprio",
     offline: "O servidor local não responde. O `lastro app` ainda está aberto?", errorTitle: "Algo falhou",
+    noteDrawer: "A nota ao lado da decisão", openReaderFull: "Abrir no Leitor (tela cheia)", decideLater: "Decidir depois", answers: "Respostas", suggested: "Sugerida", option: "Opção", otherLabel: "Sua resposta: o texto que deve ficar no arquivo", otherPlaceholder: "Escreva a regra como ela deve ficar", recordThis: "Gravar esta resposta", filter: "Filtro",
   },
 };
 

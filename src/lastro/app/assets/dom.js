@@ -63,7 +63,7 @@ export function button(label, iconName, attrs) {
 }
 
 export function iconButton(label, iconName, attrs) {
-  return h("button", { type: "button", class: "ib", title: label, "aria-label": label, ...attrs }, [icon(iconName)]);
+  return h("button", { type: "button", class: "ib", "data-tip": label, "aria-label": label, ...attrs }, [icon(iconName)]);
 }
 
 export function link(href, label, iconName, attrs) {

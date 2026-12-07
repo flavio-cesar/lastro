@@ -4,6 +4,7 @@ import { api, ApiFail, takeToken } from "./api.js";
 import { append, clear, h, icon, iconHref, setCount } from "./dom.js";
 import { setLang, t } from "./i18n.js";
 import { createRouter } from "./router.js";
+import { installTips } from "./tooltip.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -59,15 +60,33 @@ function hideToast() {
   setTimeout(() => { box.hidden = true; box.classList.remove("toast-out"); }, 200);
 }
 
-// --- the trail: where you are, each step a link back -------------------------------------
-function trail(steps) {
+// --- the trail: where you are inside a screen, each step a way back to that level -----------
+// Each screen keeps its own trail; the bar shows the one of the screen in front, and only when it
+// goes deeper than the tab itself (three levels or more: a tab, a context, the thing open).
+const trails = {};
+let front = null;
+function trail(route, steps) {
+  trails[route] = steps;
+  if (route === front) drawTrail();
+}
+function drawTrail() {
+  const steps = trails[front] || [];
   const nav = clear($("trail"));
+  const deep = steps.length >= 3;
+  nav.hidden = !deep;
+  $("shell").toggleAttribute("data-trail", deep);
+  if (!deep) return;
+  const list = h("ol", { class: "crumbs" });
   steps.forEach((step, k) => {
-    if (k) nav.appendChild(icon("chevron-right", "sep"));
     const last = k === steps.length - 1;
-    const kids = [step.icon ? icon(step.icon) : null, h("span", { text: step.label })];
-    nav.appendChild(step.href && !last ? h("a", { href: step.href, class: "crumb" }, kids) : h("span", { class: "crumb now", "aria-current": last ? "page" : null }, kids));
+    const kids = [k ? icon("chevron-right", "sep") : null, step.icon ? icon(step.icon) : null, h("span", { text: step.label })];
+    let node;
+    if (last) node = h("span", { class: "crumb now", "aria-current": "page" }, kids);
+    else if (step.on) node = h("button", { type: "button", class: "crumb", on: { click: step.on } }, kids);
+    else node = h("a", { href: step.href || "#/" + front, class: "crumb" }, kids);
+    list.appendChild(h("li", null, [node]));
   });
+  nav.appendChild(list);
 }
 
 function fatal(err) {
@@ -93,7 +112,8 @@ async function boot() {
   setLang(state.lang);
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.getAttribute("data-t")); });
   $("theme").setAttribute("aria-label", t("theme"));
-  $("theme").setAttribute("title", t("theme"));
+  $("theme").setAttribute("data-tip", t("theme"));
+  installTips();
   $("ro").hidden = !state.read_only;
   if (state.demo) { $("brand-tag").hidden = false; $("brand-tag").textContent = t("demo"); }
 
@@ -121,11 +141,16 @@ async function boot() {
   };
   const router = createRouter($("view"), loaders, ctx, (name) => {
     document.querySelectorAll(".tab").forEach((tab) => {
-      const on = tab.getAttribute("data-route") === name;
+      const route = tab.getAttribute("data-route");
+      const on = route === name;
       tab.classList.toggle("on", on);
       if (on) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+      // the Reader's and the Map's tabs go back to where that screen was left (file and line, node)
+      if (on && route !== "decisoes") tab.setAttribute("href", location.hash || "#/" + route);
     });
     $("shell").setAttribute("data-route", name);
+    front = name;
+    drawTrail();
     // tools/shoot_app.py reads this: the page itself must never scroll, only its panels
     setTimeout(() => {
       const page = document.scrollingElement || root;

@@ -2,10 +2,10 @@
 // before it is written, and beside it what Lastro knows about each line.
 
 import { api } from "../api.js";
-import { diffLines, changedCount, hunks } from "../diff.js";
 import { CATEGORY_ICON, baseName, clear, decisionHref, h, icon, iconButton, mapHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
-import { problem } from "./decisoes.js";
+import { problem } from "./decisoes-card.js";
+import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { createTree } from "./leitor-tree.js";
 import { renderNote, showLine } from "./note-view.js";
 
@@ -20,7 +20,7 @@ export function mount(el, params, ctx) {
   el.appendChild(section);
   let tree = null;
 
-  function panel(name) { section.setAttribute("data-panel", section.getAttribute("data-panel") === name ? "" : name); }
+  function panel(name, keep) { section.setAttribute("data-panel", !keep && section.getAttribute("data-panel") === name ? "" : name); }
 
   async function start() {
     try {
@@ -69,12 +69,14 @@ export function mount(el, params, ctx) {
     }
   }
 
+  // Reader › notebook › file · line: the notebook step opens the tree at that notebook
   function trail(path, line) {
     const parts = path.split("/");
-    const steps = [{ label: t("reader"), icon: "book", href: "#/leitor" }, { label: parts[0], icon: parts[0] === "global" ? "globe" : "book" }];
-    if (parts.length > 2) steps.push({ label: parts.slice(1, -1).join(" / "), icon: "folder" });
-    steps.push({ label: parts[parts.length - 1] + (line ? ` · ${t("line")} ${line}` : ""), icon: "file" });
-    ctx.trail(steps);
+    ctx.trail("leitor", [
+      { label: t("reader"), icon: "book", href: "#/leitor" },
+      { label: parts[0], icon: parts[0] === "global" ? "globe" : "book", on: () => { if (tree) tree.reveal(parts[0]); if (matchMedia("(max-width: 760px)").matches) panel("tree", true); } },
+      { label: parts[parts.length - 1] + (line ? ` · ${t("line")} ${line}` : ""), icon: "file" },
+    ]);
   }
 
   // --- the bar ----------------------------------------------------------------------------
@@ -83,15 +85,15 @@ export function mount(el, params, ctx) {
     bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small", on: { click: () => panel("tree") } }));
     const note = st.note;
     bar.appendChild(h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
-      note.writable ? null : h("span", { class: "rd-lock", title: t("notWritable") }, [icon("lock")])] : []));
+      note.writable ? null : h("span", { class: "rd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")])] : []));
     if (note) {
       const seg = h("div", { class: "seg", role: "group" });
       const modeBtn = (mode, label, iconName, disabled) => h("button", { type: "button", "aria-pressed": st.mode !== "read" === (mode === "edit") ? "true" : "false",
-        disabled, title: disabled ? t("notWritable") : null, on: { click: () => setMode(mode) } }, [icon(iconName), h("span", { class: "lbl", text: label })]);
+        disabled, "data-tip": disabled ? t("notWritable") : null, on: { click: () => setMode(mode) } }, [icon(iconName), h("span", { class: "lbl", text: label })]);
       seg.append(modeBtn("read", t("read"), "eye"), modeBtn("edit", t("edit"), "pencil", !note.writable));
       bar.appendChild(seg);
       if (st.mode === "edit") {
-        const n = changedCount(diffLines(note.text, st.draft));
+        const n = changed(note.text, st.draft);
         bar.appendChild(h("span", { class: "rd-changes", text: n ? t("changed", n) : t("unchanged") }));
         bar.appendChild(h("button", { type: "button", class: "opt primary", disabled: !n, on: { click: () => setMode("review") } },
           [icon("save"), h("span", { class: "lbl", text: t("save") })]));
@@ -127,41 +129,20 @@ export function mount(el, params, ctx) {
   }
 
   function drawEdit() {
-    const area = h("textarea", { class: "rd-edit", spellcheck: "false", "aria-label": t("edit") });
-    area.value = st.draft;
-    area.addEventListener("input", () => { st.draft = area.value; drawBar(); area.focus(); });
-    page.replaceChildren(area);
-    if (st.line) {
-      const before = st.draft.split("\n").slice(0, st.line - 1).join("\n").length + (st.line > 1 ? 1 : 0);
-      area.setSelectionRange(before, before);
-      area.scrollTop = Math.max(0, (st.line - 6) * 22);
-    }
-    area.focus({ preventScroll: true });
+    page.replaceChildren(editorArea(st.draft, st.line, (text) => { st.draft = text; drawBar(); }));
   }
 
   function drawReview() {
-    const ops = hunks(diffLines(st.note.text, st.draft));
-    const rows = ops.map((o) => o.op === "gap"
-      ? h("div", { class: "df gap", text: "⋯" })
-      : h("div", { class: "df " + o.op }, [h("span", { class: "df-n", text: String(o.op === "add" ? o.b : o.a) }),
-        h("span", { class: "df-s", "aria-hidden": "true", text: o.op === "add" ? "+" : o.op === "del" ? "−" : " " }), h("span", { class: "df-t", text: o.text || " " })]));
-    page.replaceChildren(h("div", { class: "rd-diff" }, rows));
+    page.replaceChildren(diffView(st.note.text, st.draft));
   }
 
   async function write() {
     const note = st.note;
-    try {
-      const saved = await api.save(note.path, st.draft, note.sha256);
-      ctx.toast(saved.changed ? t("saved") : t("unchanged"), { icon: "save" });
-      const fresh = await api.file(note.path);
-      st.note = fresh; st.mode = "read";
-      drawBar(); drawRead(); drawFacts();
-    } catch (err) {
-      const conflict = err.status === 409;
-      page.prepend(h("div", { class: "rd-alert" }, [icon("alert"), h("span", { text: conflict ? t("conflictDisk") : err.message }),
-        conflict ? h("button", { type: "button", class: "opt", on: { click: () => { st.draft = ""; st.note = null; open(note.path, st.line); } } },
-          [icon("undo"), h("span", { text: t("reload") })]) : null]));
-    }
+    const result = await saveNote(note, st.draft, ctx);
+    if (result.note) { st.note = result.note; st.mode = "read"; drawBar(); drawRead(); drawFacts(); return; }
+    if (result.conflict) result.alert.appendChild(h("button", { type: "button", class: "opt", on: { click: () => { st.draft = ""; st.note = null; open(note.path, st.line); } } },
+      [icon("undo"), h("span", { text: t("reload") })]));
+    page.prepend(result.alert);
   }
 
   // --- what Lastro knows ----------------------------------------------------------------------
@@ -182,9 +163,9 @@ export function mount(el, params, ctx) {
       ]),
       h("div", { class: "fact-acts" }, [
         h("span", { class: "fact-status st-" + (f.status || "active"), text: f.status ? t("status." + f.status) : "" }),
-        f.items.length ? h("a", { class: "chip-link prio-" + f.items[0].priority, href: decisionHref(f.items[0].id), title: t("decide") },
+        f.items.length ? h("a", { class: "chip-link prio-" + f.items[0].priority, href: decisionHref(f.items[0].id), "data-tip": t("decide") },
           [icon(f.items[0].priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (f.items.length > 1 ? ` · ${f.items.length}` : "") })]) : null,
-        h("a", { class: "chip-link", href: mapHref(f.claim, (f.notebooks || []).includes(nb) ? nb : (f.notebooks || [])[0]), title: t("seeOnMap") }, [icon("map")]),
+        h("a", { class: "chip-link", href: mapHref(f.claim, (f.notebooks || []).includes(nb) ? nb : (f.notebooks || [])[0]), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("map")]),
       ]),
     ]))));
   }
@@ -202,7 +183,7 @@ export function mount(el, params, ctx) {
   async function welcome() {
     st.note = null; st.path = null;
     if (tree) tree.select(null);
-    ctx.trail([{ label: t("reader"), icon: "book" }]);
+    ctx.trail("leitor", [{ label: t("reader"), icon: "book" }]);
     drawBar();
     clear(facts);
     const box = h("div", { class: "state-box" }, [icon("book", "big"), h("h2", { text: t("noFile") })]);
@@ -221,7 +202,8 @@ export function mount(el, params, ctx) {
   start();
   return {
     update(p) { route(p); },
-    leave() { return !dirty() || confirm(t("leave")); },
+    // back from another tab: the same file at the same place; a link with another file opens it
+    show(p, changedQuery) { if (changedQuery && p.f) route(p); else if (st.path) trail(st.path, st.line); },
     unmount() {},
   };
 }
