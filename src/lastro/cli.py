@@ -758,7 +758,7 @@ def cmd_resolve(args: argparse.Namespace) -> int:
     from lastro.pairs.queue import run_resolve
 
     try:
-        summary = run_resolve(args.pairs, args.claims, args.out, args.lang, args.seals)
+        summary = run_resolve(args.pairs, args.claims, args.out, args.lang, args.seals, args.boot_chain)
     except PairsError as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -1081,6 +1081,8 @@ def build_parser() -> argparse.ArgumentParser:
     resolve.add_argument("--out", required=True, metavar="DIR", help="where resolutions.jsonl and resolve-summary.json go")
     resolve.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the proposals (default en)")
     resolve.add_argument("--seals", metavar="FILE", help="seals.jsonl from `lastro pairs` (default: the one next to --claims)")
+    resolve.add_argument("--boot-chain", metavar="FILE",
+                         help="boot-chain.json from `lastro inventory`: an identical copy no agent reads twice is a reinforcement, not an item")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),

@@ -5,8 +5,10 @@
 
 The block sits between `<!-- lastro:begin -->` and `<!-- lastro:end -->` and
 holds at most five lines: the path of BRIEF.md and the protocol (brief, check
-before a step that is hard to undo, capture a lesson as a draft). By default
-nothing is written: the diff of every file is shown. `--write` writes it.
+before a step that is hard to undo, capture a lesson as a draft), in the
+language of the notebook (`language` of its lastro.yaml: pt or pt-BR gives
+Portuguese, anything else English). By default nothing is written: the diff of
+every file is shown. `--write` writes it.
 
 What it promises, and the tests hold it to:
 
@@ -45,15 +47,39 @@ MAX_LINES = 5
 BOM = "﻿"
 
 
-def lines_for(brief_file: str | Path, vault: str | Path) -> list[str]:
-    """The lines of the block (at most five) for a vault and its BRIEF.md."""
+def language_of(profile: str | Path | None) -> str:
+    """'pt' when the notebook's profile (lastro.yaml) says pt or pt-BR, else 'en' (also when there is no profile)."""
+    if not profile:
+        return "en"
+    from lastro.schema.profile import ProfileError, load_profile
+
+    try:
+        language = load_profile(profile).language
+    except (OSError, ProfileError):
+        return "en"
+    return "pt" if language.casefold().startswith("pt") else "en"
+
+
+def lines_for(brief_file: str | Path, vault: str | Path, lang: str = "en") -> list[str]:
+    """The lines of the block (at most five) for a vault and its BRIEF.md, in English or Portuguese."""
     brief = Path(brief_file).as_posix()
     where = Path(vault).as_posix()
+    if lang == "pt":
+        return [
+            f"O Lastro guarda as regras deste caderno. Antes de começar, leia `{brief}`: é um resumo curto, refeito a cada mudança, "
+            "com as regras que valem agora (as mais pesadas primeiro) e o que está travado esperando decisão do dono.",
+            f"Antes de qualquer passo difícil de desfazer (push, publicar, mandar mensagem, apagar, pagar), rode "
+            f"`lastro check-action --vault \"{where}\" \"<o comando>\"`: se ele sair com código 3, não faça e pergunte ao dono.",
+            f"Aprendeu algo que vale guardar? Rode `lastro capture --vault \"{where}\" --text \"...\"`: fica como rascunho até uma pessoa aprovar.",
+            "Com o servidor MCP do Lastro (`lastro agent-serve`), as ferramentas brief, check, capture, audit_review e timeline fazem o mesmo.",
+        ]
     return [
-        f"Lastro keeps the rules of this notebook. Before you work, read `{brief}`: what holds now, by weight, and what blocks.",
-        f"Before a step that is hard to undo, run `lastro check-action --vault \"{where}\" \"<command>\"`; exit code 3 means stop and ask the owner.",
-        f"To keep a lesson, run `lastro capture --vault \"{where}\" --text \"...\"`: it stays a draft until a person approves it.",
-        "With the lastro MCP server (`lastro agent-serve`), the tools brief, check, capture, audit_review and timeline do the same.",
+        f"Lastro keeps the rules of this notebook. Before you work, read `{brief}`: a short summary, rewritten on every change, "
+        "of the rules that hold now (heaviest first) and what is blocked waiting for the owner's decision.",
+        f"Before any step that is hard to undo (push, publish, send a message, delete, pay), run "
+        f"`lastro check-action --vault \"{where}\" \"<the command>\"`: if it exits with code 3, do not do it and ask the owner.",
+        f"Learned something worth keeping? Run `lastro capture --vault \"{where}\" --text \"...\"`: it stays a draft until a person approves it.",
+        "With the Lastro MCP server (`lastro agent-serve`), the tools brief, check, capture, audit_review and timeline do the same.",
     ]
 
 

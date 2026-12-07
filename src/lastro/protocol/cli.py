@@ -131,7 +131,8 @@ def cmd_install_block(args: argparse.Namespace) -> int:
 
     target = _target(args)
     root = Path(args.folder).resolve()
-    changes = block.plan_install(root, block.lines_for(target.brief_file, target.vault), create_missing=args.create_missing)
+    lines = block.lines_for(target.brief_file, target.vault, block.language_of(target.profile))
+    changes = block.plan_install(root, lines, create_missing=args.create_missing)
     result = block.report(changes, args.write, root)
     _print(args, result, block.short_text(result))
     return 0
@@ -258,7 +259,7 @@ def register(add: Callable[..., argparse.ArgumentParser], with_json: Callable[[a
         sub = with_json(add(name, func, text))
         sub.add_argument("folder", metavar="FOLDER")
         if name == "install-block":
-            _where(sub)
+            _where(sub, profile=True)  # the profile also gives the language of the block
             sub.add_argument("--create-missing", action="store_true", help="also create the instruction files that do not exist")
         sub.add_argument("--write", action="store_true", help="write the change (default: only show the diff)")
 

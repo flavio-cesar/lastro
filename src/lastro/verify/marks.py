@@ -82,7 +82,10 @@ class MarkSet:
 
     @classmethod
     def build(cls, marks: list[str], date_formats: list[str]) -> MarkSet:
-        clean = tuple(dict.fromkeys(unicodedata.normalize("NFC", m) for m in marks if m.strip()))
+        """The profile's marks plus the revocation tags (#revogada, #revoked, ...), which mark a decision in every notebook."""
+        from lastro.pairs.seals import REVOCATION_TAGS
+
+        clean = tuple(dict.fromkeys(unicodedata.normalize("NFC", m) for m in [*marks, *REVOCATION_TAGS] if m.strip()))
         formats = sorted(dict.fromkeys(date_formats), key=len, reverse=True)
         dates = re.compile(r"(?<![\d/.-])(?:" + "|".join(_date_pattern(f) for f in formats) + r")(?![\d/-])") if formats else None
         return cls(clean, dates)

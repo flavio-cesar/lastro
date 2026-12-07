@@ -31,7 +31,14 @@ Kind:
     duplicate         every `copy` pair: no winner, can wait, approved in batch with the other copies;
                       except a copy whose readings disagree on force (one out of force, the other
                       still in force): that is a replacement, ruled as a `supersedes` won by the
-                      out-of-force reading (`as_ruled`)
+                      out-of-force reading (`as_ruled`). Copies come in two classes (`copy_class`):
+                        reinforcement  repeated on purpose: one copy carries emphasis (bold, a warning
+                                       sign, IMPORTANTE/ATENÇÃO), or, with the agents' reading chains
+                                       known (--boot-chain), no agent reads both files. Not an item:
+                                       counted as `reinforcement` in the summary.
+                        redundant      twice in the same file, or in two files one agent reads: an item
+                                       that can wait, proposal "one is enough".
+                      Two files with no chain known stay a plain duplicate.
     newer_memory      a newer memory in the owner's words wins over a higher claim: update it
     stale_copy        a `supersedes` whose loser is in another file and says the same thing in an
                       older version: same category, the winner in force, content words overlapping
@@ -71,6 +78,7 @@ force about such an action is a live conflict).
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -262,6 +270,7 @@ LEVEL_NAMES = {
 TEMPLATES = {
     "en": {
         "duplicate": 'Same text in two files, "{qa}" ({fa}) and ({fb}): keep one as the source and the other as a mention; it can be approved with the other copies.',
+        "redundant": 'The same rule twice in one reading flow, "{qa}" ({fa}) and ({fb}): one is enough; it can be approved with the other copies.',
         "stale_copy": 'Update the older copy "{ql}" ({fl}) to the newer wording "{qw}" ({fw}).',
         "superseded_cited": 'Take "{ql}" ({fl}) out of force: "{qw}" ({fw}{dw}) replaced it.',
         "newer_memory": 'Update the {ll} "{ql}" ({fl}) to the owner\'s newer words "{qw}" ({fw}{dw}).',
@@ -282,6 +291,7 @@ TEMPLATES = {
     },
     "pt": {
         "duplicate": 'Mesmo texto em dois arquivos, "{qa}" ({fa}) e ({fb}): manter um como fonte e o outro como menção; dá para aprovar junto com as outras cópias.',
+        "redundant": 'A mesma regra duas vezes no mesmo fluxo de leitura, "{qa}" ({fa}) e ({fb}): pode ficar uma só; dá para aprovar junto com as outras cópias.',
         "stale_copy": 'Atualizar a cópia antiga "{ql}" ({fl}) para o texto novo "{qw}" ({fw}).',
         "superseded_cited": 'Tirar de vigor "{ql}" ({fl}): "{qw}" ({fw}{dw}) substituiu.',
         "newer_memory": 'Atualizar "{ql}" ({fl}, {ll}) com a fala mais nova do dono "{qw}" ({fw}{dw}).',
@@ -316,7 +326,7 @@ def file_label(view: dict[str, Any]) -> str:
 
 
 def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dict[str, Any], lang: str = "en",
-             settled: bool = False) -> str:
+             settled: bool = False, redundant: bool = False) -> str:
     """One sentence saying what to do, with both claims quoted short."""
     words = TEMPLATES[lang]
     for size in (SHORT_QUOTE, 40, 24):
@@ -336,7 +346,9 @@ def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dic
                 template = words["settled"]
         else:
             values["none"] = words["two_laws"] if a["level"] == b["level"] == "law" else words["tie"]
-            template = words["duplicate"] if kind == "duplicate" else words["decide"]
+            template = words["decide"]
+            if kind == "duplicate":
+                template = words["redundant"] if redundant else words["duplicate"]
         text = template.format(**values)
         if len(text) <= MAX_STATEMENT_CHARS:
             return text
@@ -381,7 +393,37 @@ def as_ruled(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> dict
     return {**pair, "verdict": "supersedes", "winner": "a" if out_a else "b"}
 
 
-def resolve_pair(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], lang: str = "en") -> dict[str, Any]:
+# Emphasis that says a copy was written on purpose. Matched on the quote as the reader wrote it.
+EMPHASIS = re.compile(r"\*\*|__|\u26a0|\U0001f534|\u2757|\u203c|\b(?:IMPORTANTE|IMPORTANT|ATEN[CÇ][AÃ]O|ATTENTION|REFOR[CÇ]O|LEMBRETE|REMINDER)\b")
+
+
+def copy_class(a: dict[str, Any], b: dict[str, Any], chains: list[set[str]] | None = None) -> str:
+    """"reinforcement", "redundant" or "duplicate" for two claims a `copy` pair joins (see the module text)."""
+    if EMPHASIS.search(a["quote"]) or EMPHASIS.search(b["quote"]):
+        return "reinforcement"
+    if a["source"] == b["source"]:
+        return "redundant"
+    if chains is None:
+        return "duplicate"
+    together = any(a["source"] in chain and b["source"] in chain for chain in chains)
+    return "redundant" if together else "reinforcement"
+
+
+def load_chains(path: str | Path) -> list[set[str]]:
+    """The source ids each agent reads (boot-chain.json of `lastro inventory`), one set per agent."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise PairsError(f"{path}: not a boot chain ({exc})") from exc
+    agents = data.get("agents") if isinstance(data, dict) else None
+    if not isinstance(agents, dict):
+        raise PairsError(f"{path}: not a boot chain (no agents)")
+    return [{e["source_id"] for e in info.get("chain", []) if isinstance(e, dict) and e.get("source_id")}
+            for info in agents.values() if isinstance(info, dict)]
+
+
+def resolve_pair(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], lang: str = "en",
+                 chains: list[set[str]] | None = None) -> dict[str, Any]:
     """The `resolution` record of one judged pair (copy, supersedes or conflicts)."""
     pair = as_ruled(pair, a, b)
     rule, winner = precedence(pair, a, b)
@@ -393,7 +435,8 @@ def resolve_pair(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], lan
     return {
         "kind": "resolution", "id": "r-" + pair["id"][2:], "pair": pair["id"], "a": a["id"], "b": b["id"],
         "notebook": notebook, "resolution_kind": kind, "priority": priority_of(pair, a, b, kind, eff),
-        "proposal": proposal(kind, rule, winner, a, b, lang, settled=already_settled(pair, a, b) and winner == pair["winner"]),
+        "proposal": proposal(kind, rule, winner, a, b, lang, settled=already_settled(pair, a, b) and winner == pair["winner"],
+                             redundant=kind == "duplicate" and copy_class(a, b, chains) == "redundant"),
         "winner": winner, "rule_applied": rule, "status": "open",
     }
 
@@ -443,11 +486,15 @@ def load_seals(path: Path) -> list[dict[str, Any]]:
 
 
 def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path, lang: str = "en",
-                seals_file: str | Path | None = None) -> dict[str, Any]:
+                seals_file: str | Path | None = None, boot_chain: str | Path | None = None) -> dict[str, Any]:
     """Write resolutions.jsonl (queue order: priority, notebook, id), truncated.jsonl and resolve-summary.json.
 
     Stale seals come from `seals_file`, or from the seals.jsonl next to the claims file when there is one.
+    `boot_chain` (boot-chain.json) tells a copy repeated across reading chains (a reinforcement, not an
+    item) from one repeated inside a chain.
     """
+    chains = load_chains(boot_chain) if boot_chain else None
+    reinforcement: list[str] = []
     claims = load_unified(claims_file)
     views = {cid: claim_view(item) for cid, item in claims.items()}
     found: dict[str, dict[str, Any]] = {}
@@ -480,9 +527,13 @@ def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path
                 index_other.append(pair["id"])
                 skipped["memory_index_other"] += 1
             continue
+        if as_ruled(pair, a, b)["verdict"] == "copy" and copy_class(a, b, chains) == "reinforcement":
+            reinforcement.append(pair["id"])
+            skipped["reinforcement"] += 1
+            continue
         if already_settled(pair, a, b):
             settled += 1
-        record = resolve_pair(pair, a, b, lang)
+        record = resolve_pair(pair, a, b, lang, chains)
         problems = validate(record, "resolution")
         if problems:
             raise PairsError(f"pair {pair['id']}: the resolution breaks the contract: {'; '.join(problems)}")
@@ -511,6 +562,7 @@ def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path
         "seals_file": seals_path.as_posix() if seals_path.is_file() else None,
         "truncated_mentions": len(truncated), "memory_index_other_pairs": sorted(index_other),
         "already_settled": settled, "not_queued": dict(sorted(skipped.items())),
+        "reinforcement_pairs": sorted(reinforcement), "boot_chain": Path(boot_chain).as_posix() if boot_chain else None,
         "blocking": [{"id": r["id"], "notebook": r["notebook"], "proposal": r["proposal"]} for r in queue if r["priority"] == "blocking"],
     }
     write_json(out / "resolve-summary.json", summary)
