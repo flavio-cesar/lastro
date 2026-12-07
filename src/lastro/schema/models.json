@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "checked_on": "2026-12-06",
+  "how_to_read": "window and max_output are in the model's own tokens. confirmed=false means the number comes from a price page or a local cache and has not been seen in a real call; the pilot confirms it. planning_max_output is the output a single reply is planned against while max_output is unknown.",
+  "planning_max_output": 32000,
+  "models": {
+    "claude-haiku-5-5": {
+      "platform": "claude", "role": "reader", "window": 1000000, "max_output": null,
+      "source": "Anthropic pricing and models pages, read 2026-12-06", "confirmed": false,
+      "note": "Prompt price rises above 100k tokens."
+    },
+    "claude-sonnet-5-5": {
+      "platform": "claude", "role": "judge", "window": 1000000, "max_output": null,
+      "source": "Anthropic pricing and models pages, read 2026-12-06", "confirmed": false
+    },
+    "claude-opus-5-5": {
+      "platform": "claude", "role": "orchestrator", "window": 1000000, "max_output": null,
+      "source": "Anthropic pricing and models pages, read 2026-12-06", "confirmed": false
+    },
+    "gpt-6-luna": {
+      "platform": "codex", "role": "reader", "window": 272000, "max_window": 872000, "max_output": null,
+      "source": "Codex models_cache.json (context_window 272000, max_context_window 872000), read 2026-12-06", "confirmed": true,
+      "note": "Above 272k input the API price doubles. The local config.toml asks for 1000000, above the maximum."
+    },
+    "gpt-6.2-sol": {
+      "platform": "codex", "role": "judge", "window": 500000, "max_window": 872000, "max_output": null,
+      "source": "Codex models_cache.json, read 2026-12-06", "confirmed": true
+    },
+    "gemini-4-hydrogen-low": {
+      "platform": "antigravity", "role": "reader", "window": 1000000, "max_output": null,
+      "source": "Google pricing page for Gemini 4 Hydrogen, read 2026-12-06; agy models lists the -low level", "confirmed": false
+    },
+    "gemini-4-neon": {
+      "platform": "antigravity", "role": "judge", "window": 1000000, "max_output": null,
+      "source": "Google pricing page, read 2026-12-06", "confirmed": false
+    }
+  },
+  "budget": {
+    "working_range": [400000, 500000],
+    "hard_limit": 600000,
+    "hard_limit_window_share": 0.9,
+    "targets": {
+      "T1": {"total": 300000, "chunk": 150000, "output_reserve": 80000},
+      "T2": {"total": 400000, "chunk": 300000, "output_reserve": 40000},
+      "T3": {"total": 450000, "chunk": 380000, "output_reserve": 40000}
+    },
+    "overrides": {
+      "gpt-6-luna": {"total": 250000, "chunks": {"T1": 110000, "T2": 200000, "T3": 200000}}
+    },
+    "header_tokens": 2000
+  }
+}

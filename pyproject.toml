@@ -21,6 +21,8 @@ dependencies = ["relate-db==1.4.0"]
 # The MCP server that agents talk to. Kept out of the core so the demo
 # installs with a single prebuilt wheel on any supported Python.
 mcp = ["mcp==2.3.0"]
+# Reading a whole notebook (v2 audit): YAML profiles and the o200k token count.
+audit = ["pyyaml>=6", "tiktoken>=0.8"]
 dev = ["pytest>=8", "mcp==2.3.0"]
 
 [project.scripts]
@@ -31,6 +33,9 @@ version = { attr = "lastro.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"lastro.schema" = ["*.yaml", "*.json", "*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
