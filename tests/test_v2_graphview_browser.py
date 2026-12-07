@@ -146,7 +146,7 @@ def test_mount_graph_in_an_app_with_callbacks_and_destroy(browser: Browser, page
       var calls = [], el = document.getElementById('lastro-graph');
       var g = LastroGraph.mountGraph(el, {data: window.LASTRO_GRAPH, details: function (group) { return new Promise(function (ok) {
           var s = document.createElement('script'); s.src = 'data/detail-' + group + '.js';
-          s.onload = s.onerror = function () { ok(window.LASTRO_DETAILS[group]); }; document.head.appendChild(s); }); }, lang: 'en', theme: 'light',
+          s.onload = s.onerror = function () { ok(window.LASTRO_DETAILS[group]); }; document.head.appendChild(s); }); }, lang: 'en', theme: 'light', icons: 'brand/icons.svg',
         onOpenFile: function (p, l) { calls.push(['open', p, l]); }, onSelect: function (id) { calls.push(['select', id]); },
         onDecide: function (item) { calls.push(['decide', item.id]); }});
       await new Promise(function (r) { setTimeout(r, 1800); });
@@ -156,13 +156,15 @@ def test_mount_graph_in_an_app_with_callbacks_and_destroy(browser: Browser, page
       if (decide) decide.click();
       if (open) open.click();
       var theme = el.firstElementChild.getAttribute('data-theme');
+      var sprite = !!el.querySelector('use[href="brand/icons.svg#i-close"]');
       g.setTheme('dark');
       var dark = el.firstElementChild.getAttribute('data-theme');
       g.setQuestion('conflict');
       g.destroy();
-      return JSON.stringify({calls: calls, theme: theme, dark: dark, empty: el.childElementCount === 0, copy: !!document.body.innerText.match(/Copy command/)});
+      return JSON.stringify({calls: calls, theme: theme, dark: dark, empty: el.childElementCount === 0, copy: !!document.body.innerText.match(/Copy command/), sprite: sprite});
     })()"""
     result = json.loads(browser.eval(script))
     kinds = [c[0] for c in result["calls"]]
     assert ["select", "r-001"] in result["calls"] and "decide" in kinds and "open" in kinds
     assert result["theme"] == "light" and result["dark"] == "dark" and result["empty"] and not result["copy"]
+    assert result["sprite"]  # in the app the icons come from the brand sprite file

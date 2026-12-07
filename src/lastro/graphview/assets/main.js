@@ -6,7 +6,9 @@
  *     details,     {group: detail} or (group) => detail | Promise<detail>; omitted on the
  *                  static page, where data/detail-<group>.js come in by script tag
  *     lang,        "pt" | "en" (default: the page's <html lang>)
- *     theme,       "dark" | "light" | null (null follows the system)
+ *     theme,       "dark" | "light" | null (null follows the system); set as data-theme on the block
+ *     icons,       URL of lastro/brand/icons.svg, e.g. "/brand/icons.svg" (default "": the
+ *                  page holds the symbols inline, as the static page does)
  *     sectors,     {sector: name a person reads} (optional)
  *     hash,        true on the static page: #node=<id> and #ask=<question> in the URL
  *     onOpenFile(path, line)   open a file at a line; with it, panels show "open in the file"
@@ -19,9 +21,10 @@
  * Questions: all, holds, always, heaviest, conflict, behind, pending.
  * Canvas 2D by hand, no library, no network. The static page (`lastro graph`) uses
  * this same function: export.py joins these modules into one classic script, so the
- * folder opens from disk with no server. */
+ * folder opens from disk with no server. Styles: lastro/brand/tokens.css and
+ * fonts/fonts.css, then graph.css (the static page gets the three joined, fonts inline). */
 
-import { STRINGS } from "./strings.js";
+import { STRINGS, iconSvg } from "./strings.js";
 import { graphMarkup } from "./dom.js";
 import { installState } from "./state.js";
 import { installTheme } from "./theme.js";
@@ -47,8 +50,9 @@ export function mountGraph(el, opts) {
   var html = document.documentElement;
   var lang = opts.lang === "pt" || opts.lang === "en" ? opts.lang : /^pt/i.test(html.lang || "") ? "pt" : "en";
   var v = { el: el, opts: opts, LANG: lang, T: STRINGS[lang], p: "lg" + (++mounted) + "-", dead: false, sectorNames: opts.sectors || {} };
-  var cleanups = [], ids = {};
-  el.innerHTML = graphMarkup(v.p); // constant markup, no data in it
+  var cleanups = [], ids = {}, sprite = typeof opts.icons === "string" ? opts.icons : "";
+  v.icon = function (icon, cls) { return iconSvg(sprite, icon, cls); };
+  el.innerHTML = graphMarkup(v.p, v.icon); // constant markup, no data in it
   v.root = el.firstElementChild;
   v.$ = function (id) { return ids[id] || (ids[id] = v.root.querySelector("#" + v.p + id)); };
   v.listen = function (target, type, fn, o) { target.addEventListener(type, fn, o); cleanups.push(function () { target.removeEventListener(type, fn, o); }); };
@@ -66,7 +70,9 @@ export function mountGraph(el, opts) {
   v.$("q").setAttribute("placeholder", T.searchPh);
   v.$("tree-q").setAttribute("placeholder", T.treeFilter);
   v.$("q-kicker").textContent = opts.onDecide ? T.queueKickerApp : T.queueKicker;
-  if (opts.theme === "dark" || opts.theme === "light") v.root.setAttribute("data-theme", opts.theme);
+  // the theme is always a data-theme on the block; with none given it follows the system
+  v.followSystem = !(opts.theme === "dark" || opts.theme === "light");
+  v.root.setAttribute("data-theme", v.followSystem ? (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : opts.theme);
 
   var G = v.G = opts.data;
   v.canvas = v.$("map"); v.overlay = v.$("overlay"); v.labelCanvas = v.$("labels");
@@ -130,6 +136,8 @@ export function mountGraph(el, opts) {
   html.setAttribute("data-edges", String(v.E));
   if (performance.memory) html.setAttribute("data-js-heap-mb", (performance.memory.usedJSHeapSize / 1048576).toFixed(1));
   v.kick();
+  // the brand fonts may arrive after the first drawing: measure the names again then
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!v.dead) { v.labelW.fill(-1); v.kick(); } });
   if (window.ResizeObserver) {
     var ro = new ResizeObserver(function () { if (!v.dead) v.resize(); });
     ro.observe(v.$("stage"));

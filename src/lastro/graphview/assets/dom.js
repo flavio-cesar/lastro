@@ -25,23 +25,20 @@ export function withAlpha(colour, a) {
   return c;
 }
 
-var I = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>"; };
-var CLOSE = I('<path d="M6 6l12 12M18 6L6 18"/>');
-var LENS = I('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>');
-
-// the whole block; `p` prefixes every id so two graphs can live on one page
-export function graphMarkup(p) {
+// the whole block; `p` prefixes every id so two graphs can live on one page, `I` draws an icon
+export function graphMarkup(p, I) {
+  var CLOSE = I("i-close"), LENS = I("i-search");
   return '<div class="lt-graph" data-lastro-graph>' +
   '<header class="bar">' +
-    '<button class="icon only-small" id="' + p + 'btn-side" type="button" aria-controls="' + p + 'side" aria-expanded="false">' + I('<path d="M4 6h16M4 12h16M4 18h10"/>') + '<span class="sr-only" data-t="filters"></span></button>' +
-    '<div class="brand"><span class="mark" aria-hidden="true"></span><span class="name">Lastro</span><span class="notebook" id="' + p + 'notebook"></span></div>' +
+    '<button class="icon only-small" id="' + p + 'btn-side" type="button" aria-controls="' + p + 'side" aria-expanded="false">' + I("i-filter") + '<span class="sr-only" data-t="filters"></span></button>' +
+    '<div class="brand">' + I("i-lastro", "mark") + '<span class="name">lastro</span><span class="notebook" id="' + p + 'notebook"></span></div>' +
     '<p class="summary" id="' + p + 'summary"></p>' +
     '<div class="search">' + LENS + '<label class="sr-only" for="' + p + 'q" data-t="search"></label>' +
       '<input id="' + p + 'q" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + p + 'q-list">' +
       '<ul class="q-list" id="' + p + 'q-list" role="listbox" hidden></ul></div>' +
-    '<button class="btn-queue" id="' + p + 'btn-queue" type="button" aria-controls="' + p + 'queue" aria-expanded="false">' + I('<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/>') +
+    '<button class="btn-queue" id="' + p + 'btn-queue" type="button" aria-controls="' + p + 'queue" aria-expanded="false">' + I("i-decisions") +
       '<span data-t="queue"></span><span class="count" id="' + p + 'queue-count"></span></button>' +
-    '<button class="icon" id="' + p + 'btn-theme" type="button">' + I('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>') + '<span class="sr-only" data-t="theme"></span></button>' +
+    '<button class="icon btn-theme" id="' + p + 'btn-theme" type="button">' + I("i-theme-dark", "to-dark") + I("i-theme-light", "to-light") + '<span class="sr-only" data-t="theme"></span></button>' +
   '</header>' +
   '<aside class="side" id="' + p + 'side">' +
     '<section aria-labelledby="' + p + 'h-ask"><h2 id="' + p + 'h-ask" data-t="ask"></h2><div class="presets" id="' + p + 'presets"></div><p class="showing" id="' + p + 'showing" aria-live="polite"></p></section>' +
@@ -68,9 +65,9 @@ export function graphMarkup(p) {
     '<div class="tip" id="' + p + 'tip" hidden></div>' +
     '<div class="key" id="' + p + 'key" aria-hidden="true"></div>' +
     '<div class="zoom" role="group">' +
-      '<button class="icon" id="' + p + 'z-in" type="button">' + I('<path d="M12 5v14M5 12h14"/>') + '<span class="sr-only" data-t="zoomIn"></span></button>' +
-      '<button class="icon" id="' + p + 'z-out" type="button">' + I('<path d="M5 12h14"/>') + '<span class="sr-only" data-t="zoomOut"></span></button>' +
-      '<button class="icon" id="' + p + 'z-fit" type="button">' + I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>') + '<span class="sr-only" data-t="fit"></span></button>' +
+      '<button class="icon" id="' + p + 'z-in" type="button">' + I("i-zoom-in") + '<span class="sr-only" data-t="zoomIn"></span></button>' +
+      '<button class="icon" id="' + p + 'z-out" type="button">' + I("i-zoom-out") + '<span class="sr-only" data-t="zoomOut"></span></button>' +
+      '<button class="icon" id="' + p + 'z-fit" type="button">' + I("i-fit") + '<span class="sr-only" data-t="fit"></span></button>' +
     '</div>' +
     '<div class="message" id="' + p + 'message" hidden></div>' +
   '</main>' +

@@ -108,29 +108,22 @@ export const STRINGS = {
   }
 };
 
+// An icon is a symbol of the brand sprite (lastro/brand/icons.svg, "i-..."), or a path
+// where the sprite has none. The static page carries the symbols it uses inline
+// (export.py); the app points `icons` at the sprite file.
 export const PRESET_ICONS = {
-  all: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-  holds: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  always: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-  heaviest: '<path d="M12 4v16M6 20h12M5 8h14M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>',
-  conflict: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
-  behind: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
-  pending: '<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/>'
+  all: "i-show-map", holds: "i-ok", always: "i-reader", heaviest: "i-law", conflict: "i-conflict", behind: "i-superseded", pending: "i-decisions"
 };
-
-// small glyphs for the panels: what a row is, before what it says
 export const ICONS = {
-  file: '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/>',
+  file: "i-file", open: "i-open-reader", decide: "i-decision", eye: "i-reader", blocking: "i-blocking", important: "i-important",
   folder: '<path d="M3.5 7.5v11h17v-9h-8.5l-2-2.5h-6.5z"/>',
-  open: '<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17 14v5.5H4.5V7H10"/>',
-  decide: '<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/><path d="M8.6 12.2l2.3 2.3 4.6-4.6"/>',
   date: '<rect x="4" y="5.5" width="16" height="14" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
-  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
-  quote: '<path d="M6 17c2.5-1 3.5-3 3.5-6V7H5v5h4M15 17c2.5-1 3.5-3 3.5-6V7H14v5h4"/>'
+  wait: '<path d="M12 4.5l7.5 7.5-7.5 7.5L4.5 12z"/>'
 };
 
-export function svgIcon(path, cls) {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + path + "</svg>";
+export function iconSvg(sprite, icon, cls) {
+  var body = icon.indexOf("i-") === 0 ? '<use href="' + sprite + "#" + icon + '"/>' : icon;
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + body + "</svg>";
 }

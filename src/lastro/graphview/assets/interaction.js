@@ -146,7 +146,7 @@ export function installInteraction(v) {
     $("btn-side").setAttribute("aria-expanded", open ? "true" : "false");
   });
   v.listen($("btn-theme"), "click", function () { v.setTheme(v.isDark() ? "light" : "dark", true); });
-  if (window.matchMedia) v.listen(window.matchMedia("(prefers-color-scheme: dark)"), "change", function () { v.readColors(); v.kick(); });
+  if (window.matchMedia) v.listen(window.matchMedia("(prefers-color-scheme: dark)"), "change", function () { v.systemChanged(); });
   var q = $("q");
   v.listen(q, "input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(v.runSearch, 110); });
   v.listen(q, "keydown", function (ev) {

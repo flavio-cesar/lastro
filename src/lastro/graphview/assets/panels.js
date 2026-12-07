@@ -5,7 +5,7 @@
 
 import { h } from "./dom.js";
 import { catOf, fileName, humanLabel } from "./state.js";
-import { ICONS, svgIcon } from "./strings.js";
+import { ICONS } from "./strings.js";
 
 function same(a, b) {
   var clean = function (s) { return String(s || "").toLowerCase().replace(/[\s.…:;!]+$/g, "").replace(/\s+/g, " ").trim(); };
@@ -47,10 +47,11 @@ export function installPanels(v) {
   v.citeRow = function (path, line) {
     var open = v.opts.onOpenFile;
     return h("p", { class: "cite" }, [
-      h("span", { class: "glyph", html: svgIcon(ICONS.file) }),
-      h("span", { class: "path", title: path, text: fileName(path) + (line ? " · " + T.line + " " + line : "") }),
+      h("span", { class: "glyph", html: v.icon(ICONS.file) }),
+      h("span", { class: "path", title: path, text: fileName(path) }),
+      line ? h("span", { class: "line", text: T.line + " " + line }) : null,
       open ? h("button", { class: "link", type: "button", "data-open-file": "", on: { click: function () { open(path, line || null); } } },
-        [h("span", { text: T.openFile }), h("span", { class: "glyph", html: svgIcon(ICONS.open) })]) : null
+        [h("span", { text: T.openFile }), h("span", { class: "glyph", html: v.icon(ICONS.open) })]) : null
     ]);
   };
 
@@ -79,7 +80,7 @@ export function installPanels(v) {
         title.classList.toggle("long", statement.length > 110);
       } else if (n.type !== "Source" && statement) holder.appendChild(h("p", { class: "statement", text: statement }));
       if (det.quote && !same(det.quote, title.textContent)) {
-        holder.appendChild(h("figure", { class: "quote", style: "--qc: var(--lt-" + v.colourKey(n) + ")" }, [
+        holder.appendChild(h("figure", { class: "quote", style: "--qc: var(" + v.colourVar(n) + ")" }, [
           h("blockquote", { text: det.quote }), det.source ? h("figcaption", null, [v.citeRow(det.source, det.line)]) : null
         ]));
       } else if (det.source) holder.appendChild(v.citeRow(det.source, det.line));
@@ -89,7 +90,7 @@ export function installPanels(v) {
         holder.appendChild(h("h3", { text: T.inQueue + " (" + asks.length + ")" }));
         asks.forEach(function (q) {
           holder.appendChild(h("div", { class: "ask " + (q.priority || "") }, [
-            h("p", { class: "top" }, [h("span", { class: "prio " + (q.priority || "") }, [h("i", { "aria-hidden": "true" }), T.prio[q.priority] || ""]),
+            h("p", { class: "top" }, [h("span", { class: "prio " + (q.priority || "") }, [v.prioMark(q.priority), T.prio[q.priority] || ""]),
               q.kind ? h("span", { text: "· " + (T.qkind[q.kind] || q.kind) }) : null]),
             h("p", { class: "proposal", text: q.proposal || "" }),
             v.decideActions(q)
@@ -98,7 +99,7 @@ export function installPanels(v) {
       }
       var facts = h("ul", { class: "facts" });
       var fact = function (icon, label, value) {
-        if (value) facts.appendChild(h("li", { title: label }, [h("span", { class: "glyph", html: svgIcon(icon) }), h("span", { class: "sr-only", text: label + ": " }), value]));
+        if (value) facts.appendChild(h("li", { title: label }, [h("span", { class: "glyph", html: v.icon(icon) }), h("span", { class: "sr-only", text: label + ": " }), value]));
       };
       fact(ICONS.date, T.date, det.date);
       fact(ICONS.person, T.decidedBy, det.decided_by);
@@ -197,13 +198,13 @@ export function installPanels(v) {
           cells.push({ f: f, el: tok });
           list.appendChild(h("li", null, [h("button", { class: "read-item", type: "button", title: f.path, on: { click: function () {
             if (v.opts.onOpenFile) v.opts.onOpenFile(f.path, null); else v.select(f.i, { keyboard: true });
-          } } }, [h("span", { class: "glyph", html: svgIcon(ICONS.file) }), h("span", { class: "txt", text: fileName(f.path) }), tok])]));
+          } } }, [h("span", { class: "glyph", html: v.icon(ICONS.file) }), h("span", { class: "txt", text: fileName(f.path) }), tok])]));
         });
         fillTokens();
       };
       show(0, FIRST_ITEMS);
       var section = h("details", { class: "read-group", open: k < FIRST_GROUPS ? true : null }, [
-        h("summary", null, [h("span", { class: "glyph", html: svgIcon(ICONS.folder) }), h("span", { class: "txt", text: g.dir || v.G.notebook }),
+        h("summary", null, [h("span", { class: "glyph", html: v.icon(ICONS.folder) }), h("span", { class: "txt", text: g.dir || v.G.notebook }),
           h("span", { class: "n", text: String(g.files.length) })]),
         list
       ]);

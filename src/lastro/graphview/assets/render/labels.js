@@ -96,14 +96,14 @@ export function installLabels(v) {
     var closer = k > v.fitK() * 1.5;
     if (closer) {
       for (var d = 0; d < v.drawnCount; d++) { var dn = v.nodeOrder[d]; if (AL[dn] > 0.02) occNode(dn); }
-      g.font = fsPx(2) + "px " + v.FONT; g.textAlign = "left";
+      g.font = fsPx(1) + "px " + v.FONT; g.textAlign = "left";
       for (j = 0; j < N && shown < limit; j++) {
         i = v.bySize[j];
         if (labelled[i] === labelPass) continue;
         labelled[i] = labelPass;
         if (AL[i] < 0.55 || v.nodeBucket[i] < 0 || v.isQueue(i) || SR[i] < 9) continue;
         if (v.labelW[i] < 0) v.labelW[i] = g.measureText(v.labelText[i]).width;
-        var w = v.labelW[i], hh = 15, gap = SR[i] + 5, x = SX[i] + gap, y = SY[i] - hh / 2;
+        var w = v.labelW[i], hh = 17, gap = SR[i] + 5, x = SX[i] + gap, y = SY[i] - hh / 2;
         var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && fits(lx - 2, y, w + 4, hh); };
         if (!room(x)) { x = SX[i] - gap - w; if (!room(x)) continue; }
         occAdd(x - 2, y, w + 4, hh);
@@ -127,22 +127,22 @@ export function installLabels(v) {
   function orbName(g, cx, cy, k, ts, entering, focusing) {
     var born = entering ? ramp(ts, v.entryT0 + 0.3, 0.4) : 1, orbit = ORB * 0.86 * k, core = ORB * 0.4 * k;
     if (core <= 6 || born <= 0) return;
-    var y = cy + orbit + 15, sub = v.T.notes(v.noteCount()), big = "650 " + (fsPx(3) + 0.5) + "px " + v.FONT, small = fsPx(2) + "px " + v.FONT;
+    var y = cy + orbit + 15, sub = v.T.notes(v.noteCount()), big = "650 " + fsPx(2) + "px " + v.FONT, small = fsPx(1) + "px " + v.FONT;
     g.font = big; var w = g.measureText(v.G.notebook).width;
     g.font = small; w = Math.max(w, g.measureText(sub).width, 80);
-    if (focusing && !fits(cx - w / 2 - 6, y - 10, w + 12, 36)) return;
-    occAdd(cx - w / 2 - 6, y - 10, w + 12, 36);
+    if (focusing && !fits(cx - w / 2 - 6, y - 10, w + 12, 38)) return;
+    occAdd(cx - w / 2 - 6, y - 10, w + 12, 38);
     g.globalAlpha = (focusing ? 0.55 : 1) * born;
     g.textAlign = "center"; g.strokeStyle = v.colors.surface; g.lineWidth = 3.5;
     g.font = big; g.strokeText(v.G.notebook, cx, y); g.fillStyle = v.colors.ink; g.fillText(v.G.notebook, cx, y);
-    g.font = small; g.strokeText(sub, cx, y + 16); g.fillStyle = v.colors.ink2; g.fillText(sub, cx, y + 16);
+    g.font = small; g.strokeText(sub, cx, y + 18); g.fillStyle = v.colors.ink2; g.fillText(sub, cx, y + 18);
     g.globalAlpha = 1;
   }
 
   // community names last, at the outer edge of each, where nothing else sits
   function sectorNames(g, cx, cy, k, focus, namesIn) {
     var W = v.W, H = v.H;
-    g.font = "600 " + (fsPx(2) + 0.5) + "px " + v.FONT; g.textAlign = "center";
+    g.font = "600 " + fsPx(1) + "px " + v.FONT; g.textAlign = "center";
     v.sectors.forEach(function (s) {
       if (s.n < 3 || s.name === "agents") return;
       if (!s.members.some(function (m) { return v.VT[m] > 0.5; })) return; // a community the question left empty goes unnamed
@@ -163,11 +163,11 @@ export function installLabels(v) {
     var T = v.T, title = v.labelText[n], node = v.nodes[n], NPR = v.NPR, colors = v.colors, SX = v.SX, SY = v.SY, W = v.W, H = v.H;
     var sub = (T.cat[catOf(node)] || node.type) + (node.weight != null && node.type !== "Group" && node.type !== "Agent" ? " · " + T.weightOf(node.weight) : "");
     if (NPR[n] >= 2) sub = T.prio[NPR[n] === 3 ? "blocking" : "important"] + " · " + sub;
-    g.font = "600 " + fsPx(2) + "px " + v.FONT;
+    g.font = "600 " + fsPx(1) + "px " + v.FONT;
     var tw = g.measureText(title).width;
     g.font = fsPx(1) + "px " + v.FONT;
     var sw = g.measureText(sub).width;
-    var w = Math.max(tw, sw) + 18, hh = 36, gap = v.SR[n] + 8;
+    var w = Math.max(tw, sw) + 18, hh = 40, gap = v.SR[n] + 8;
     // beside the note, right then left; then a little higher or lower, still beside it
     var x = 0, y = 0, spots = [[1, 0], [-1, 0], [1, -1], [1, 1], [-1, -1], [-1, 1]], found = false;
     for (var s = 0; s < spots.length && !found; s++) {
@@ -191,9 +191,9 @@ export function installLabels(v) {
     g.fillStyle = v.styles[v.STY[n]].color;
     g.fillRect(x < SX[n] ? x + w - 2.5 : x, y + 7, 2.5, hh - 14);
     g.textAlign = "left";
-    g.font = "600 " + fsPx(2) + "px " + v.FONT; g.fillStyle = v.FADED[n] ? colors.ink2 : colors.ink; g.fillText(title, x + 10, y + 13);
+    g.font = "600 " + fsPx(1) + "px " + v.FONT; g.fillStyle = v.FADED[n] ? colors.ink2 : colors.ink; g.fillText(title, x + 10, y + 13.5);
     g.font = fsPx(1) + "px " + v.FONT; g.fillStyle = alert || colors.ink2;
-    g.fillText(sub, x + 10, y + 26);
+    g.fillText(sub, x + 10, y + 28);
     return true;
   }
 }

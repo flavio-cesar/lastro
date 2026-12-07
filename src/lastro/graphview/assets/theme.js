@@ -24,17 +24,17 @@ export function installTheme(v) {
     v.colors = {
       page: get("--lt-bg"), surface: get("--lt-surface"), ink: get("--lt-text"), ink2: text2, ink3: get("--lt-muted"),
       edge: get("--lt-muted"), conflict: get("--lt-danger"), pending: get("--lt-warn"), reference: text2,
-      pool: dark ? get("--lt-surface-3") : get("--lt-surface-2"),
-      card: dark ? get("--lt-surface-3") : get("--lt-surface-2"), cardLine: get("--lt-line"),
-      orbCore: dark ? get("--lt-text") : get("--lt-surface-2"), orbRim: dark ? get("--lt-focus") : get("--lt-muted"),
+      pool: get("--lt-surface-3"), card: get("--lt-surface-3"), cardLine: get("--lt-line"),
+      // the notebook's orb wears the one brand colour, ink blue
+      orbCore: dark ? get("--lt-text") : get("--lt-surface-3"), orbRim: get("--lt-accent"),
       particle: withAlpha(text2, dark ? 0.3 : 0.2),
       vignette: dark ? "rgba(0,0,0,0.55)" : "rgba(80,60,30,0.05)"
     };
     v.famColour = {};
-    FAMILY_SLOTS.concat([FAMILY_OTHER]).forEach(function (key) { v.famColour[key] = get("--lt-" + key); });
+    FAMILY_SLOTS.concat([FAMILY_OTHER]).forEach(function (key) { v.famColour[key] = get(tokenOfKey(key)); });
     v.FONT = get("--lt-font-ui") || "system-ui, sans-serif";
     // the type scale, in pixels, for the names drawn on the canvas
-    v.fs = [11, 12, 13.5, 15, 19, 26].map(function (fallback, n) {
+    v.fs = [13, 15, 17, 21, 26, 33].map(function (fallback, n) {
       var raw = cs.getPropertyValue("--lt-fs-" + (n + 1)).trim(), px = parseFloat(raw);
       return !px ? fallback : /rem$/.test(raw) ? px * 16 : px;
     });
@@ -71,16 +71,16 @@ export function installTheme(v) {
   }
   v.makeSprites = makeSprites;
 
-  // "dark", "light", or null to follow the system
+  // "dark", "light", or null to follow the system. The block always carries a data-theme
+  // (the brand tokens switch on it), so following the system means setting it for the system
+  function systemDark() { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
   v.setTheme = function (theme, keep) {
-    if (theme === "dark" || theme === "light") v.root.setAttribute("data-theme", theme);
-    else v.root.removeAttribute("data-theme");
+    v.followSystem = !(theme === "dark" || theme === "light");
+    v.root.setAttribute("data-theme", v.followSystem ? (systemDark() ? "dark" : "light") : theme);
     if (keep) { try { localStorage.setItem("lastro-theme", theme || ""); } catch (e) { /* storage may be off for files */ } }
     v.readColors();
     v.kick();
   };
-  v.isDark = function () {
-    var t = v.root.getAttribute("data-theme");
-    return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  };
+  v.systemChanged = function () { if (v.followSystem) v.setTheme(null); };
+  v.isDark = function () { return v.root.getAttribute("data-theme") === "dark"; };
 }

@@ -5,12 +5,16 @@
 
 import { h } from "./dom.js";
 import { PRIO_ORDER, PRIO_RANK } from "./state.js";
-import { ICONS, svgIcon } from "./strings.js";
+import { ICONS } from "./strings.js";
 
 const PROBLEM_KINDS = { conflict: 1, duplicate: 1, newer_memory: 1 };
 
 export function installQueue(v) {
   var T = v.T;
+  // how urgent, as the brand's alert icon (red blocks, amber matters); what can wait keeps a quiet diamond
+  v.prioMark = function (priority) {
+    return h("span", { class: "prio-mark", html: v.icon(priority === "blocking" ? ICONS.blocking : priority === "important" ? ICONS.important : ICONS.wait) });
+  };
   v.queueEntries = function () {
     var seen = {}, list = [], DETAILS = v.DETAILS;
     Object.keys(DETAILS).forEach(function (g) {
@@ -40,7 +44,7 @@ export function installQueue(v) {
     var decide = v.opts.onDecide;
     if (decide) {
       return h("div", { class: "actions" }, [h("button", { class: "btn action", type: "button", "data-decide": q.id,
-        on: { click: function () { decide(q); } } }, [h("span", { html: svgIcon(ICONS.decide) }), T.decide])]);
+        on: { click: function () { decide(q); } } }, [h("span", { html: v.icon(ICONS.decide) }), T.decide])]);
     }
     var hint = h("p", { class: "hint decide-hint", text: T.decideHint, hidden: true });
     return h("div", { class: "actions quiet" }, [
@@ -61,7 +65,7 @@ export function installQueue(v) {
       var text = q.proposal || (self !== undefined ? v.nodes[self].label : q.id);
       list.appendChild(h("li", null, [
         h("div", { class: "top" }, [
-          h("span", { class: "prio " + (q.priority || "") }, [h("i", { "aria-hidden": "true" }), T.prio[q.priority] || ""]),
+          h("span", { class: "prio " + (q.priority || "") }, [v.prioMark(q.priority), T.prio[q.priority] || ""]),
           q.kind ? h("span", { text: "· " + (T.qkind[q.kind] || q.kind) }) : null
         ]),
         self !== undefined

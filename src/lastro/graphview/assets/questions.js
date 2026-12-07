@@ -3,9 +3,9 @@
  * A filter answers in a wave from the centre out, the order the map is read in. */
 
 import { h } from "./dom.js";
-import { FLAG, NOTE_CATS, OUT_STATUS, catOf } from "./state.js";
+import { FLAG, NOTE_CATS, OUT_STATUS, FAMILY_OTHER, catOf } from "./state.js";
 import { PRESET_ICONS } from "./strings.js";
-import { catVar } from "./theme.js";
+import { catVar, tokenOfKey } from "./theme.js";
 import { crit, clock, W_FAST } from "./motion.js";
 
 export const PRESETS = ["all", "holds", "always", "heaviest", "conflict", "behind", "pending"];
@@ -23,12 +23,13 @@ export function installQuestions(v) {
   v.activePreset = "all";
   var isQueue = v.isQueue, isContext = v.isContext;
 
+  v.colourVar = function (n) { return tokenOfKey(v.colourKey(n)); };
   // one note: its community's colour, and the seal if it is a law
   v.noteDot = function (i, extra) {
     var n = v.nodes[i];
     if (NOTE_CATS.indexOf(catOf(n)) < 0 || n.type === "Group") return kindDot(catOf(n), extra);
     return h("span", { class: "dot" + (n.type === "Rule" ? " seal" : "") + (extra ? " " + extra : ""),
-      style: "--dc: var(--lt-" + v.colourKey(n) + ")", "aria-hidden": "true" });
+      style: "--dc: var(" + tokenOfKey(v.colourKey(n)) + ")", "aria-hidden": "true" });
   };
 
   function passes(i) {
@@ -140,7 +141,7 @@ export function installQuestions(v) {
     T.presets.forEach(function (p) {
       if (p[0] === "pending" && !hasQueue) return;
       v.$("presets").appendChild(h("button", { type: "button", "data-preset": p[0], "aria-pressed": p[0] === v.activePreset ? "true" : "false",
-        on: { click: function () { v.setPreset(p[0]); } } }, [h("span", { html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + PRESET_ICONS[p[0]] + "</svg>" }), p[1]]));
+        on: { click: function () { v.setPreset(p[0]); } } }, [h("span", { html: v.icon(PRESET_ICONS[p[0]]) }), p[1]]));
     });
     NOTE_CATS.concat(["other"]).forEach(function (c) { // files, agents and the queue have their own switches
       if (!catCounts[c]) return;
@@ -233,7 +234,7 @@ export function installQuestions(v) {
     row([d("--dc: var(--lt-muted)", "small"), d("--dc: var(--lt-text-2); margin-left: 3px", "big")], K.weigh);
     // the communities that have their own colour, biggest first
     Object.keys(v.familyOf).sort(function (a, b) { return v.familyOf[a] < v.familyOf[b] ? -1 : 1; }).forEach(function (s) {
-      if (v.familyOf[s] === "fam-8") return;
+      if (v.familyOf[s] === FAMILY_OTHER) return;
       row([d("--dc: var(--lt-" + v.familyOf[s] + ")")], v.sectorName(s));
     });
     if (v.nodes.some(function (n) { return n.type === "Resolution"; })) {

@@ -66,8 +66,23 @@ def test_the_canvas_reads_the_brand_tokens_only(tmp_path: Path) -> None:
     allowed |= {"--dc", "--qc"}  # a dot's and a quote's own colour, set inline from a token
     assert used <= allowed, used - allowed
     script = bundle("page.js")
-    assert '"--lt-" + key' in script and "--lt-font-ui" in script  # families and fonts come from the tokens
+    assert 'return "--lt-" + (key.indexOf("fam-")' in script and "--lt-font-ui" in script  # families and fonts come from the tokens
     assert "prefers-reduced-motion" not in style and "prefers-reduced-motion" not in script
+    assert not re.search(r"--lt-[a-z0-9-]+\s*:", style)  # graph.css only reads tokens; lastro/brand/tokens.css defines them
+
+
+def test_the_static_page_carries_the_brand_with_it(tmp_path: Path) -> None:
+    write_graph(*demo_data.demo_notebook(), tmp_path / "page")
+    css = (tmp_path / "page" / "assets" / "graph.css").read_text(encoding="utf-8")
+    html = (tmp_path / "page" / "index.html").read_text(encoding="utf-8")
+    brand = ASSETS.parents[1] / "brand"
+    assert css.startswith((brand / "tokens.css").read_text(encoding="utf-8").strip()[:200])
+    assert css.count('url("data:font/woff2;base64,') == 3 and "url(\"atkinson" not in css  # file:// blocks font files
+    script = bundle("page.js")
+    named = set(re.findall(r'"(i-[a-z0-9-]+)"', script)) & set(re.findall(r'<symbol id="([^"]+)"', (brand / "icons.svg").read_text(encoding="utf-8")))
+    inline = set(re.findall(r'<symbol id="([^"]+)"', html))
+    assert named and inline == named  # the symbols the page uses, and only those
+    assert "icons.svg#" not in script  # the static page points at its inline symbols
 
 
 def test_the_panels_lost_the_copy_blocks_and_the_raw_reading_list(tmp_path: Path) -> None:

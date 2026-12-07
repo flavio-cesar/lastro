@@ -18,10 +18,10 @@ const EDGE_TYPE = { LOADS: 1, PAIR: 2, CONFLICTS_WITH: 3, SUPERSEDES: 4, ABOUT: 
 export const EDGE_STYLES = 7;
 // the notebook's orb, in layout units; the layout keeps 80 free round it for the orb and its name
 export const ORB = 46;
-// A note takes the colour of its community: the seven biggest subjects get the seven
-// family hues, the rest share the eighth, a quiet slate
-export const FAMILY_SLOTS = ["fam-1", "fam-2", "fam-3", "fam-4", "fam-5", "fam-6", "fam-7"];
-export const FAMILY_OTHER = "fam-8";
+// A note takes the colour of its community: the eight biggest subjects get the eight
+// family hues of the brand, in order; a ninth subject goes grey
+export const FAMILY_SLOTS = ["fam-1", "fam-2", "fam-3", "fam-4", "fam-5", "fam-6", "fam-7", "fam-8"];
+export const FAMILY_OTHER = "c-other";
 
 export function catOf(node) {
   if (CATS.indexOf(node.category) >= 0) return node.category;
