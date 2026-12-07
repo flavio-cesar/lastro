@@ -1,0 +1,1350 @@
+/* Lastro graph page.
+ *
+ * Canvas 2D drawn by hand: no library, no build step, no network, no modules,
+ * so the folder opens from disk with two clicks. The data arrive by <script>:
+ *   window.LASTRO_GRAPH            data/skeleton.js (graph-data contract v1)
+ *   window.LASTRO_DETAILS[group]   data/detail-<group>.js, added on a click
+ * Positions come from the export (lastro.graphview.layout): nothing moves by
+ * itself, the same data always give the same map.
+ */
+(function () {
+  "use strict";
+
+  var STRINGS = {
+    en: {
+      filters: "Filters", search: "Search the map", searchPh: "Search a note, file or subject",
+      queue: "Queue", theme: "Light or dark", ask: "Ask the map", howToRead: "How to read it", filter: "Filter", reset: "Show everything",
+      kind: "Kind", readMode: "How agents read it", agent: "Agent", state: "Situation", minWeight: "Weighs at least",
+      pendingOnly: "Only what waits for a decision", allLinks: "Show every link",
+      zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "See the whole map", close: "Close",
+      queueKicker: "Read only", queueTitle: "Waiting for your decision",
+      queueHint: "Copy the command and run it, or give the sentence to your agent.",
+      presets: [["all", "Everything"], ["holds", "What holds here?"], ["always", "What is always read?"], ["heaviest", "Which law weighs most?"],
+        ["conflict", "Where do notes disagree?"], ["behind", "What was left behind?"], ["pending", "What waits for me?"]],
+      notes: function (n) { return n + (n === 1 ? " note" : " notes"); },
+      conflicts: function (n) { return n + (n === 1 ? " conflict" : " conflicts"); },
+      waiting: function (n) { return n + " waiting for you"; },
+      showing: function (a, b) { return a === b ? "Showing all " + b : "Showing " + a + " of " + b; },
+      cat: { rule: "Law", decision: "Decision", state: "State", memory: "Memory", reference: "Research", source: "File", agent: "Agent", resolution: "Open question", other: "Other" },
+      rings: ["laws", "decisions", "states", "memories", "open questions", "files", "agents", "research"],
+      modes: { always: "Always read", on_task: "Read for a task", on_demand: "Only when asked", unreached: "No agent reaches it", none: "Not set" },
+      states: { all: "Everything", holds: "Holds now", out: "No longer holds", conflict: "In conflict", stale: "Out of date", behind: "Left behind" },
+      everyAgent: "Every agent",
+      legend: { center: "Closer to the centre: more authority. Each slice is one subject.", size: "Bigger: weighs more", ring: "Dark outline: always read",
+        conflict: "Red line: the two disagree", replaced: "Dashed line: replaced", faded: "Faded: no longer holds", pending: "Waits for your decision" },
+      weightOf: function (n) { return "weight " + n; },
+      whyWeighs: function (n) { return "Why it weighs " + n; },
+      quote: "In the source", where: "File", line: "line", date: "Date", decidedBy: "Decided by", readBy: "Read by", subject: "Subject",
+      history: "History", links: "Connected to", loading: "Loading the detail", noDetail: "This export has no detail for this note.",
+      moreLinks: function (n) { return "Show " + n + " more"; },
+      openGroup: function (n) { return "Put the " + n + " notes on the map"; }, closeGroup: "Close the group",
+      groupOpen: function (n) { return n + " notes are on the map, at the outer edge."; }, groupHint: "Click to open",
+      backToQueue: "Back to the queue",
+      prio: { blocking: "Blocking", important: "Important", can_wait: "Can wait" },
+      qkind: { conflict: "Conflict", stale_copy: "Old copy", superseded_cited: "Replaced, still cited", newer_memory: "Newer memory", duplicate: "Duplicate", undated: "No date" },
+      copyCmd: "Copy command", copySay: "Copy sentence", copied: "Copied", queueEmpty: "Nothing waits for a decision.",
+      sayFallback: function (id, p) { return "Lastro has an open question " + id + ": " + p + ". Tell me what to keep."; },
+      status: { in_force: "holds", revoked: "revoked", suspended: "suspended", superseded: "replaced", proposed: "proposed", unknown: "unknown", open: "open" },
+      rel: { MENTIONED_IN: "mentioned in", SUPERSEDES: "replaces", CONFLICTS_WITH: "disagrees with", ABOUT: "about", LOADS: "loads", CITES: "cites",
+        SUMMARIZED_IN: "summarised in", DERIVES_FROM: "comes from", NEXT_READ: "read next" },
+      relIn: { MENTIONED_IN: "mentions", SUPERSEDES: "replaced by", CONFLICTS_WITH: "disagrees with", ABOUT: "open question", LOADS: "loaded by", CITES: "cited by",
+        SUMMARIZED_IN: "summarises", DERIVES_FROM: "source of", NEXT_READ: "read before" },
+      suspect: "may disagree with",
+      noData: "The map data did not load (data/skeleton.js). Run lastro graph again to write this folder.",
+      noCanvas: "This browser cannot draw the map.",
+      canvasLabel: function (n) { return "Map of " + n + " notes. Use the search box, the questions on the left or the queue to reach a note with the keyboard."; },
+      none: "none", noMatch: "Nothing found"
+    },
+    pt: {
+      filters: "Filtros", search: "Buscar no mapa", searchPh: "Busque uma anotação, arquivo ou assunto",
+      queue: "Fila", theme: "Claro ou escuro", ask: "Pergunte ao mapa", howToRead: "Como ler", filter: "Filtrar", reset: "Mostrar tudo",
+      kind: "Tipo", readMode: "Como os agentes leem", agent: "Agente", state: "Situação", minWeight: "Peso mínimo",
+      pendingOnly: "Só o que espera decisão", allLinks: "Mostrar todas as ligações",
+      zoomIn: "Aproximar", zoomOut: "Afastar", fit: "Ver o mapa inteiro", close: "Fechar",
+      queueKicker: "Só leitura", queueTitle: "Esperando a sua decisão",
+      queueHint: "Copie o comando e rode, ou passe a frase para o seu agente.",
+      presets: [["all", "Tudo"], ["holds", "O que vale aqui?"], ["always", "O que é sempre lido?"], ["heaviest", "Qual lei pesa mais?"],
+        ["conflict", "Onde há conflito?"], ["behind", "O que ficou para trás?"], ["pending", "O que espera por mim?"]],
+      notes: function (n) { return n + (n === 1 ? " anotação" : " anotações"); },
+      conflicts: function (n) { return n + (n === 1 ? " conflito" : " conflitos"); },
+      waiting: function (n) { return n + " esperando você"; },
+      showing: function (a, b) { return a === b ? "Mostrando todas as " + b : "Mostrando " + a + " de " + b; },
+      cat: { rule: "Lei", decision: "Decisão", state: "Estado", memory: "Memória", reference: "Pesquisa", source: "Arquivo", agent: "Agente", resolution: "Pendência", other: "Outro" },
+      rings: ["leis", "decisões", "estados", "memórias", "pendências", "arquivos", "agentes", "pesquisas"],
+      modes: { always: "Sempre lida", on_task: "Lida por tarefa", on_demand: "Só quando pedem", unreached: "Nenhum agente chega", none: "Sem modo" },
+      states: { all: "Tudo", holds: "Vale agora", out: "Não vale mais", conflict: "Em conflito", stale: "Vencido", behind: "Ficou para trás" },
+      everyAgent: "Todos os agentes",
+      legend: { center: "Mais perto do centro: manda mais. Cada fatia é um assunto.", size: "Maior: pesa mais", ring: "Contorno escuro: sempre lida",
+        conflict: "Linha vermelha: as duas discordam", replaced: "Linha tracejada: substituída", faded: "Apagada: não vale mais", pending: "Espera a sua decisão" },
+      weightOf: function (n) { return "peso " + n; },
+      whyWeighs: function (n) { return "Por que pesa " + n; },
+      quote: "Na fonte", where: "Arquivo", line: "linha", date: "Data", decidedBy: "Quem decidiu", readBy: "Quem lê", subject: "Assunto",
+      history: "Linha do tempo", links: "Ligada a", loading: "Carregando o detalhe", noDetail: "Esta exportação não tem detalhe desta anotação.",
+      moreLinks: function (n) { return "Mostrar mais " + n; },
+      openGroup: function (n) { return "Abrir as " + n + " no mapa"; }, closeGroup: "Fechar o grupo",
+      groupOpen: function (n) { return n + " anotações estão no mapa, na borda."; }, groupHint: "Clique para abrir",
+      backToQueue: "Voltar para a fila",
+      prio: { blocking: "Bloqueante", important: "Importante", can_wait: "Pode esperar" },
+      qkind: { conflict: "Conflito", stale_copy: "Cópia velha", superseded_cited: "Substituída, ainda citada", newer_memory: "Memória mais nova", duplicate: "Duplicada", undated: "Sem data" },
+      copyCmd: "Copiar comando", copySay: "Copiar frase", copied: "Copiado", queueEmpty: "Nada espera decisão.",
+      sayFallback: function (id, p) { return "O Lastro tem uma pendência " + id + ": " + p + ". Diga o que manter."; },
+      status: { in_force: "vale", revoked: "revogada", suspended: "suspensa", superseded: "substituída", proposed: "proposta", unknown: "sem situação", open: "aberta" },
+      rel: { MENTIONED_IN: "citada em", SUPERSEDES: "substitui", CONFLICTS_WITH: "discorda de", ABOUT: "sobre", LOADS: "carrega", CITES: "cita",
+        SUMMARIZED_IN: "resumida em", DERIVES_FROM: "nasceu de", NEXT_READ: "lida depois" },
+      relIn: { MENTIONED_IN: "cita", SUPERSEDES: "substituída por", CONFLICTS_WITH: "discorda de", ABOUT: "pendência", LOADS: "carregado por", CITES: "citado por",
+        SUMMARIZED_IN: "resume", DERIVES_FROM: "origem de", NEXT_READ: "lida antes" },
+      suspect: "talvez discorde de",
+      noData: "Os dados do mapa não carregaram (data/skeleton.js). Rode lastro graph de novo para escrever esta pasta.",
+      noCanvas: "Este navegador não consegue desenhar o mapa.",
+      canvasLabel: function (n) { return "Mapa de " + n + " anotações. Use a busca, as perguntas à esquerda ou a fila para chegar a uma anotação pelo teclado."; },
+      none: "nenhum", noMatch: "Nada encontrado"
+    }
+  };
+
+  var PRESET_ICONS = {
+    all: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    holds: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    always: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    heaviest: '<path d="M12 4v16M6 20h12M5 8h14M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>',
+    conflict: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    behind: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+    pending: '<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/>'
+  };
+  var COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+
+  var doc = document;
+  var root = doc.documentElement;
+  var LANG = /^pt/i.test(root.lang || "") ? "pt" : "en";
+  var T = STRINGS[LANG];
+  var FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  var DETAILS = (window.LASTRO_DETAILS = window.LASTRO_DETAILS || {});
+  var GROUP_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+  var FLAG = { always_read: 1, conflict: 2, stale: 4, out_of_force: 8, pending: 16, global: 32, heavy: 64 };
+  var CATS = ["rule", "decision", "state", "memory", "reference", "source", "agent", "resolution"];
+  var CAT_OF_TYPE = { Rule: "rule", Decision: "decision", State: "state", Memory: "memory", Reference: "reference", Group: "reference",
+    Source: "source", Agent: "agent", Resolution: "resolution" };
+  var SHAPE_OF_TYPE = { Source: 1, Resolution: 2, Agent: 3, Group: 4 };
+  var EDGE_STATE = { normal: 0, conflict: 1, superseded: 2, suspect: 3 };
+  var OUT_STATUS = { revoked: 1, superseded: 1, suspended: 1 };
+  var PRIO_ORDER = { blocking: 0, important: 1, can_wait: 2 };
+  var LEVELS = 11;
+  var DIM = 0.13;
+
+  function $(id) { return doc.getElementById(id); }
+  function h(tag, attrs, kids) {
+    var el = doc.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (attrs[k] == null || attrs[k] === false) continue;
+      if (k === "text") el.textContent = attrs[k];
+      else if (k === "html") el.innerHTML = attrs[k]; // constant icon markup only, never data
+      else if (k === "on") for (var ev in attrs.on) el.addEventListener(ev, attrs.on[ev]);
+      else if (k === "style") el.style.cssText = attrs[k];
+      else el.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    }
+    (kids || []).forEach(function (kid) { if (kid != null) el.appendChild(typeof kid === "string" ? doc.createTextNode(kid) : kid); });
+    return el;
+  }
+  function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function announce(text) { var live = $("live"); live.textContent = ""; setTimeout(function () { live.textContent = text; }, 30); }
+  function message(text) { var box = $("message"); box.hidden = false; box.replaceChildren(h("p", { text: text })); }
+
+  doc.querySelectorAll("[data-t]").forEach(function (el) {
+    var value = T[el.getAttribute("data-t")];
+    if (typeof value === "string") el.textContent = value;
+  });
+  ["btn-theme", "z-in", "z-out", "z-fit", "p-close", "q-close", "btn-side"].forEach(function (id) {
+    var label = { "btn-theme": T.theme, "z-in": T.zoomIn, "z-out": T.zoomOut, "z-fit": T.fit, "p-close": T.close, "q-close": T.close, "btn-side": T.filters }[id];
+    $(id).setAttribute("title", label);
+  });
+  $("q").setAttribute("placeholder", T.searchPh);
+
+  // --- theme -----------------------------------------------------------------
+  try {
+    var saved = window.localStorage && localStorage.getItem("lastro-theme");
+    if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved);
+  } catch (e) { /* storage may be off for files */ }
+
+  var G = window.LASTRO_GRAPH;
+  var canvas = $("map");
+  var ctx = canvas.getContext && canvas.getContext("2d");
+  if (!G || !Array.isArray(G.nodes) || !Array.isArray(G.edges)) { message(T.noData); return; }
+  if (!ctx) { message(T.noCanvas); return; }
+
+  // --- the model: plain arrays, typed where the drawing loops read them -----
+  var nodes = [], edges = [], byId = new Map();
+  var N = 0, E = 0;
+  var X, Y, R, FL, STY, RING, FADED, VT, VC, ET, EC, HIDE, SX, SY, SR, AL, labelW, labelText;
+  var ES, EE, EST, adjStart, adjList;
+  var styles = [], styleIndex = new Map();
+  var maxSize = 1, grid = new Map(), CELL = 32;
+  var ringStats = [], sectors = [], rOuterNotes = 0, rFit = 1;
+  var groupNode = new Map(); // group name -> index of the Group node standing for it
+  var openGroups = new Set(), mergedGroups = new Set();
+  var bySize = null, normLabels = null;
+
+  function catOf(node) {
+    if (CATS.indexOf(node.category) >= 0) return node.category;
+    return CAT_OF_TYPE[node.type] || "other";
+  }
+
+  function styleOf(node) {
+    var key = catOf(node) + "|" + (SHAPE_OF_TYPE[node.type] || 0);
+    if (!styleIndex.has(key)) { styleIndex.set(key, styles.length); styles.push({ cat: catOf(node), shape: SHAPE_OF_TYPE[node.type] || 0, color: "#999" }); }
+    return styleIndex.get(key);
+  }
+
+  function rebuild() {
+    var oldVC = VC, oldIndex = new Map();
+    for (var o = 0; o < N; o++) oldIndex.set(nodes[o].id, o);
+    N = nodes.length; E = edges.length;
+    X = new Float32Array(N); Y = new Float32Array(N); R = new Float32Array(N); FL = new Uint8Array(N); STY = new Uint8Array(N);
+    RING = new Uint8Array(N); FADED = new Uint8Array(N); VT = new Float32Array(N); VC = new Float32Array(N); ET = new Float32Array(N);
+    EC = new Float32Array(N); HIDE = new Uint8Array(N); SX = new Float32Array(N); SY = new Float32Array(N); SR = new Float32Array(N);
+    AL = new Float32Array(N); labelW = new Float32Array(N); labelText = new Array(N);
+    byId.clear(); groupNode.clear(); grid.clear(); maxSize = 1;
+    for (var i = 0; i < N; i++) {
+      var n = nodes[i];
+      byId.set(n.id, i);
+      X[i] = n.x; Y[i] = n.y; R[i] = Math.max(1, n.size); RING[i] = n.ring;
+      var f = 0;
+      (n.flags || []).forEach(function (name) { f |= FLAG[name] || 0; });
+      FL[i] = f;
+      STY[i] = styleOf(n);
+      FADED[i] = (f & (FLAG.out_of_force | FLAG.stale)) || OUT_STATUS[n.status] ? 1 : 0;
+      if (n.type === "Group") groupNode.set(n.group, i);
+      if (R[i] > maxSize) maxSize = R[i];
+      var prev = oldIndex.has(n.id) ? oldIndex.get(n.id) : -1;
+      VC[i] = prev >= 0 ? oldVC[prev] : (oldVC ? 0 : 1);
+      EC[i] = 1; ET[i] = 1; labelW[i] = -1;
+      var text = String(n.label || n.id);
+      labelText[i] = text.length > 36 ? text.slice(0, 34).trim() + "…" : text;
+    }
+    for (i = 0; i < N; i++) {
+      var g = nodes[i].group;
+      HIDE[i] = groupNode.has(g) && nodes[i].type !== "Group" && !openGroups.has(g) ? 1 : 0;
+    }
+    ES = new Int32Array(E); EE = new Int32Array(E); EST = new Uint8Array(E);
+    var degree = new Int32Array(N + 1), kept = 0;
+    for (var e = 0; e < E; e++) {
+      var s = byId.get(edges[e].source), t = byId.get(edges[e].target);
+      if (s === undefined || t === undefined) { ES[e] = -1; continue; }
+      ES[e] = s; EE[e] = t; EST[e] = EDGE_STATE[edges[e].state] || 0;
+      degree[s]++; degree[t]++; kept++;
+    }
+    adjStart = new Int32Array(N + 1);
+    for (i = 0; i < N; i++) adjStart[i + 1] = adjStart[i] + degree[i];
+    adjList = new Int32Array(adjStart[N]);
+    var fill = adjStart.slice(0, N);
+    for (e = 0; e < E; e++) {
+      if (ES[e] < 0) continue;
+      adjList[fill[ES[e]]++] = e;
+      adjList[fill[EE[e]]++] = e;
+    }
+    CELL = Math.max(24, maxSize * 2);
+    for (i = 0; i < N; i++) {
+      var key = Math.floor(X[i] / CELL) * 65536 + Math.floor(Y[i] / CELL);
+      var cell = grid.get(key);
+      if (cell) cell.push(i); else grid.set(key, [i]);
+    }
+    bySize = null; normLabels = null;
+    measureRings();
+    readColors();
+  }
+
+  function measureRings() {
+    ringStats = [];
+    var sec = new Map();
+    rOuterNotes = 0; rFit = 1;
+    for (var i = 0; i < N; i++) {
+      if (HIDE[i]) continue;
+      var d = Math.hypot(X[i], Y[i]);
+      var st = ringStats[RING[i]] || (ringStats[RING[i]] = { lo: Infinity, hi: 0 });
+      st.lo = Math.min(st.lo, d - R[i]); st.hi = Math.max(st.hi, d + R[i]);
+      rFit = Math.max(rFit, d + R[i]);
+      var type = nodes[i].type;
+      if (RING[i] <= 5 && type !== "Agent" && type !== "Group") {
+        rOuterNotes = Math.max(rOuterNotes, d + R[i]);
+        var a = Math.atan2(X[i], -Y[i]);
+        if (a < 0) a += Math.PI * 2;
+        var s = sec.get(nodes[i].sector) || { name: nodes[i].sector, lo: Infinity, hi: -Infinity };
+        s.lo = Math.min(s.lo, a); s.hi = Math.max(s.hi, a);
+        sec.set(s.name, s);
+      }
+    }
+    sectors = Array.from(sec.values()).sort(function (p, q) { return p.lo - q.lo; });
+    var count = sectors.length;
+    for (var k = 0; k < count; k++) {
+      var cur = sectors[k], next = sectors[(k + 1) % count];
+      var end = k + 1 < count ? (cur.hi + next.lo) / 2 : ((cur.hi + next.lo + Math.PI * 2) / 2) % (Math.PI * 2);
+      cur.end = end; next.start = end;
+    }
+    sectors.forEach(function (s) {
+      var span = count > 1 ? (s.end - s.start + Math.PI * 2) % (Math.PI * 2) : Math.PI * 2;
+      s.mid = (count > 1 ? s.start + span / 2 : 0) % (Math.PI * 2);
+    });
+  }
+
+  function readColors() {
+    var cs = getComputedStyle(root);
+    var get = function (name) { return cs.getPropertyValue(name).trim() || "#888"; };
+    styles.forEach(function (s) { s.color = get("--c-" + (s.cat === "other" ? "other" : s.cat)); });
+    colors = {
+      surface: get("--surface"), band: get("--band"), line: get("--line"), ink: get("--ink"), ink2: get("--ink-2"), ink3: get("--ink-3"),
+      edge: get("--edge"), conflict: get("--c-conflict"), pending: get("--c-resolution"), reference: get("--c-reference")
+    };
+  }
+  var colors = {};
+
+  // --- camera ----------------------------------------------------------------
+  var W = 0, H = 0, DPR = 1;
+  var cam = { x: 0, y: 0, k: 1 }, tgt = { x: 0, y: 0, k: 1 };
+  var userMoved = false;
+
+  function fitK() { return Math.max(0.02, (Math.min(W, H) / 2 - 30) / (rFit + 40)); }
+  function insetX() { return panelOpen() && W > 760 ? Math.min(420, W * 0.45) / 2 : 0; }
+  function fit(instant) {
+    tgt.k = fitK(); tgt.x = insetX() / tgt.k; tgt.y = 0;
+    if (instant) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; }
+    kick();
+  }
+  function zoomAt(sx, sy, factor) {
+    var base = fitK();
+    var k = clamp(tgt.k * factor, base * 0.5, base * 60);
+    var wx = (sx - W / 2) / tgt.k + tgt.x, wy = (sy - H / 2) / tgt.k + tgt.y;
+    tgt.k = k; tgt.x = wx - (sx - W / 2) / k; tgt.y = wy - (sy - H / 2) / k;
+    userMoved = true;
+    kick();
+  }
+  function focusNode(i, minK) {
+    var k = Math.max(tgt.k, minK || fitK() * 2.4);
+    tgt.k = Math.min(k, fitK() * 60);
+    tgt.x = X[i] + insetX() / tgt.k; tgt.y = Y[i];
+    userMoved = true;
+    kick();
+  }
+  function stepCamera(dt) {
+    var a = 1 - Math.exp(-dt / 115);
+    cam.x += (tgt.x - cam.x) * a;
+    cam.y += (tgt.y - cam.y) * a;
+    cam.k = Math.exp(Math.log(cam.k) + (Math.log(tgt.k) - Math.log(cam.k)) * a);
+    var settled = Math.abs(tgt.x - cam.x) * cam.k < 0.05 && Math.abs(tgt.y - cam.y) * cam.k < 0.05 && Math.abs(tgt.k / cam.k - 1) < 1e-4;
+    if (settled) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; }
+    return !settled;
+  }
+
+  // --- fades: what the filters and the focus ask for, eased ------------------
+  var fading = true;
+  function stepFades(dt) {
+    if (!fading) return false;
+    var a = 1 - Math.exp(-dt / 110), moving = false;
+    for (var i = 0; i < N; i++) {
+      var dv = VT[i] - VC[i], de = ET[i] - EC[i];
+      if (dv > 0.004 || dv < -0.004) { VC[i] += dv * a; moving = true; } else VC[i] = VT[i];
+      if (de > 0.004 || de < -0.004) { EC[i] += de * a; moving = true; } else EC[i] = ET[i];
+    }
+    fading = moving;
+    return moving;
+  }
+
+  var raf = 0, lastT = 0, pulse = { i: -1, t: 0 };
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  function frame(now) {
+    raf = 0;
+    var dt = lastT ? Math.min(64, now - lastT) : 16;
+    lastT = now;
+    var moving = stepCamera(dt);
+    var changing = stepFades(dt);
+    draw(now);
+    if (moving || changing || (pulse.i >= 0 && now - pulse.t < 900)) kick(); else lastT = 0;
+  }
+
+  function resize() {
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width === W && rect.height === H) return;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, rect.width); H = Math.max(1, rect.height);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    if (!userMoved) fit(true);
+    kick();
+  }
+
+  // --- drawing ---------------------------------------------------------------
+  var nodeOrder, nodeBucket, edgeOrder, edgeBucket;
+  function ensureScratch() {
+    if (!nodeOrder || nodeOrder.length !== N) { nodeOrder = new Int32Array(N); nodeBucket = new Int32Array(N); }
+    if (!edgeOrder || edgeOrder.length !== E) { edgeOrder = new Int32Array(E); edgeBucket = new Int32Array(E); }
+  }
+
+  function shapePath(shape, x, y, r) {
+    if (r < 1.2) { ctx.rect(x - 1, y - 1, 2, 2); return; }
+    if (shape === 1) { var q = r * 0.86; ctx.rect(x - q, y - q, q * 2, q * 2); }
+    else if (shape === 2) { var d = r * 1.18; ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); }
+    else if (shape === 3) { var s = r * 0.9; if (ctx.roundRect) ctx.roundRect(x - s, y - s, s * 2, s * 2, s * 0.32); else ctx.rect(x - s, y - s, s * 2, s * 2); }
+    else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  }
+
+  function focusActive() { return selected >= 0 || searchSet !== null; }
+
+  function draw(now) {
+    ensureScratch();
+    var k = cam.k, cx = W / 2 - cam.x * k, cy = H / 2 - cam.y * k;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = colors.surface;
+    ctx.fillRect(0, 0, W, H);
+
+    // ring bands, slice borders and the ring names in the gaps
+    ctx.fillStyle = colors.band;
+    for (var r = 0; r < ringStats.length; r++) {
+      var st = ringStats[r];
+      if (!st) continue;
+      ctx.beginPath();
+      ctx.arc(cx, cy, (st.hi + 5) * k, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(0, st.lo - 5) * k, 0, Math.PI * 2, true);
+      ctx.fill();
+    }
+    if (sectors.length > 1 && ringStats[0]) {
+      ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
+      ctx.beginPath();
+      var r0 = Math.max(0, ringStats[0].lo - 5) * k, r1 = (rOuterNotes + 12) * k;
+      sectors.forEach(function (s) {
+        var sn = Math.sin(s.start), cs = -Math.cos(s.start);
+        ctx.moveTo(cx + sn * r0, cy + cs * r0); ctx.lineTo(cx + sn * r1, cy + cs * r1);
+      });
+      ctx.stroke();
+    }
+    drawRingNames(cx, cy, k);
+
+    // edges, in buckets of state and opacity
+    var focus = focusActive(), showAll = filters.allLinks;
+    var counts = new Int32Array(4 * 6);
+    for (var e = 0; e < E; e++) {
+      edgeBucket[e] = -1;
+      var s = ES[e];
+      if (s < 0) continue;
+      var t = EE[e], state = EST[e];
+      if (state === 0 && !showAll) continue;
+      var vis = Math.min(VC[s], VC[t]);
+      if (vis < 0.02) continue;
+      var emph = focus ? DIM + (1 - DIM) * Math.min(EC[s], EC[t]) : 1;
+      var level = Math.round(vis * emph * 5);
+      if (!level) continue;
+      var x1 = cx + X[s] * k, y1 = cy + Y[s] * k, x2 = cx + X[t] * k, y2 = cy + Y[t] * k;
+      if ((x1 < 0 && x2 < 0) || (x1 > W && x2 > W) || (y1 < 0 && y2 < 0) || (y1 > H && y2 > H)) continue;
+      edgeBucket[e] = state * 6 + level;
+      counts[state * 6 + level]++;
+    }
+    var starts = new Int32Array(24), acc = 0;
+    for (var b = 0; b < 24; b++) { starts[b] = acc; acc += counts[b]; }
+    var put = starts.slice();
+    for (e = 0; e < E; e++) if (edgeBucket[e] >= 0) edgeOrder[put[edgeBucket[e]]++] = e;
+    var edgeStyle = [
+      [colors.edge, 1, null, 0.32],
+      [colors.conflict, 2.2, null, 0.95],
+      [colors.ink2, 1.5, [5, 4], 0.85],
+      [colors.pending, 1.6, [1.5, 3.5], 0.95]
+    ];
+    ctx.lineCap = "round";
+    for (b = 0; b < 24; b++) {
+      if (!counts[b]) continue;
+      var es = edgeStyle[Math.floor(b / 6)];
+      ctx.strokeStyle = es[0]; ctx.lineWidth = es[1]; ctx.setLineDash(es[2] || []);
+      ctx.globalAlpha = es[3] * (b % 6) / 5;
+      ctx.beginPath();
+      for (var j = starts[b], end = starts[b] + counts[b]; j < end; j++) {
+        e = edgeOrder[j];
+        ctx.moveTo(cx + X[ES[e]] * k, cy + Y[ES[e]] * k);
+        ctx.lineTo(cx + X[EE[e]] * k, cy + Y[EE[e]] * k);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // the links of the selected note, on top
+    if (selected >= 0) {
+      for (j = adjStart[selected]; j < adjStart[selected + 1]; j++) {
+        e = adjList[j];
+        var other = ES[e] === selected ? EE[e] : ES[e];
+        if (VC[other] < 0.3) continue;
+        var es2 = edgeStyle[EST[e]];
+        ctx.strokeStyle = EST[e] === 0 ? colors.ink2 : es2[0];
+        ctx.lineWidth = es2[1] + 0.4; ctx.setLineDash(es2[2] || []); ctx.globalAlpha = 0.9 * Math.min(VC[selected], VC[other]);
+        ctx.beginPath();
+        ctx.moveTo(cx + X[ES[e]] * k, cy + Y[ES[e]] * k);
+        ctx.lineTo(cx + X[EE[e]] * k, cy + Y[EE[e]] * k);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // nodes, in buckets of style and opacity
+    var S = styles.length, ncounts = new Int32Array(S * LEVELS);
+    for (var i = 0; i < N; i++) {
+      nodeBucket[i] = -1; AL[i] = 0;
+      var v = VC[i];
+      if (v < 0.01) continue;
+      var sx = cx + X[i] * k, sy = cy + Y[i] * k, sr = Math.max(R[i] * k, 1.6);
+      SX[i] = sx; SY[i] = sy; SR[i] = sr;
+      if (sx + sr < -4 || sx - sr > W + 4 || sy + sr < -4 || sy - sr > H + 4) continue;
+      var alpha = v * (FADED[i] ? 0.3 : 1) * (focus ? DIM + (1 - DIM) * EC[i] : 1);
+      var lv = Math.round(alpha * 10);
+      AL[i] = alpha;
+      if (!lv) continue;
+      nodeBucket[i] = STY[i] * LEVELS + lv;
+      ncounts[nodeBucket[i]]++;
+    }
+    var nstarts = new Int32Array(S * LEVELS);
+    acc = 0;
+    for (b = 0; b < S * LEVELS; b++) { nstarts[b] = acc; acc += ncounts[b]; }
+    var nput = nstarts.slice();
+    for (i = 0; i < N; i++) if (nodeBucket[i] >= 0) nodeOrder[nput[nodeBucket[i]]++] = i;
+    for (b = 0; b < S * LEVELS; b++) {
+      if (!ncounts[b]) continue;
+      var style = styles[Math.floor(b / LEVELS)];
+      ctx.fillStyle = style.color; ctx.globalAlpha = (b % LEVELS) / 10;
+      ctx.beginPath();
+      for (j = nstarts[b], end = nstarts[b] + ncounts[b]; j < end; j++) {
+        i = nodeOrder[j];
+        shapePath(style.shape, SX[i], SY[i], SR[i]);
+      }
+      ctx.fill();
+    }
+
+    // marks on top: always-read outline, conflict dot, open-group dash
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (j = 0; j < acc; j++) {
+      i = nodeOrder[j];
+      if ((FL[i] & FLAG.always_read) && AL[i] > 0.55 && SR[i] >= 2.6) {
+        var rr = SR[i] + 2.2;
+        if (STY[i] !== undefined && styles[STY[i]].shape === 1) ctx.rect(SX[i] - rr * 0.9, SY[i] - rr * 0.9, rr * 1.8, rr * 1.8);
+        else { ctx.moveTo(SX[i] + rr, SY[i]); ctx.arc(SX[i], SY[i], rr, 0, Math.PI * 2); }
+      }
+    }
+    ctx.stroke();
+    for (j = 0; j < acc; j++) {
+      i = nodeOrder[j];
+      if ((FL[i] & FLAG.conflict) && AL[i] > 0.55 && SR[i] >= 3) {
+        var dr = Math.max(2.2, SR[i] * 0.34), dx = SX[i] + SR[i] * 0.72, dy = SY[i] - SR[i] * 0.72;
+        ctx.fillStyle = colors.surface; ctx.beginPath(); ctx.arc(dx, dy, dr + 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = colors.conflict; ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    groupNode.forEach(function (gi, name) {
+      if (AL[gi] < 0.2) return;
+      ctx.globalAlpha = AL[gi];
+      ctx.strokeStyle = colors.reference; ctx.lineWidth = 1.4; ctx.setLineDash(openGroups.has(name) ? [] : [3, 3]);
+      ctx.beginPath(); ctx.arc(SX[gi], SY[gi], SR[gi] + 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (SR[gi] >= 11) {
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 " + Math.round(SR[gi] * 0.62) + "px " + FONT;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(nodes[gi].weight != null ? nodes[gi].weight : ""), SX[gi], SY[gi] + 0.5);
+      }
+      ctx.globalAlpha = 1;
+    });
+    if (hovered >= 0 && AL[hovered] > 0.2) {
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.arc(SX[hovered], SY[hovered], SR[hovered] + 3.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (selected >= 0 && VC[selected] > 0.05) {
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(SX[selected], SY[selected], SR[selected] + 4.5, 0, Math.PI * 2); ctx.stroke();
+      var p = pulse.i === selected ? (now - pulse.t) / 900 : 1;
+      if (p < 1) {
+        ctx.globalAlpha = 0.45 * (1 - p) * (1 - p);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(SX[selected], SY[selected], SR[selected] + 5 + 26 * (1 - Math.pow(1 - p, 3)), 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.globalAlpha = 1;
+    drawLabels(cx, cy, k, focus);
+  }
+
+  function arcText(text, cx, cy, radius, size) {
+    ctx.font = "650 " + size + "px " + FONT;
+    var spacing = size * 0.16, widths = [], total = 0;
+    for (var c = 0; c < text.length; c++) { var w = ctx.measureText(text[c]).width + spacing; widths.push(w); total += w; }
+    total -= spacing;
+    if (total / radius > Math.PI * 0.9) return;
+    ringBoxes.push(cx - total / 2 - 4, cy - radius - size, total + 8, size * 2); // labels keep off it
+    var angle = -total / radius / 2;
+    for (c = 0; c < text.length; c++) {
+      var a = angle + (widths[c] - spacing) / 2 / radius;
+      ctx.save();
+      ctx.translate(cx + radius * Math.sin(a), cy - radius * Math.cos(a));
+      ctx.rotate(a);
+      ctx.fillText(text[c], 0, 0);
+      ctx.restore();
+      angle += widths[c] / radius;
+    }
+  }
+
+  var ringBoxes = [];
+  function drawRingNames(cx, cy, k) {
+    ringBoxes.length = 0;
+    ctx.fillStyle = colors.ink2; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var prevHi = 0;
+    for (var r = 0; r < ringStats.length; r++) {
+      var st = ringStats[r];
+      if (!st) continue;
+      var name = (T.rings[r] || "").toUpperCase();
+      if (r === 0 && prevHi === 0) {
+        var room = Math.max(0, st.lo - 5) * k;
+        if (room > 26) { ctx.font = "650 " + Math.min(12, room * 0.3).toFixed(1) + "px " + FONT; ctx.fillText(name, cx, cy); }
+      } else {
+        var gap = (st.lo - 5 - (prevHi + 5)) * k;
+        var size = Math.min(11.5, gap * 0.62);
+        if (size >= 7.5) arcText(name, cx, cy, ((prevHi + 5) + (st.lo - 5)) / 2 * k, size);
+      }
+      prevHi = st.hi;
+    }
+  }
+
+  // labels go where they fit, heaviest first; nothing is drawn on top of another label
+  var placed = [];
+  function fits(x, y, w, hgt) {
+    for (var p = 0; p < placed.length; p += 4) {
+      if (x < placed[p] + placed[p + 2] && x + w > placed[p] && y < placed[p + 1] + placed[p + 3] && y + hgt > placed[p + 1]) return false;
+    }
+    return true;
+  }
+  function drawLabels(cx, cy, k, focus) {
+    placed.length = 0;
+    placed.push(8, H - 132, 50, 124); // the zoom buttons
+    for (var rb = 0; rb < ringBoxes.length; rb++) placed.push(ringBoxes[rb]);
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    // slice names, outside the notes
+    if (sectors.length > 1) {
+      ctx.font = "600 12.5px " + FONT; ctx.fillStyle = colors.ink2;
+      var rad = (rOuterNotes + 16) * k;
+      sectors.forEach(function (s) {
+        var text = s.name, w = ctx.measureText(text).width;
+        var sx = cx + Math.sin(s.mid) * rad, sy = cy - Math.cos(s.mid) * rad;
+        var side = Math.sin(s.mid), x = side > 0.2 ? sx : side < -0.2 ? sx - w : sx - w / 2;
+        var y = Math.cos(s.mid) > 0.6 ? sy - 9 : Math.cos(s.mid) < -0.6 ? sy + 9 : sy;
+        if (x < 4 || x + w > W - 4 || y < 8 || y > H - 8 || !fits(x - 3, y - 9, w + 6, 18)) return;
+        placed.push(x - 3, y - 9, w + 6, 18);
+        ctx.textAlign = "left";
+        ctx.strokeStyle = colors.surface; ctx.lineWidth = 4; ctx.strokeText(text, x, y);
+        ctx.fillText(text, x, y);
+      });
+    }
+    if (!bySize) {
+      bySize = new Int32Array(N);
+      for (var i = 0; i < N; i++) bySize[i] = i;
+      var pri = function (n) { return nodes[n].type === "Agent" || nodes[n].type === "Group" ? 1000 : R[n]; };
+      bySize.sort(function (a, b) { return pri(b) - pri(a) || (nodes[a].id < nodes[b].id ? -1 : 1); });
+    }
+    ctx.font = "12px " + FONT;
+    ctx.textAlign = "left";
+    var shown = 0, limit = 240;
+    var first = [];
+    if (selected >= 0) {
+      first.push(selected);
+      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) {
+        var e = adjList[j]; first.push(ES[e] === selected ? EE[e] : ES[e]);
+      }
+    } else if (searchSet) first = searchList.slice(0, 40);
+    var tryLabel = function (n, force) {
+      if (AL[n] < (force ? 0.2 : 0.62) || nodeBucket[n] < 0) return;
+      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : 5.2;
+      if (SR[n] < minR) return;
+      if (labelW[n] < 0) labelW[n] = ctx.measureText(labelText[n]).width;
+      var w = labelW[n], hh = 15, gap = SR[n] + 5;
+      var x = SX[n] + gap, y = SY[n] - hh / 2;
+      if (!fits(x - 2, y, w + 4, hh)) { x = SX[n] - gap - w; if (!fits(x - 2, y, w + 4, hh)) return; }
+      if (x < 2 || x + w > W - 2 || y < 2 || y + hh > H - 2) return;
+      placed.push(x - 2, y, w + 4, hh);
+      ctx.globalAlpha = Math.min(1, AL[n] * 1.2);
+      ctx.strokeStyle = colors.surface; ctx.lineWidth = 3.5; ctx.strokeText(labelText[n], x, SY[n]);
+      ctx.fillStyle = colors.ink; ctx.fillText(labelText[n], x, SY[n]);
+      shown++;
+    };
+    for (j = 0; j < first.length && shown < limit; j++) tryLabel(first[j], true);
+    if (!focus || shown < 8) {
+      for (j = 0; j < N && shown < limit; j++) tryLabel(bySize[j], false);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // --- filters ---------------------------------------------------------------
+  var filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: true };
+  var activePreset = "all";
+
+  function passes(i) {
+    var n = nodes[i], f = FL[i];
+    if (filters.cats && !filters.cats.has(catOf(n))) return false;
+    if (filters.modes && !filters.modes.has(n.read_mode || "none")) return false;
+    if (filters.agent && !(n.type === "Agent" ? n.label === filters.agent : (n.agents || []).indexOf(filters.agent) >= 0)) return false;
+    if ((n.weight || 0) < filters.minWeight && n.type !== "Agent" && n.type !== "Group") return false;
+    if (filters.pending && !(f & FLAG.pending)) return false;
+    var out = (f & FLAG.out_of_force) || OUT_STATUS[n.status];
+    switch (filters.state) {
+      case "holds": return !FADED[i];
+      case "out": return !!out;
+      case "stale": return !!(f & FLAG.stale);
+      case "conflict": return !!(f & FLAG.conflict);
+      case "behind": return !!FADED[i];
+    }
+    return true;
+  }
+
+  function applyFilters() {
+    var count = 0, total = 0;
+    for (var i = 0; i < N; i++) {
+      var g = nodes[i].group;
+      HIDE[i] = groupNode.has(g) && nodes[i].type !== "Group" && !openGroups.has(g) ? 1 : 0;
+      var ok = !HIDE[i] && passes(i);
+      VT[i] = ok ? 1 : 0;
+      if (!HIDE[i]) { total++; if (ok) count++; }
+    }
+    if (selected >= 0 && !VT[selected]) clearSelection();
+    else setEmphasis();
+    $("showing").textContent = T.showing(count, total);
+    measureRings();
+    fading = true;
+    kick();
+  }
+
+  function setEmphasis() {
+    for (var i = 0; i < N; i++) ET[i] = focusActive() ? 0 : 1;
+    if (selected >= 0) {
+      ET[selected] = 1;
+      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) { var e = adjList[j]; ET[ES[e]] = 1; ET[EE[e]] = 1; }
+    } else if (searchSet) searchSet.forEach(function (i) { ET[i] = 1; });
+    fading = true;
+    kick();
+  }
+
+  function setPreset(name) {
+    activePreset = name;
+    filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: filters.allLinks };
+    if (name === "holds") filters.state = "holds";
+    if (name === "always") filters.modes = new Set(["always"]);
+    if (name === "conflict") filters.state = "conflict";
+    if (name === "behind") filters.state = "behind";
+    if (name === "pending") filters.pending = true;
+    if (name === "heaviest") filters.cats = new Set(["rule"]);
+    syncControls();
+    applyFilters();
+    if (name === "heaviest") {
+      var best = -1;
+      for (var i = 0; i < N; i++) {
+        if (catOf(nodes[i]) !== "rule" || FADED[i] || HIDE[i]) continue;
+        if (best < 0 || (nodes[i].weight || 0) > (nodes[best].weight || 0)) best = i;
+      }
+      if (best >= 0) select(best, { focus: true });
+    } else if (name === "pending") openQueue();
+    else if (name === "all") { clearSelection(); fit(); }
+  }
+
+  var catCounts = {}, modeCounts = {};
+  function buildControls() {
+    nodes.forEach(function (n) {
+      var c = catOf(n); catCounts[c] = (catCounts[c] || 0) + (n.type === "Group" ? (n.weight || 0) : 1);
+      var m = n.read_mode || "none"; modeCounts[m] = (modeCounts[m] || 0) + 1;
+    });
+    var presets = $("presets");
+    T.presets.forEach(function (p) {
+      if (p[0] === "pending" && !nodes.some(function (n) { return n.type === "Resolution"; })) return;
+      presets.appendChild(h("button", { type: "button", "data-preset": p[0], "aria-pressed": p[0] === activePreset ? "true" : "false",
+        on: { click: function () { setPreset(p[0]); } } }, [h("span", { html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + PRESET_ICONS[p[0]] + "</svg>" }), p[1]]));
+    });
+    var kinds = $("f-kinds");
+    CATS.concat(["other"]).forEach(function (c) {
+      if (!catCounts[c]) return;
+      kinds.appendChild(h("label", { class: "chip" }, [
+        h("input", { type: "checkbox", value: c, checked: true, on: { change: readControls } }),
+        dot(c), T.cat[c], h("span", { class: "n", text: String(catCounts[c]) })
+      ]));
+    });
+    var modes = $("f-modes");
+    ["always", "on_task", "on_demand", "unreached", "none"].forEach(function (m) {
+      if (!modeCounts[m]) return;
+      modes.appendChild(h("label", { class: "chip" }, [
+        h("input", { type: "checkbox", value: m, checked: true, on: { change: readControls } }), T.modes[m], h("span", { class: "n", text: String(modeCounts[m]) })
+      ]));
+    });
+    var agents = [];
+    nodes.forEach(function (n) {
+      if (n.type === "Agent" && agents.indexOf(n.label) < 0) agents.push(n.label);
+    });
+    nodes.forEach(function (n) { (n.agents || []).forEach(function (a) { if (agents.indexOf(a) < 0) agents.push(a); }); });
+    var agentSel = $("f-agent");
+    agentSel.appendChild(h("option", { value: "", text: T.everyAgent }));
+    agents.forEach(function (a) { agentSel.appendChild(h("option", { value: a, text: a })); });
+    agentSel.addEventListener("change", readControls);
+    var stateSel = $("f-state");
+    ["all", "holds", "out", "stale", "conflict", "behind"].forEach(function (s) { stateSel.appendChild(h("option", { value: s, text: T.states[s] })); });
+    stateSel.addEventListener("change", readControls);
+    var maxW = 1;
+    nodes.forEach(function (n) { if (n.type !== "Group" && (n.weight || 0) > maxW) maxW = n.weight; });
+    $("f-weight").max = String(maxW);
+    $("f-weight").addEventListener("input", readControls);
+    $("f-pending").addEventListener("change", readControls);
+    filters.allLinks = E <= 1500;
+    $("f-edges").checked = filters.allLinks;
+    $("f-edges").addEventListener("change", function () { filters.allLinks = $("f-edges").checked; kick(); });
+    $("f-reset").addEventListener("click", function () { setPreset("all"); });
+  }
+
+  function dot(cat, extra) {
+    var shape = cat === "source" ? " square" : cat === "resolution" ? " diamond" : cat === "agent" ? " square" : "";
+    return h("span", { class: "dot" + shape + (extra ? " " + extra : ""), style: "background: var(--c-" + cat + ")", "aria-hidden": "true" });
+  }
+
+  function readControls() {
+    var cats = new Set(), modes = new Set(), allCats = true, allModes = true;
+    $("f-kinds").querySelectorAll("input").forEach(function (el) { if (el.checked) cats.add(el.value); else allCats = false; });
+    $("f-modes").querySelectorAll("input").forEach(function (el) { if (el.checked) modes.add(el.value); else allModes = false; });
+    filters.cats = allCats ? null : cats;
+    filters.modes = allModes ? null : modes;
+    filters.agent = $("f-agent").value;
+    filters.state = $("f-state").value;
+    filters.minWeight = +$("f-weight").value;
+    filters.pending = $("f-pending").checked;
+    $("f-weight-out").textContent = String(filters.minWeight);
+    activePreset = null;
+    doc.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+    applyFilters();
+  }
+
+  function syncControls() {
+    $("f-kinds").querySelectorAll("input").forEach(function (el) { el.checked = !filters.cats || filters.cats.has(el.value); });
+    $("f-modes").querySelectorAll("input").forEach(function (el) { el.checked = !filters.modes || filters.modes.has(el.value); });
+    $("f-agent").value = filters.agent;
+    $("f-state").value = filters.state;
+    $("f-weight").value = String(filters.minWeight);
+    $("f-weight-out").textContent = String(filters.minWeight);
+    $("f-pending").checked = filters.pending;
+    doc.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-preset") === activePreset ? "true" : "false"); });
+  }
+
+  function buildLegend() {
+    var legend = $("legend");
+    var kinds = h("li", { class: "kinds" });
+    kinds.style.display = "grid";
+    CATS.forEach(function (c) { if (catCounts[c]) kinds.appendChild(h("span", null, [dot(c), T.cat[c]])); });
+    legend.appendChild(kinds);
+    legend.appendChild(h("li", { class: "note", text: T.legend.center }));
+    var row = function (glyph, text) { legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, glyph), text])); };
+    row([h("span", { class: "dot small", style: "background: var(--ink-3)" }), h("span", { class: "dot big", style: "background: var(--ink-3); margin-left: 3px" })], T.legend.size);
+    row([h("span", { class: "dot ringed", style: "background: var(--ink-3)" })], T.legend.ring);
+    row([h("span", { class: "stroke" })], T.legend.conflict);
+    row([h("span", { class: "stroke dashed" })], T.legend.replaced);
+    row([h("span", { class: "dot faded", style: "background: var(--ink-2)" })], T.legend.faded);
+    if (catCounts.resolution) row([dot("resolution")], T.legend.pending);
+  }
+
+  // --- selection, panel and details ----------------------------------------
+  var selected = -1, hovered = -1, searchSet = null, searchList = [];
+  var loading = {}, missing = {};
+  var fromQueue = false;
+
+  function panelOpen() { return $("panel").hasAttribute("data-open") || $("queue").hasAttribute("data-open"); }
+  function openPanel(id) {
+    ["panel", "queue"].forEach(function (p) {
+      var el = $(p), open = p === id;
+      if (open) { el.setAttribute("data-open", ""); el.removeAttribute("inert"); el.setAttribute("aria-hidden", "false"); }
+      else { el.removeAttribute("data-open"); el.setAttribute("inert", ""); el.setAttribute("aria-hidden", "true"); }
+    });
+    $("btn-queue").setAttribute("aria-expanded", id === "queue" ? "true" : "false");
+  }
+
+  function ensureGroup(group, done) {
+    if (DETAILS[group]) { done(DETAILS[group]); return; }
+    if (missing[group] || !GROUP_NAME.test(group)) { done(null); return; }
+    if (loading[group]) { loading[group].push(done); return; }
+    loading[group] = [done];
+    var script = doc.createElement("script");
+    script.src = "data/detail-" + group + ".js";
+    script.onload = script.onerror = function () {
+      var waiting = loading[group];
+      delete loading[group];
+      if (!DETAILS[group]) missing[group] = true;
+      waiting.forEach(function (fn) { fn(DETAILS[group] || null); });
+    };
+    doc.head.appendChild(script);
+  }
+
+  function select(i, opts) {
+    opts = opts || {};
+    if (i < 0 || i >= N) return;
+    selected = i;
+    hovered = -1;
+    pulse = { i: i, t: performance.now() };
+    if (searchSet) { searchSet = null; searchList = []; }
+    setEmphasis();
+    fromQueue = !!opts.fromQueue;
+    renderPanel(i);
+    openPanel("panel");
+    if (opts.focus !== false) focusNode(i); // after the panel opens, so the note lands beside it
+    if (opts.keyboard) $("p-title").focus({ preventScroll: true });
+    try { history.replaceState(null, "", "#node=" + encodeURIComponent(nodes[i].id)); } catch (e) { /* file urls may refuse */ }
+    announce(T.cat[catOf(nodes[i])] + ": " + nodes[i].label);
+    kick();
+  }
+
+  function clearSelection() {
+    if (selected < 0 && !$("panel").hasAttribute("data-open")) return;
+    selected = -1;
+    if ($("panel").hasAttribute("data-open")) openPanel(null);
+    setEmphasis();
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ }
+  }
+
+  function statusText(n) {
+    var parts = [T.cat[catOf(n)] || n.type];
+    if (n.status && T.status[n.status]) parts.push(T.status[n.status]);
+    if ((n.flags || []).indexOf("stale") >= 0) parts.push(T.states.stale.toLowerCase());
+    if (n.weight != null && n.type !== "Group" && n.type !== "Agent") parts.push(T.weightOf(n.weight));
+    return parts.join(" · ");
+  }
+
+  function nodeButton(j, rel, relClass) {
+    var n = nodes[j];
+    return h("li", null, [h("button", { type: "button", on: { click: function () { select(j, { keyboard: true, fromQueue: fromQueue }); } } }, [
+      dot(catOf(n), FADED[j] ? "faded" : ""), h("span", { class: "txt", text: n.label }), rel ? h("span", { class: "rel" + (relClass ? " " + relClass : ""), text: rel }) : null
+    ])]);
+  }
+
+  function renderPanel(i) {
+    var n = nodes[i];
+    var kind = $("p-kind");
+    kind.replaceChildren(dot(catOf(n), FADED[i] ? "faded" : ""), statusText(n));
+    $("p-title").textContent = n.label;
+    var body = $("p-body");
+    body.replaceChildren();
+    if (fromQueue) body.appendChild(h("p", { class: "back" }, [h("button", { class: "link", type: "button", text: "← " + T.backToQueue, on: { click: openQueue } })]));
+    if (n.type === "Group") { renderGroup(i, body); return; }
+    var holder = h("div", null, [h("p", { class: "loading", text: T.loading })]);
+    body.appendChild(holder);
+    body.appendChild(renderLinks(i));
+    ensureGroup(n.group, function (d) {
+      if (selected !== i) return;
+      holder.replaceChildren();
+      var det = d && d.nodes ? d.nodes[n.id] : null;
+      if (!det) holder.appendChild(h("p", { class: "loading-none hint", text: T.noDetail }));
+      det = det || {};
+      if (det.statement && det.statement.replace(/\.$/, "") !== n.label) holder.appendChild(h("p", { text: det.statement }));
+      if (det.quote) {
+        holder.appendChild(h("h3", { text: T.quote }));
+        holder.appendChild(h("blockquote", { class: "quote", style: "--qc: var(--c-" + catOf(n) + ")", text: det.quote }));
+      }
+      var facts = h("dl", { class: "facts" });
+      var fact = function (label, value) { if (value) { facts.appendChild(h("dt", { text: label })); facts.appendChild(h("dd", null, [value])); } };
+      if (det.source) fact(T.where, h("code", { text: det.source + (det.line ? " · " + T.line + " " + det.line : "") }));
+      fact(T.date, det.date);
+      fact(T.decidedBy, det.decided_by);
+      if (n.type !== "Agent") fact(T.readBy, (n.agents && n.agents.length ? n.agents.join(", ") : T.none) + (n.read_mode ? " · " + (T.modes[n.read_mode] || n.read_mode).toLowerCase() : ""));
+      fact(T.subject, n.sector);
+      if (facts.childNodes.length) holder.appendChild(facts);
+      if (n.weight != null && n.type !== "Agent") {
+        holder.appendChild(h("h3", { text: T.whyWeighs(n.weight) }));
+        holder.appendChild(h("div", { class: "weight" }, [h("span", { class: "num", text: String(n.weight) }), h("p", { text: det.weight_why || "—" })]));
+      }
+      if (n.type === "Resolution") {
+        var entry = queueEntries().filter(function (q) { return q.id === n.id; })[0];
+        if (entry) holder.appendChild(queueActions(entry));
+      }
+      if (det.timeline && det.timeline.length) {
+        holder.appendChild(h("h3", { text: T.history }));
+        holder.appendChild(h("ol", { class: "timeline" }, det.timeline.map(function (step) {
+          return h("li", null, [step.date ? h("time", { text: step.date }) : null, step.event + (step.by ? " · " + step.by : "")]);
+        })));
+      }
+    });
+  }
+
+  function renderLinks(i) {
+    var box = h("div");
+    var rows = [];
+    for (var j = adjStart[i]; j < adjStart[i + 1]; j++) {
+      var e = adjList[j], out = ES[e] === i, other = out ? EE[e] : ES[e];
+      if (HIDE[other]) continue;
+      var type = edges[e].type, state = EST[e];
+      var rel = state === 3 ? T.suspect : (out ? T.rel[type] : T.relIn[type]) || type.toLowerCase().replace(/_/g, " ");
+      rows.push({ j: other, rel: rel, cls: state === 1 ? "conflict" : "", order: [3, 0, 1, 2][state] * 1e6 - (nodes[other].weight || 0) });
+    }
+    if (!rows.length) return box;
+    rows.sort(function (a, b) { return a.order - b.order; });
+    box.appendChild(h("h3", { text: T.links + " (" + rows.length + ")" }));
+    var list = h("ul", { class: "links" });
+    var show = function (from, to) { rows.slice(from, to).forEach(function (r) { list.appendChild(nodeButton(r.j, r.rel, r.cls)); }); };
+    show(0, 12);
+    box.appendChild(list);
+    if (rows.length > 12) {
+      var more = h("button", { class: "link more", type: "button", text: T.moreLinks(rows.length - 12), on: { click: function () { show(12, rows.length); more.remove(); } } });
+      box.appendChild(more);
+    }
+    return box;
+  }
+
+  function renderGroup(i, body) {
+    var n = nodes[i], open = openGroups.has(n.group), count = n.weight || 0;
+    ensureGroup(n.group, function (d) {
+      if (selected !== i) return;
+      var det = d && d.nodes ? d.nodes[n.id] : null;
+      if (det && det.statement) body.appendChild(h("p", { text: det.statement }));
+      if (open) body.appendChild(h("p", { class: "hint", text: T.groupOpen(count) }));
+      if (d && d.members) {
+        body.appendChild(h("button", { class: "btn" + (open ? "" : " action"), type: "button", text: open ? T.closeGroup : T.openGroup(count),
+          on: { click: function () { toggleGroup(i); } } }));
+      } else body.appendChild(h("p", { class: "hint", text: T.noDetail }));
+    });
+  }
+
+  function toggleGroup(gi) {
+    var name = nodes[gi].group;
+    if (openGroups.has(name)) {
+      openGroups.delete(name);
+      applyFilters();
+      renderPanel(gi);
+      return;
+    }
+    ensureGroup(name, function (d) {
+      if (!d || !d.members) return;
+      if (!mergedGroups.has(name)) {
+        mergedGroups.add(name);
+        var keepId = nodes[gi].id;
+        d.members.nodes.forEach(function (m) { if (!byId.has(m.id)) nodes.push(m); });
+        d.members.edges.forEach(function (m) { edges.push(m); });
+        rebuild();
+        selected = byId.get(keepId);
+        hovered = -1; searchSet = null; searchList = [];
+      }
+      openGroups.add(name);
+      applyFilters();
+      renderPanel(selected);
+      if (!userMoved || cam.k < fitK() * 1.2) fit();
+    });
+  }
+
+  // --- the queue ---------------------------------------------------------------
+  function queueEntries() {
+    var seen = {}, list = [];
+    Object.keys(DETAILS).forEach(function (g) {
+      (DETAILS[g].queue || []).forEach(function (q) { if (!seen[q.id]) { seen[q.id] = 1; list.push(q); } });
+    });
+    nodes.forEach(function (n) {
+      if (n.type === "Resolution" && !seen[n.id]) { seen[n.id] = 1; list.push({ id: n.id, proposal: n.label }); }
+    });
+    return list.sort(function (a, b) {
+      var pa = a.priority in PRIO_ORDER ? PRIO_ORDER[a.priority] : 3, pb = b.priority in PRIO_ORDER ? PRIO_ORDER[b.priority] : 3;
+      return pa - pb || (a.id < b.id ? -1 : 1);
+    });
+  }
+
+  function copyText(text, button) {
+    var label = button.querySelector(".label"), old = label.textContent;
+    var done = function () {
+      button.classList.add("done"); label.textContent = T.copied; announce(T.copied);
+      setTimeout(function () { button.classList.remove("done"); label.textContent = old; }, 1600);
+    };
+    var fallback = function () {
+      var area = h("textarea", { style: "position:fixed;left:-9999px;top:0", "aria-hidden": "true" });
+      area.value = text; doc.body.appendChild(area); area.select();
+      try { doc.execCommand("copy"); } catch (e) { /* nothing else to try */ }
+      area.remove(); done();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  function queueActions(q) {
+    var command = q.command || "lastro decide " + q.id + " --approve";
+    var say = q.say || T.sayFallback(q.id, q.proposal || "");
+    var cmdBtn = h("button", { class: "btn action", type: "button", html: COPY_ICON });
+    cmdBtn.appendChild(h("span", { class: "label", text: T.copyCmd }));
+    cmdBtn.addEventListener("click", function () { copyText(command, cmdBtn); });
+    var sayBtn = h("button", { class: "btn", type: "button", html: COPY_ICON });
+    sayBtn.appendChild(h("span", { class: "label", text: T.copySay }));
+    sayBtn.addEventListener("click", function () { copyText(say, sayBtn); });
+    return h("div", null, [h("code", { text: command }), h("div", { class: "actions" }, [cmdBtn, sayBtn])]);
+  }
+
+  function renderQueue() {
+    var list = $("q-items");
+    var entries = queueEntries();
+    list.replaceChildren();
+    if (!entries.length) { list.appendChild(h("li", { class: "hint", text: T.queueEmpty })); return; }
+    entries.forEach(function (q) {
+      var about = h("ul", { class: "about links" });
+      (q.about || []).forEach(function (id) { if (byId.has(id)) about.appendChild(nodeButton(byId.get(id), null)); });
+      var self = byId.get(q.id);
+      list.appendChild(h("li", null, [
+        h("div", { class: "top" }, [
+          h("span", { class: "prio " + (q.priority || ""), text: "" }, [h("i", { "aria-hidden": "true" }), T.prio[q.priority] || ""]),
+          q.kind ? h("span", { text: "· " + (T.qkind[q.kind] || q.kind) }) : null,
+          h("span", { text: "· " + q.id })
+        ]),
+        self !== undefined ? h("p", { class: "proposal" }, [h("button", { class: "link", type: "button", style: "color: inherit; text-decoration: none; text-align: left; font: inherit",
+          text: q.proposal || nodes[self].label, on: { click: function () { select(self, { keyboard: true, fromQueue: true }); } } })]) : h("p", { class: "proposal", text: q.proposal || q.id }),
+        about,
+        queueActions(q)
+      ]));
+    });
+  }
+
+  function openQueue() {
+    selected = -1;
+    setEmphasis();
+    openPanel("queue");
+    renderQueue();
+    $("q-title").focus({ preventScroll: true });
+    var groups = new Set();
+    nodes.forEach(function (n) { if (n.type === "Resolution") groups.add(n.group); });
+    var left = groups.size;
+    groups.forEach(function (g) { ensureGroup(g, function () { if (--left === 0 && $("queue").hasAttribute("data-open")) renderQueue(); }); });
+  }
+
+  // --- search ----------------------------------------------------------------
+  var searchIndex = -1, searchTimer = 0;
+  function runSearch() {
+    var q = norm($("q").value.trim());
+    var list = $("q-list");
+    searchIndex = -1;
+    if (q.length < 2) {
+      searchSet = null; searchList = [];
+      list.hidden = true; $("q").setAttribute("aria-expanded", "false");
+      setEmphasis();
+      return;
+    }
+    if (!normLabels) normLabels = nodes.map(function (n) { return norm(n.label + " " + n.id + " " + n.sector); });
+    var hits = [];
+    for (var i = 0; i < N; i++) {
+      if (!VT[i]) continue;
+      var at = normLabels[i].indexOf(q);
+      if (at >= 0) hits.push({ i: i, score: (at === 0 ? 0 : 1) * 1000 - (nodes[i].weight || 0) });
+    }
+    hits.sort(function (a, b) { return a.score - b.score || (nodes[a.i].id < nodes[b.i].id ? -1 : 1); });
+    searchList = hits.map(function (x) { return x.i; });
+    searchSet = new Set(searchList.slice(0, 500));
+    if (selected >= 0) { selected = -1; if ($("panel").hasAttribute("data-open")) openPanel(null); }
+    setEmphasis();
+    list.replaceChildren();
+    if (!hits.length) list.appendChild(h("li", { class: "empty", role: "option", "aria-disabled": "true", text: T.noMatch }));
+    hits.slice(0, 8).forEach(function (x, k) {
+      var n = nodes[x.i];
+      list.appendChild(h("li", { role: "option", id: "q-opt-" + k, "aria-selected": "false",
+        on: { mousedown: function (ev) { ev.preventDefault(); pickSearch(x.i); } } },
+        [dot(catOf(n)), h("span", { class: "txt", text: n.label }), h("span", { class: "meta", text: T.cat[catOf(n)] })]));
+    });
+    list.hidden = false;
+    $("q").setAttribute("aria-expanded", "true");
+  }
+  function pickSearch(i) {
+    $("q-list").hidden = true;
+    $("q").setAttribute("aria-expanded", "false");
+    select(i, { keyboard: true });
+  }
+  function moveSearch(step) {
+    var items = $("q-list").querySelectorAll("li[role=option]:not([aria-disabled])");
+    if (!items.length) return;
+    searchIndex = (searchIndex + step + items.length) % items.length;
+    items.forEach(function (li, k) { li.setAttribute("aria-selected", k === searchIndex ? "true" : "false"); });
+    $("q").setAttribute("aria-activedescendant", items[searchIndex].id);
+  }
+
+  // --- pointer, wheel and keys -----------------------------------------------
+  function hitTest(px, py) {
+    var k = cam.k, wx = (px - W / 2) / k + cam.x, wy = (py - H / 2) / k + cam.y;
+    var tol = 5 / k, reach = maxSize + tol + 2 / k;
+    var c0 = Math.floor((wx - reach) / CELL), c1 = Math.floor((wx + reach) / CELL);
+    var r0 = Math.floor((wy - reach) / CELL), r1 = Math.floor((wy + reach) / CELL);
+    var best = -1, bestD = Infinity;
+    for (var cx = c0; cx <= c1; cx++) for (var cy = r0; cy <= r1; cy++) {
+      var cell = grid.get(cx * 65536 + cy);
+      if (!cell) continue;
+      for (var j = 0; j < cell.length; j++) {
+        var i = cell[j];
+        if (VT[i] < 0.5 || HIDE[i]) continue;
+        var d = Math.hypot(X[i] - wx, Y[i] - wy) - Math.max(R[i], 1.6 / k) - tol;
+        if (d <= 0 && d < bestD) { bestD = d; best = i; }
+      }
+    }
+    return best;
+  }
+
+  var pointers = new Map(), drag = null, pinch = null;
+  function point(ev) { var r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  canvas.addEventListener("pointerdown", function (ev) {
+    canvas.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId, point(ev));
+    if (pointers.size === 1) { var p = point(ev); drag = { x: p.x, y: p.y, cx: cam.x, cy: cam.y, moved: 0 }; }
+    else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+      pinch = { d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1, k: cam.k, wx: (mx - W / 2) / cam.k + cam.x, wy: (my - H / 2) / cam.k + cam.y };
+      drag = null;
+    }
+  });
+  canvas.addEventListener("pointermove", function (ev) {
+    var p = point(ev);
+    if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, p);
+    if (pinch && pointers.size >= 2) {
+      var pts = Array.from(pointers.values());
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2, base = fitK();
+      cam.k = tgt.k = clamp(pinch.k * d / pinch.d, base * 0.5, base * 60);
+      cam.x = tgt.x = pinch.wx - (mx - W / 2) / cam.k;
+      cam.y = tgt.y = pinch.wy - (my - H / 2) / cam.k;
+      userMoved = true; kick();
+      return;
+    }
+    if (drag) {
+      var dx = p.x - drag.x, dy = p.y - drag.y;
+      drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy));
+      if (drag.moved > 4) {
+        canvas.classList.add("dragging");
+        cam.x = tgt.x = drag.cx - dx / cam.k; cam.y = tgt.y = drag.cy - dy / cam.k;
+        userMoved = true; hideTip(); kick();
+      }
+      return;
+    }
+    var hit = hitTest(p.x, p.y);
+    if (hit !== hovered) { hovered = hit; canvas.classList.toggle("over", hit >= 0); kick(); }
+    if (hit >= 0) showTip(hit, p); else hideTip();
+  });
+  function endPointer(ev) {
+    var wasDrag = drag, p = point(ev);
+    pointers.delete(ev.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) {
+      canvas.classList.remove("dragging");
+      drag = null;
+      if (wasDrag && wasDrag.moved <= 4 && ev.type === "pointerup") {
+        var hit = hitTest(p.x, p.y);
+        if (hit >= 0) select(hit, { focus: true }); else { clearSelection(); if ($("queue").hasAttribute("data-open")) openPanel(null); }
+        $("side").removeAttribute("data-open");
+      }
+    }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("pointerleave", function () { if (!drag) { hovered = -1; hideTip(); kick(); } });
+  canvas.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    var p = point(ev), unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? H : 1;
+    zoomAt(p.x, p.y, Math.exp(-ev.deltaY * unit * 0.0016));
+  }, { passive: false });
+  canvas.addEventListener("dblclick", function (ev) { var p = point(ev); zoomAt(p.x, p.y, 2); });
+  canvas.addEventListener("keydown", function (ev) {
+    var step = 80 / cam.k;
+    if (ev.key === "ArrowLeft") tgt.x -= step;
+    else if (ev.key === "ArrowRight") tgt.x += step;
+    else if (ev.key === "ArrowUp") tgt.y -= step;
+    else if (ev.key === "ArrowDown") tgt.y += step;
+    else if (ev.key === "+" || ev.key === "=") { zoomAt(W / 2, H / 2, 1.4); return; }
+    else if (ev.key === "-") { zoomAt(W / 2, H / 2, 1 / 1.4); return; }
+    else if (ev.key === "0") { fit(); return; }
+    else return;
+    ev.preventDefault(); userMoved = true; kick();
+  });
+
+  var tip = $("tip");
+  function showTip(i, p) {
+    var n = nodes[i];
+    tip.replaceChildren(h("b", { text: n.label }), h("span", { text: n.type === "Group" ? T.groupHint : statusText(n) }));
+    tip.hidden = false;
+    var x = p.x + 14, y = p.y + 14, w = tip.offsetWidth, hh = tip.offsetHeight;
+    if (x + w > W - 8) x = p.x - w - 14;
+    if (y + hh > H - 8) y = p.y - hh - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.hidden = true; }
+
+  // --- wiring ----------------------------------------------------------------
+  $("z-in").addEventListener("click", function () { zoomAt(W / 2, H / 2, 1.5); });
+  $("z-out").addEventListener("click", function () { zoomAt(W / 2, H / 2, 1 / 1.5); });
+  $("z-fit").addEventListener("click", function () { userMoved = false; fit(); });
+  $("p-close").addEventListener("click", function () { clearSelection(); canvas.focus({ preventScroll: true }); });
+  $("q-close").addEventListener("click", function () { openPanel(null); $("btn-queue").focus(); });
+  $("btn-queue").addEventListener("click", function () { if ($("queue").hasAttribute("data-open")) openPanel(null); else openQueue(); });
+  $("btn-side").addEventListener("click", function () {
+    var side = $("side"), open = !side.hasAttribute("data-open");
+    if (open) side.setAttribute("data-open", ""); else side.removeAttribute("data-open");
+    $("btn-side").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  $("btn-theme").addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+    try { localStorage.setItem("lastro-theme", dark ? "light" : "dark"); } catch (e) { /* ignore */ }
+    readColors(); kick();
+  });
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { readColors(); kick(); });
+  var q = $("q");
+  q.addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 110); });
+  q.addEventListener("keydown", function (ev) {
+    if (ev.key === "ArrowDown") { ev.preventDefault(); moveSearch(1); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); moveSearch(-1); }
+    else if (ev.key === "Enter") {
+      ev.preventDefault();
+      var pick = searchIndex >= 0 ? searchIndex : 0;
+      if (searchList[pick] !== undefined) pickSearch(searchList[pick]);
+    } else if (ev.key === "Escape") { q.value = ""; runSearch(); }
+  });
+  q.addEventListener("blur", function () { setTimeout(function () { $("q-list").hidden = true; q.setAttribute("aria-expanded", "false"); }, 120); });
+  doc.addEventListener("keydown", function (ev) {
+    var typing = /^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "");
+    if (ev.key === "/" && !typing) { ev.preventDefault(); q.focus(); return; }
+    if (ev.key === "Escape" && !typing) {
+      if ($("queue").hasAttribute("data-open")) { openPanel(null); $("btn-queue").focus(); }
+      else if (selected >= 0) { clearSelection(); canvas.focus({ preventScroll: true }); }
+      else if ($("side").hasAttribute("data-open")) $("side").removeAttribute("data-open");
+    }
+  });
+  window.addEventListener("hashchange", fromHash);
+  function fromHash() {
+    var m = /^#node=(.+)$/.exec(location.hash || "");
+    if (!m) return;
+    var i = byId.get(decodeURIComponent(m[1]));
+    if (i !== undefined && i !== selected) select(i, { focus: true });
+  }
+
+  // --- start -----------------------------------------------------------------
+  nodes = G.nodes.slice();
+  edges = G.edges.slice();
+  rebuild();
+  for (var i0 = 0; i0 < N; i0++) VC[i0] = HIDE[i0] ? 0 : 1;
+  openPanel(null);
+  buildControls();
+  buildLegend();
+  applyFilters();
+  for (i0 = 0; i0 < N; i0++) VC[i0] = VT[i0];
+  fading = false;
+
+  var conflicts = 0, waiting = 0, visible = 0;
+  edges.forEach(function (e) { if (e.state === "conflict") conflicts++; });
+  nodes.forEach(function (n) {
+    if (n.type === "Resolution" && (n.flags || []).indexOf("pending") >= 0) waiting++;
+    if (n.type === "Group") visible += n.weight || 0; else visible++;
+  });
+  $("notebook").textContent = G.notebook;
+  doc.title = "Lastro · " + G.notebook;
+  var summary = $("summary");
+  summary.replaceChildren(h("b", { text: T.notes(visible) }));
+  if (conflicts) summary.append(" · ", h("span", { class: "warn", text: T.conflicts(conflicts) }));
+  if (waiting) summary.append(" · " + T.waiting(waiting));
+  $("queue-count").textContent = String(waiting || nodes.filter(function (n) { return n.type === "Resolution"; }).length);
+  canvas.setAttribute("aria-label", T.canvasLabel(visible));
+
+  resize();
+  cam.k = tgt.k * 0.93; // the map opens whole, then settles in with a short zoom
+  var t0 = performance.now();
+  draw(t0);
+  root.setAttribute("data-draw-ms", (performance.now() - t0).toFixed(1));
+  root.setAttribute("data-first-draw-ms", String(Math.round(performance.now())));
+  root.setAttribute("data-nodes", String(N));
+  root.setAttribute("data-edges", String(E));
+  if (performance.memory) root.setAttribute("data-js-heap-mb", (performance.memory.usedJSHeapSize / 1048576).toFixed(1));
+  kick();
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe($("stage"));
+  else window.addEventListener("resize", resize);
+  fromHash();
+})();

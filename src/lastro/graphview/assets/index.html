@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="lastro graph">
+<title>Lastro</title>
+<link rel="stylesheet" href="assets/graph.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <button class="icon only-small" id="btn-side" type="button" aria-controls="side" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span class="sr-only" data-t="filters"></span>
+    </button>
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="name">Lastro</span>
+      <span class="notebook" id="notebook"></span>
+    </div>
+    <p class="summary" id="summary"></p>
+    <div class="search" id="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <label class="sr-only" for="q" data-t="search"></label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" role="combobox"
+             aria-autocomplete="list" aria-expanded="false" aria-controls="q-list">
+      <ul id="q-list" role="listbox" hidden></ul>
+    </div>
+    <button class="btn-queue" id="btn-queue" type="button" aria-controls="queue" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/></svg>
+      <span data-t="queue"></span><span class="count" id="queue-count"></span>
+    </button>
+    <button class="icon" id="btn-theme" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+      <span class="sr-only" data-t="theme"></span>
+    </button>
+  </header>
+
+  <aside class="side" id="side">
+    <section aria-labelledby="h-ask">
+      <h2 id="h-ask" data-t="ask"></h2>
+      <div class="presets" id="presets"></div>
+    </section>
+    <section aria-labelledby="h-read">
+      <h2 id="h-read" data-t="howToRead"></h2>
+      <ul class="legend" id="legend"></ul>
+    </section>
+    <section aria-labelledby="h-filter">
+      <div class="section-head">
+        <h2 id="h-filter" data-t="filter"></h2>
+        <button class="link" id="f-reset" type="button" data-t="reset"></button>
+      </div>
+      <p class="showing" id="showing" aria-live="polite"></p>
+      <fieldset class="chips" id="f-kinds"><legend data-t="kind"></legend></fieldset>
+      <fieldset class="chips" id="f-modes"><legend data-t="readMode"></legend></fieldset>
+      <div class="field">
+        <label for="f-agent" data-t="agent"></label>
+        <div class="select"><select id="f-agent"></select></div>
+      </div>
+      <div class="field">
+        <label for="f-state" data-t="state"></label>
+        <div class="select"><select id="f-state"></select></div>
+      </div>
+      <div class="field">
+        <label for="f-weight"><span data-t="minWeight"></span> <output id="f-weight-out" for="f-weight">0</output></label>
+        <input id="f-weight" type="range" min="0" max="10" step="1" value="0">
+      </div>
+      <label class="switch"><input id="f-pending" type="checkbox"><span data-t="pendingOnly"></span></label>
+      <label class="switch"><input id="f-edges" type="checkbox"><span data-t="allLinks"></span></label>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="map" tabindex="0" role="img"></canvas>
+    <div class="tip" id="tip" hidden></div>
+    <div class="zoom" role="group">
+      <button class="icon" id="z-in" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only" data-t="zoomIn"></span></button>
+      <button class="icon" id="z-out" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span class="sr-only" data-t="zoomOut"></span></button>
+      <button class="icon" id="z-fit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="sr-only" data-t="fit"></span></button>
+    </div>
+    <div class="message" id="message" hidden></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-labelledby="p-title">
+    <div class="panel-head">
+      <p class="kind" id="p-kind"></p>
+      <button class="icon" id="p-close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="sr-only" data-t="close"></span></button>
+    </div>
+    <h2 class="panel-title" id="p-title" tabindex="-1"></h2>
+    <div id="p-body"></div>
+  </aside>
+
+  <aside class="panel" id="queue" aria-labelledby="q-title">
+    <div class="panel-head">
+      <p class="kind" data-t="queueKicker"></p>
+      <button class="icon" id="q-close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="sr-only" data-t="close"></span></button>
+    </div>
+    <h2 class="panel-title" id="q-title" tabindex="-1" data-t="queueTitle"></h2>
+    <p class="hint" data-t="queueHint"></p>
+    <ol class="queue-list" id="q-items"></ol>
+  </aside>
+
+  <div class="sr-only" id="live" aria-live="polite"></div>
+</div>
+<script src="data/skeleton.js"></script>
+<script src="assets/graph.js"></script>
+</body>
+</html>
