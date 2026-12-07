@@ -12,12 +12,15 @@ notebook's profile; nothing is ever deleted):
 
     superseded_cited, from a stale seal (`pair` = seal:<source>:<line>)
         the seal line (the line or the section heading that still reads as a rule in force) gets
-        " (REVOGADA em <date>, ver <file:line>)" / " (REVOKED on <date>, see <file:line>)": the date and the
+        " #revogada (<date> · ver <file:line>)" / " #revoked (<date> · see <file:line>)": the date and the
         place of the claim that revoked it first (the winner of another item over the same claim, see
         `revoker`), or the date of the decision when there is none. Inverted: the revocation does not hold, nothing changes.
     superseded_cited, conflict, undated (a pair with a winner)
-        the losing line gets " (SUBSTITUÍDA em <date>, ver <file:line>)" / " (SUPERSEDED on ...)", with
+        the losing line gets " #substituida (<date> · ver <file:line>)" / " #superseded (...)", with
         the winner's date and place. Inverted: the other side is marked, with the date of the decision.
+        When the losing line tells an agent to read or consult something (ler, reler, consultar, read,
+        open), the reading is redirected too: right below it goes "→ Ler no lugar: <the winner, short>
+        (ver <file:line> · decidido em <date>)" / "→ Read instead: ...".
     any item approved whose proposal says the notes already settle it ("Already written in the notes" /
         "Já está escrito nas notas", see `pairs.queue`): nothing changes
     stale_copy
@@ -31,7 +34,12 @@ notebook's profile; nothing is ever deleted):
         nothing: the copy stays recorded as a mention
     edited
         the person's text instead of the proposal: in place of the old sentence (or below the marked
-        line), as the seal's marker, or as the newer words of a newer_memory item
+        line), with "(atualizado em <date> · ver <file:line>)" / "(updated on ...)" at the end of the line; as the
+        seal's marker; or as the newer words of a newer_memory item. This is how a person redirects a
+        reading in words of their own ("reler o filtro de verdade ...").
+
+The tags (#revogada, #substituida, #revoked, #superseded) are fixed: any Markdown editor shows them as
+tags, and the next reading takes the line as out of force (`pairs.seals` and the verifier know them).
 
 Before anything is written, and in a dry run too, an item is refused when:
 
@@ -55,6 +63,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -66,7 +75,9 @@ from lastro.decide.edits import Op
 from lastro.graphload.vault import VaultWriter, open_read
 from lastro.pairs import PairsError
 from lastro.pairs.claims import LEVEL_RANK, claim_view, read_jsonl
-from lastro.pairs.queue import READS_IN_FORCE, TEMPLATES, file_label
+from lastro.pairs.queue import READS_IN_FORCE, TEMPLATES, file_label, short_quote
+from lastro.pairs.seals import has_revocation_tag
+from lastro.pairs.text import plain
 from lastro.schema.contracts import PRIORITIES
 
 DECIDED_QUERY = (
@@ -78,9 +89,11 @@ STATUS_QUERY = "MATCH (q:Resolution {name: $name}) RETURN q.status AS status"
 
 WORDS: dict[str, dict[str, str]] = {
     "en": {
-        "revoked": " (REVOKED on {date}, see {ref})",
-        "revoked_noref": " (REVOKED on {date})",
-        "superseded": " (SUPERSEDED on {date}, see {ref})",
+        "revoked": " #revoked ({date} · see {ref})",
+        "revoked_noref": " #revoked ({date})",
+        "superseded": " #superseded ({date} · see {ref})",
+        "redirect": "→ Read instead: {text} (see {ref} · decided on {date})",
+        "note": " (updated on {date} · see {ref})",
         "updated": "Updated on {date}: {text} (source: {ref})",
         "decided_by": "decided by {by}",
         "edited_mark": " ({text})",
@@ -90,6 +103,7 @@ WORDS: dict[str, dict[str, str]] = {
         "do_insert": "add the newer wording below line {line} of {file}",
         "do_edited_mark": "mark line {line} of {file} with the decided text",
         "do_mark_insert": "mark line {line} of {file} as superseded and add the new wording below it",
+        "do_redirect": "mark line {line} of {file} as superseded and point to the new reading right below it",
         "duplicate": "identical copy: nothing changes in the text (it stays recorded as a mention)",
         "settled": "already written in the notes: nothing to change",
         "seal_inverted": "the revocation does not hold: the text stays as it is",
@@ -113,9 +127,11 @@ WORDS: dict[str, dict[str, str]] = {
         "git_failed": "git cannot check the file ({detail})",
     },
     "pt": {
-        "revoked": " (REVOGADA em {date}, ver {ref})",
-        "revoked_noref": " (REVOGADA em {date})",
-        "superseded": " (SUBSTITUÍDA em {date}, ver {ref})",
+        "revoked": " #revogada ({date} · ver {ref})",
+        "revoked_noref": " #revogada ({date})",
+        "superseded": " #substituida ({date} · ver {ref})",
+        "redirect": "→ Ler no lugar: {text} (ver {ref} · decidido em {date})",
+        "note": " (atualizado em {date} · ver {ref})",
         "updated": "Atualizado em {date}: {text} (fonte: {ref})",
         "decided_by": "decisão de {by}",
         "edited_mark": " ({text})",
@@ -125,6 +141,7 @@ WORDS: dict[str, dict[str, str]] = {
         "do_insert": "acrescenta a fala nova abaixo da linha {line} de {file}",
         "do_edited_mark": "marca a linha {line} de {file} com o texto decidido",
         "do_mark_insert": "marca como substituída a linha {line} de {file} e acrescenta o texto novo abaixo",
+        "do_redirect": "marca como substituída a linha {line} de {file} e aponta a leitura nova logo abaixo",
         "duplicate": "cópia igual: nada muda no texto (fica registrada como menção)",
         "settled": "já está escrito nas notas: nada a mudar",
         "seal_inverted": "a revogação não vale: o texto fica como está",
@@ -148,10 +165,23 @@ WORDS: dict[str, dict[str, str]] = {
         "git_failed": "o git não consegue conferir o arquivo ({detail})",
     },
 }
-# the markers Lastro writes, in both languages: a line that holds one is already marked
-LASTRO_MARKS = tuple(WORDS[lang][key].split("{")[0].strip() for lang in WORDS for key in ("revoked", "superseded"))
+# a line that holds a revocation tag (#revogada, #substituida, #revoked, #superseded) is already marked; so is
+# one with the markers of the first version of `apply`
+OLD_MARKS = ("(REVOKED on ", "(SUPERSEDED on ", "(REVOGADA em ", "(SUBSTITUÍDA em ")
+# an instruction to read or consult something: when it is replaced, `apply` points to the new reading
+_READING = re.compile(r"\b(?:re)?(?:ler|leia|leiam|lido|lida)\b|\bconsult(?:ar|e|em|a|ando)?\b|\babr(?:ir|a)\b"
+                      r"|\b(?:re-?)?read(?:s|ing)?\b|\bopen\b")
 SETTLED = tuple(TEMPLATES[lang]["settled"].split("{")[0] for lang in TEMPLATES)
 PRIORITY_ORDER = {name: i for i, name in enumerate(PRIORITIES)}
+
+
+def reading_instruction(quote: str) -> bool:
+    """The claim tells an agent to read, re-read or consult something (ler, reler, consultar, read, open...)."""
+    return bool(_READING.search(plain(quote)))
+
+
+def already_marked(line: str) -> bool:
+    return has_revocation_tag(line) or any(mark in line for mark in OLD_MARKS)
 
 
 def sha256(data: bytes) -> str:
@@ -236,6 +266,8 @@ class Intent:
     first: int = 0  # replace: the first line of the old sentence
     old: str = ""  # replace: the old sentence
     fallback: str = ""  # replace: the marker when the old sentence is not written as is
+    below: str = ""  # redirect: the line that points to the new reading
+    note: str = ""  # replace with a person's text: what goes at the end of the line (date and place)
 
 
 @dataclass
@@ -365,9 +397,15 @@ def intend(plan: Plan, rnd: Round, events: list[dict[str, Any]]) -> None:
     marker = words["superseded"].format(date=when, ref=file_label(winner))
     plan.source, plan.claim = loser["source"], loser
     first, last = loser["lines"]
-    if plan.kind == "stale_copy" or text:
-        plan.intent = Intent("replace", last, text or one_line(winner["quote"]), "do_replace", first=first,
+    if text:
+        note = words["note"].format(date=decided_on, ref=file_label(winner))
+        plan.intent = Intent("replace", last, text, "do_replace", first=first, old=loser["quote"], fallback=marker, note=note)
+    elif plan.kind == "stale_copy":
+        plan.intent = Intent("replace", last, one_line(winner["quote"]), "do_replace", first=first,
                              old=loser["quote"], fallback=marker)
+    elif reading_instruction(loser["quote"]):
+        below = words["redirect"].format(text=short_quote(winner["quote"], 110), ref=file_label(winner), date=decided_on)
+        plan.intent = Intent("redirect", last, marker, "do_redirect", below=below)
     else:
         plan.intent = Intent("mark", last, marker, "do_superseded")
 
@@ -433,7 +471,7 @@ def check(plan: Plan, rnd: Round, where: Where, events: list[dict[str, Any]]) ->
         in_place = False
     if in_place:
         current = edits.body(lines[line - 1])
-        if intent.kind == "mark" and any(mark in current for mark in LASTRO_MARKS):
+        if intent.kind in ("mark", "redirect") and already_marked(current):
             plan.nothing, plan.action = True, words["already_marked"].format(line=line, file=name)
             plan.refused.clear()
             return
@@ -443,14 +481,17 @@ def check(plan: Plan, rnd: Round, where: Where, events: list[dict[str, Any]]) ->
         elif intent.kind == "insert":
             plan.ops = [Op("insert", line, intent.text)]
             plan.action = words[intent.action].format(line=line, file=name)
+        elif intent.kind == "redirect":
+            plan.ops = [Op("mark", line, intent.text), Op("insert", line, intent.below)]
+            plan.action = words[intent.action].format(line=line, file=name)
         else:
             hit = edits.verbatim_line(lines, at(intent.first), line, intent.old)
             if hit is not None:
-                plan.ops = [Op("replace", hit, intent.text, old=intent.old)]
+                plan.ops = [Op("replace", hit, intent.text, old=intent.old)] + ([Op("mark", hit, intent.note)] if intent.note else [])
                 plan.line = hit
                 plan.action = words["do_replace"].format(line=hit, file=name)
             else:
-                plan.ops = [Op("mark", line, intent.fallback), Op("insert", line, intent.text)]
+                plan.ops = [Op("mark", line, intent.fallback), Op("insert", line, intent.text + intent.note)]
                 plan.action = words["do_mark_insert"].format(line=line, file=name)
     else:
         plan.action = words[intent.action].format(line=line, file=name)

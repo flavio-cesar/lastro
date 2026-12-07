@@ -14,9 +14,11 @@ verifier does) and writes one record per such claim to `seals.jsonl`:
 Seal marks are the profile's decision marks minus those that are themselves
 marks of revocation; they are matched as written (case and accents count) on
 whole-word edges, as `lastro.verify.marks` matches them. A mark of revocation
-is any word starting with REVOCATION_STEMS, a REVOCATION_PHRASE, or
-strikethrough (`~~`), on the lines of the claim or on the heading, matched
-without accents and in lowercase. The marks of a claim read in an agent
+is a revocation tag (`#revogada`, `#substituida`, `#revoked`, `#superseded`,
+what `lastro apply` writes), a revocation mark of the profile, any word
+starting with REVOCATION_STEMS, a REVOCATION_PHRASE, or strikethrough (`~~`),
+on the lines of the claim or on the heading, matched without accents and in
+lowercase. The marks of a claim read in an agent
 memory come from the profile of the notebook it was routed to.
 
 The queue turns each stale seal into an item (`superseded_cited`): mark the
@@ -39,6 +41,11 @@ REVOCATION_STEMS = (
     "revok", "remove", "suspend", "supersed", "replac", "deprecat", "retire",
 )
 REVOCATION_PHRASES = ("nao vale mais", "fora de vigor", "sem efeito", "no longer", "not in force")
+# The tags `lastro apply` writes on a line it takes out of force (and a person may type them too). They are
+# marks of revocation for every notebook, whatever its profile lists, and the verifier looks for them too.
+REVOCATION_TAGS = ("#revogada", "#revogado", "#substituida", "#substituído", "#substituída", "#substituido",
+                   "#revoked", "#superseded")
+_TAG = re.compile(r"(?<![\w#])#(?:revogad[ao]|substitu[ií]d[ao]|revoked|superseded)(?![\w-])", re.IGNORECASE)
 _REVOCATION = re.compile(
     r"\b(?:" + "|".join(REVOCATION_STEMS) + r")\w*|" + "|".join(re.escape(p) for p in REVOCATION_PHRASES) + r"|~~"
 )
@@ -63,14 +70,26 @@ def has_mark(line: str, mark: str) -> bool:
     return False
 
 
+def has_revocation_tag(text: str) -> bool:
+    """The line carries #revogada, #substituida, #revoked or #superseded (any case, with or without the accent)."""
+    return bool(_TAG.search(unicodedata.normalize("NFC", text)))
+
+
 def is_revocation(text: str) -> bool:
-    return bool(_REVOCATION.search(plain(text)))
+    return has_revocation_tag(text) or bool(_REVOCATION.search(plain(text)))
 
 
 def seal_marks(profile: Profile | None, every: list[Profile]) -> tuple[str, ...]:
     marks = profile.decision_marks if profile else tuple(m for p in every for m in p.decision_marks)
     clean = [unicodedata.normalize("NFC", m) for m in marks if m.strip()]
     return tuple(dict.fromkeys(m for m in clean if not is_revocation(m)))
+
+
+def revocation_marks(profile: Profile | None, every: list[Profile]) -> tuple[str, ...]:
+    """The decision marks of revocation the seal looks for: the profile's own (REVOGADA, ...) plus the tags."""
+    marks = profile.decision_marks if profile else tuple(m for p in every for m in p.decision_marks)
+    clean = [unicodedata.normalize("NFC", m) for m in marks if m.strip()]
+    return tuple(dict.fromkeys([m for m in clean if is_revocation(m)] + list(REVOCATION_TAGS)))
 
 
 def heading_of(lines: list[str], number: int) -> int | None:
@@ -116,7 +135,8 @@ def find_seals(unified: list[dict[str, Any]], inventory: list[dict[str, Any]], p
         if not hits:
             stats["no_seal"] += 1
             continue
-        if any(is_revocation(lines[n - 1]) for n in checked):
+        revoked = revocation_marks(profile, every)
+        if any(is_revocation(lines[n - 1]) or any(has_mark(lines[n - 1], m) for m in revoked) for n in checked):
             stats["marked_revoked"] += 1
             continue
         seal_line, mark = hits[0]

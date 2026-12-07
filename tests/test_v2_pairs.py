@@ -541,7 +541,7 @@ def test_each_priority():
     copy = resolve_pair(judged("copy", "a"), view("a", date="2026-11-09", quote="Revisar duas vezes cada capa."),
                         view("b", date="2026-10-01", quote="Revisar uma vez cada capa.", read_mode="always"))
     assert (copy["resolution_kind"], copy["priority"], copy["winner"]) == ("duplicate", "can_wait", None)
-    assert copy["proposal"].startswith("Same text in two files")
+    assert copy["proposal"].startswith("The same rule twice in one reading flow")  # both in one file: one is enough
     # important: a replaced rule still in force in a file read on task
     cited = resolve_pair(judged("supersedes", "a"), view("a", authority="owner_quote", date="2026-11-09"),
                          view("b", read_mode="on_task"))

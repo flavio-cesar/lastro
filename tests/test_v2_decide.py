@@ -49,7 +49,12 @@ NORTE = {
     "regras-antigas.md": "# Regras antigas\n\n- Notas em português simples.\n- **Datas** no formato dia/mês.\n",
     "agenda/2026-11-05.md": (
         "# 05/11\n\nDecisão: responder no fórum público em nome da dona fica proibido desde 02/11/2026.\n\n"
-        "Decisão: a revisão de texto deixa de passar pelo agente reserva, desde 05/11/2026.\n"
+        "Decisão: a revisão de texto deixa de passar pelo agente reserva, desde 05/11/2026.\n\n"
+        "Decisão: o manifesto antigo foi trocado pelo filtro de verdade, desde 21/11/2026.\n"
+    ),
+    "guia.md": (
+        "# Guia\n\n- Antes de fechar um roteiro: reler o manifesto antigo na constituição.\n"
+        "- Para revisar, consultar o roteiro antigo na pasta velha, sempre antes de gravar.\n"
     ),
 }
 SUL = {"notes.md": "# Notes\n\n- Backups run every Friday night.\n\n- Backups run every Sunday night, since 2026-11-20.\n"}
@@ -57,7 +62,9 @@ MEMORIA = {"nota-estilo.md": "---\nname: estilo\n---\nA dona quer o relatório s
 
 PROFILES = {
     "norte": {"lastro_profile": 1, "notebook": "norte", "root": "../cadernos/norte", "language": "pt-BR",
-              "layers": {"law": ["constituicao.md", "CLAUDE.md", "AGENTS.md", "regras-antigas.md"], "log": ["agenda/**"]}},
+              "decision_marks": ["✅ Regra"],
+              "layers": {"law": ["constituicao.md", "CLAUDE.md", "AGENTS.md", "regras-antigas.md", "guia.md"],
+                         "log": ["agenda/**"]}},
     "sul": {"lastro_profile": 1, "notebook": "sul", "root": "../cadernos/sul", "language": "en",
             "layers": {"law": ["notes.md"]}},
 }
@@ -87,6 +94,9 @@ CLAIMS = {
     "F2": ("norte/AGENTS.md", "Responda sempre em frases curtas.", "rule", "in_force", "agent_note", "norte", None, None),
     "P_mem": ("memoria/nota-estilo.md", "Relatórios vão sempre em PDF.", "rule", "in_force", "agent_note", "norte", None, None),
     "S_old": ("sul/notes.md", "Backups run every Friday night.", "rule", "in_force", "agent_note", "sul", None, None),
+    "G_old": ("norte/guia.md", "Antes de fechar um roteiro: reler o manifesto antigo na constituição.", "rule", "in_force", "agent_note", "norte", None, None),
+    "G_new": ("norte/agenda/2026-11-05.md", "Decisão: o manifesto antigo foi trocado pelo filtro de verdade, desde 21/11/2026.", "decision", "in_force", "owner_quote", "norte", "2026-11-21", None),
+    "G_part": ("norte/guia.md", "Para revisar, consultar o roteiro antigo na pasta velha", "rule", "in_force", "agent_note", "norte", None, None),
     "S_new": ("sul/notes.md", "Backups run every Sunday night, since 2026-11-20.", "rule", "in_force", "owner_quote", "sul", "2026-11-20", None),
 }
 
@@ -108,6 +118,8 @@ QUEUE = {
     "r-dup2": ("F1", "F2", "duplicate", "can_wait", None, "copy", "norte", "Mesmo texto em dois arquivos (frases)."),
     "r-fora": ("D_forum", "P_mem", "superseded_cited", "can_wait", "a", "revoked_or_superseded_by_owner", "norte", "Tirar de vigor a nota da memória."),
     "r-empate": ("A_reserva", "N_new", "conflict", "can_wait", None, "owner_decides", "norte", "Decidir qual vale."),
+    "r-guia": ("G_new", "G_old", "superseded_cited", "important", "a", "revoked_or_superseded_by_owner", "norte", "Tirar de vigor a leitura do manifesto antigo."),
+    "r-guia2": ("G_new", "G_part", "superseded_cited", "can_wait", "a", "revoked_or_superseded_by_owner", "norte", "Tirar de vigor a consulta ao roteiro antigo."),
     "r-sul": ("S_new", "S_old", "superseded_cited", "important", "a", "revoked_or_superseded_by_owner", "sul", "Take the Friday backup rule out of force."),
 }
 
@@ -363,17 +375,17 @@ def test_each_kind_of_item_makes_the_right_diff(made):
     selo = made.item(report, "r-selo")
     assert selo["file"].endswith("cadernos/norte/constituicao.md") and selo["line"] == 3 and not selo["refused"]
     assert "-## ✅ Regra 01/11/2026: respostas no fórum" in selo["diff"]
-    assert "+## ✅ Regra 01/11/2026: respostas no fórum (REVOGADA em 2026-11-02, ver 2026-11-05.md:3)" in selo["diff"]
+    assert "+## ✅ Regra 01/11/2026: respostas no fórum #revogada (2026-11-02 · ver 2026-11-05.md:3)" in selo["diff"]
     # superseded and cited: the losing line is marked as replaced, with the winner's date and place
     reserva = made.item(report, "r-reserva")
-    assert "+Toda revisão de texto passa primeiro pelo agente reserva. (SUBSTITUÍDA em 2026-11-05, ver 2026-11-05.md:5)" in reserva["diff"]
+    assert "+Toda revisão de texto passa primeiro pelo agente reserva. #substituida (2026-11-05 · ver 2026-11-05.md:5)" in reserva["diff"]
     # stale copy written as is: the old sentence is replaced by the newer wording
     notas = made.item(report, "r-notas")
     assert "-- Notas em português simples." in notas["diff"]
     assert "+- Notas sempre em português simples, sem jargão." in notas["diff"]
     # stale copy not written as is (bold in the file): marked, and the newer wording goes below it
     datas = made.item(report, "r-datas")
-    assert "+- **Datas** no formato dia/mês. (SUBSTITUÍDA em 2026-11-20, ver constituicao.md:11)" in datas["diff"]
+    assert "+- **Datas** no formato dia/mês. #substituida (2026-11-20 · ver constituicao.md:11)" in datas["diff"]
     assert "+- Datas no formato ISO, como 2026-12-07." in datas["diff"]
     # newer memory: the owner's newer words go right below the old law line, with the date and the source
     memoria = made.item(report, "r-memoria")
@@ -382,7 +394,7 @@ def test_each_kind_of_item_makes_the_right_diff(made):
     assert "-- O relatório semanal sai na segunda-feira." not in memoria["diff"]
     # English notebook: English marker
     sul = made.item(report, "r-sul")
-    assert "+- Backups run every Friday night. (SUPERSEDED on 2026-11-20, see notes.md:5)" in sul["diff"]
+    assert "+- Backups run every Friday night. #superseded (2026-11-20 · see notes.md:5)" in sul["diff"]
     # duplicate and already settled: nothing in the text
     for name, words in (("r-dup1", "cópia igual"), ("r-forum", "já está escrito"), ("r-memoria-escrita", "já está escrito")):
         item = made.item(report, name)
@@ -403,9 +415,9 @@ def test_inverted_and_edited_items_change_the_other_side_or_write_the_persons_te
     report = made.apply()
     reserva = made.item(report, "r-reserva")
     assert reserva["file"].endswith("agenda/2026-11-05.md")
-    assert f"(SUBSTITUÍDA em {TODAY}, ver CLAUDE.md:3)" in reserva["diff"]
+    assert f"#substituida ({TODAY} · ver CLAUDE.md:3)" in reserva["diff"]
     notas = made.item(report, "r-notas")
-    assert "+- Notas em português claro." in notas["diff"] and "-- Notas em português simples." in notas["diff"]
+    assert f"+- Notas em português claro. (atualizado em {TODAY} · ver constituicao.md:10)" in notas["diff"] and "-- Notas em português simples." in notas["diff"]
     assert "+## ✅ Regra 01/11/2026: respostas no fórum (SUSPENSA até março)" in made.item(report, "r-selo")["diff"]
     memoria = made.item(report, "r-memoria")
     assert memoria["nothing"] and "a lei vale" in memoria["action"]
@@ -451,10 +463,10 @@ def test_write_commits_each_item_alone_with_the_repository_author_and_marks_it_a
         assert "co-authored-by" not in message.casefold() and "anthropic" not in message.casefold()
         assert len(files) == 1
     assert git(made.norte, "status", "--porcelain") == ""
-    assert lines(made.norte / "constituicao.md")[2].endswith("(REVOGADA em 2026-11-02, ver 2026-11-05.md:3)")
+    assert lines(made.norte / "constituicao.md")[2].endswith("#revogada (2026-11-02 · ver 2026-11-05.md:3)")
     assert lines(made.norte / "constituicao.md")[9] == "- Atualizado em 2026-12-01: A dona quer o relatório semanal na quarta-feira. (fonte: nota-estilo.md:4)"
     assert lines(made.norte / "regras-antigas.md")[2] == "- Notas sempre em português simples, sem jargão."
-    assert lines(made.sul / "notes.md")[2].endswith("(SUPERSEDED on 2026-11-20, see notes.md:5)")
+    assert lines(made.sul / "notes.md")[2].endswith("#superseded (2026-11-20 · see notes.md:5)")
     for item in ("r-selo", "r-reserva", "r-notas", "r-datas", "r-memoria", "r-memoria-escrita", "r-forum", "r-dup1"):
         assert made.resolution(item)["status"] == "applied", item
     assert made.resolution("r-sul", vault="sul")["status"] == "applied"
@@ -480,7 +492,7 @@ def test_items_in_the_same_file_can_be_written_one_run_at_a_time(made):
     memoria = made.item(second, "r-memoria")
     assert memoria["written"] and not memoria["refused"]
     text = lines(made.norte / "constituicao.md")
-    assert text[2].endswith("(REVOGADA em 2026-11-02, ver 2026-11-05.md:3)")
+    assert text[2].endswith("#revogada (2026-11-02 · ver 2026-11-05.md:3)")
     assert text[9].startswith("- Atualizado em 2026-12-01:")
     assert len(text) == len(NORTE["constituicao.md"].splitlines()) + 1
 
@@ -493,7 +505,7 @@ def test_reverting_one_commit_leaves_the_others(made):
     text = lines(made.norte / "constituicao.md")
     assert text[2] == "## ✅ Regra 01/11/2026: respostas no fórum"  # back as it was
     assert text[9].startswith("- Atualizado em 2026-12-01:")  # the other item in the same file stays
-    assert lines(made.norte / "CLAUDE.md")[2].endswith("(SUBSTITUÍDA em 2026-11-05, ver 2026-11-05.md:5)")
+    assert lines(made.norte / "CLAUDE.md")[2].endswith("#substituida (2026-11-05 · ver 2026-11-05.md:5)")
     assert lines(made.norte / "regras-antigas.md")[2] == "- Notas sempre em português simples, sem jargão."
 
 
@@ -505,7 +517,7 @@ def test_a_file_changed_since_it_was_read_is_refused(made):
     before = path.read_bytes()
     dry = made.item(made.apply(item="r-reserva"), "r-reserva")
     assert dry["refused"] == ["o arquivo mudou desde a leitura; leia de novo"]
-    assert dry["preview"] and "(SUBSTITUÍDA em 2026-11-05" in dry["diff"]
+    assert dry["preview"] and "#substituida (2026-11-05" in dry["diff"]
     report = made.apply(item="r-reserva", write=True)
     assert report["counts"]["refused"] == 1 and report["counts"]["written"] == 0
     assert path.read_bytes() == before and made.resolution("r-reserva")["status"] == "approved"
@@ -615,3 +627,65 @@ def test_edits_keep_line_ends_and_never_drop_a_line():
         edits.apply_ops("x x\n", [edits.Op("replace", 1, "y", old="x")])
     assert edits.quote_on(["- **Datas** no formato dia/mês."], 1, 1, "Datas no formato dia/mês.")
     assert not edits.quote_on(["outra coisa"], 1, 1, "Datas no formato dia/mês.")
+
+
+# --- B11b: the tags, read again; a replaced reading, redirected -------------------------------------
+
+
+def test_the_tags_take_the_line_out_of_force_in_the_next_reading(made):
+    from lastro.pairs.claims import load_unified
+    from lastro.pairs.seals import find_seals, has_revocation_tag, revocation_marks
+    from lastro.verify.marks import MarkSet
+
+    unified = list(load_unified(made.claims).values())
+    ws, profiles = inventory.load(made.workspace)
+    before, _ = find_seals(unified, inventory.build(ws, profiles)[0], profiles, made.inv_dir)
+    assert [s["seal_line"] for s in before] == [3]  # "## ✅ Regra ..." still reads as a rule in force
+    made.decide("r-selo", "approve")
+    assert made.item(made.apply(item="r-selo", write=True), "r-selo")["written"]
+    assert lines(made.norte / "constituicao.md")[2] == "## ✅ Regra 01/11/2026: respostas no fórum #revogada (2026-11-02 · ver 2026-11-05.md:3)"
+    # the next reading (a fresh inventory of the new bytes): the tag takes the seal away
+    after, stats = find_seals(unified, inventory.build(ws, profiles)[0], profiles, made.inv_dir)
+    assert after == [] and stats["marked_revoked"] == 1
+    for tagged in ("x #revogada (2026-11-02)", "x #Substituída", "x #substituida", "## y #revoked", "z #superseded (d)"):
+        assert has_revocation_tag(tagged), tagged
+    for plain in ("x #revogadas", "issue#revoked", "revogada sem tag", "#substituidas"):
+        assert not has_revocation_tag(plain), plain
+    assert "#revogada" in revocation_marks(profiles["norte"], []) and "#superseded" in revocation_marks(None, [])
+    assert {"#revogada", "#substituida", "#revoked", "#superseded"} <= set(MarkSet.build(["✅ Regra"], []).marks)
+
+
+def test_a_replaced_reading_is_redirected_to_the_new_one(made):
+    made.decide("r-guia", "approve")
+    item = made.item(made.apply(item="r-guia"), "r-guia")
+    assert not item["refused"]
+    assert ("+- Antes de fechar um roteiro: reler o manifesto antigo na constituição. #substituida (2026-11-21 · ver 2026-11-05.md:7)"
+            in item["diff"])
+    assert ("+- → Ler no lugar: Decisão: o manifesto antigo foi trocado pelo filtro de verdade, desde 21/11/2026. "
+            f"(ver 2026-11-05.md:7 · decidido em {TODAY})") in item["diff"]
+    assert item["action"] == "marca como substituída a linha 3 de guia.md e aponta a leitura nova logo abaixo"
+    # a replaced rule that sends nobody to read anything is only marked
+    made.decide("r-reserva", "approve")
+    assert "Ler no lugar" not in made.item(made.apply(item="r-reserva"), "r-reserva")["diff"]
+    assert apply_mod.reading_instruction("Antes de fechar um roteiro: reler o manifesto.")
+    assert apply_mod.reading_instruction("Always read the release notes first.")
+    assert not apply_mod.reading_instruction("Datas no formato ISO, como na lei válida.")
+
+
+def test_the_persons_own_words_redirect_the_reading_in_place(made):
+    made.decide("r-guia", "edit", text="Antes de fechar um roteiro: reler o filtro de verdade (atualização de 21/11 na agenda).")
+    item = made.item(made.apply(item="r-guia", write=True), "r-guia")
+    assert item["written"] and item["commit"]
+    assert lines(made.norte / "guia.md")[:3] == [
+        "# Guia", "",
+        f"- Antes de fechar um roteiro: reler o filtro de verdade (atualização de 21/11 na agenda). (atualizado em {TODAY} · ver 2026-11-05.md:7)",
+    ]
+    assert made.resolution("r-guia")["status"] == "applied"
+
+
+def test_an_edit_of_part_of_a_line_keeps_the_rest_and_puts_the_note_at_the_end(made):
+    made.decide("r-guia2", "edit", text="Para revisar, consultar o filtro de verdade")
+    item = made.item(made.apply(item="r-guia2"), "r-guia2")
+    assert (f"+- Para revisar, consultar o filtro de verdade, sempre antes de gravar. (atualizado em {TODAY} · ver 2026-11-05.md:7)"
+            in item["diff"])
+    assert item["action"] == "troca o texto antigo pelo novo na linha 4 de guia.md"

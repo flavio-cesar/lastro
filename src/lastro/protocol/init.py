@@ -343,7 +343,8 @@ def new_notebook(folder: str | Path, notebook: str | None = None, vault: str | P
     target = Target(notebook=name, vault=vault_path, profile=profile_path)
     remember(target)
     brief.write_brief_file(target)
-    changes = block.plan_install(root, block.lines_for(target.brief_file, vault_path), create_missing=True)
+    changes = block.plan_install(root, block.lines_for(target.brief_file, vault_path, block.language_of(profile_path)),
+                                 create_missing=True)
     block.apply(changes)
     made += [c.path.name for c in changes]
     return {"folder": str(root), "notebook": name, "vault": str(vault_path), "profile": str(profile_path),
