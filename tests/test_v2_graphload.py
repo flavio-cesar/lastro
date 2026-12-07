@@ -258,7 +258,7 @@ def build_round(root: Path, broken_lines: bool = False, extra_files: dict[str, s
 
 
 def load_round(r: Round) -> dict[str, Any]:
-    return load_mod.run(r.workspace, r.inv, r.ver, r.out, r.pairs, r.resolutions, TODAY)
+    return load_mod.run(r.workspace, r.inv, r.ver, r.out, r.pairs, r.resolutions, TODAY, lang="pt")
 
 
 def note_hashes(vault: Path) -> dict[str, str]:
@@ -623,7 +623,7 @@ def test_the_export_validates_and_opens_small(loaded, tmp_path):
     skeleton = json.loads((tmp_path / "grafo" / "skeleton.json").read_text(encoding="utf-8"))
     assert validate_graph(skeleton) == []
     groups = [n for n in skeleton["nodes"] if n["type"] == "Group"]
-    assert [(g["label"], g["category"]) for g in groups] == [("2 pesquisas", "reference")]
+    assert [(g["label"], g["category"]) for g in groups] == [("2 research notes", "reference")]
     assert not any(n["type"] == "Reference" for n in skeleton["nodes"])
     details = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (tmp_path / "grafo" / "details").glob("*.json")}
     for node in skeleton["nodes"]:
@@ -649,6 +649,9 @@ def test_the_export_validates_and_opens_small(loaded, tmp_path):
     again = export_mod.export(norte(r), tmp_path / "grafo2", generated_at="2026-12-07T00:00:00Z")
     assert again == {**summary, "out": (tmp_path / "grafo2").as_posix()}
     assert (tmp_path / "grafo" / "skeleton.json").read_bytes() == (tmp_path / "grafo2" / "skeleton.json").read_bytes()
+    export_mod.export(norte(r), tmp_path / "grafo-pt", generated_at="2026-12-07T00:00:00Z", lang="pt")
+    pt = json.loads((tmp_path / "grafo-pt" / "skeleton.json").read_text(encoding="utf-8"))
+    assert [n["label"] for n in pt["nodes"] if n["type"] == "Group"] == ["2 pesquisas"]
 
 
 # --- the command line --------------------------------------------------------------------------------
@@ -836,6 +839,15 @@ def test_the_command_line_takes_claims_and_truncated(tmp_path, capsys):
 # --- pure parts --------------------------------------------------------------------------------------
 
 
+def test_weight_reasons_come_in_the_language_asked_for():
+    english = weights.compute("rule", ["law"], ["always"], 4, "owner_quote", "2026-12-05", TODAY)
+    assert (english.value, english.why) == (10, "law · always read · 4 mentions · confirmed on 2026-12-05")
+    assert weights.compute("decision", ["agenda"], ["on_task"], 1, None, None, TODAY).why == "decision · read on task"
+    assert weights.compute("rule", ["agenda"], [], 1, None, None, TODAY, lang="pt").why == "registro"
+    with pytest.raises(ValueError):
+        weights.compute("rule", ["law"], [], 1, None, None, TODAY, lang="fr")
+
+
 @pytest.mark.parametrize("category, kinds, modes, mentions, authority, when, value, why", [
     ("rule", ["law"], ["always"], 4, "owner_quote", "2026-12-05", 10, "lei · sempre lida · 4 menções · confirmada em 05/12"),
     ("rule", ["instructions", "memory"], ["on_task"], 1, "agent_note", None, 6, "lei · lida por tarefa"),
@@ -849,7 +861,7 @@ def test_the_command_line_takes_claims_and_truncated(tmp_path, capsys):
     ("reference", [], [], 1, None, None, 0, "referência"),
 ])
 def test_weight_terms(category, kinds, modes, mentions, authority, when, value, why):
-    result = weights.compute(category, kinds, modes, mentions, authority, when, TODAY)
+    result = weights.compute(category, kinds, modes, mentions, authority, when, TODAY, lang="pt")
     assert (result.value, result.why) == (value, why)
     assert result.value == sum(points for _, points in result.parts)
 
@@ -891,7 +903,7 @@ def test_a_file_mention_reaches_its_identical_copies():
     sources["s-00000000000b"]["duplicate_of"] = "s-00000000000a"
     entry = _entry("s-00000000000a", "Uma regra copiada em dois lugares iguais.", "in_force", "owner_quote", None)
     data = Inputs(sources=sources, claims=[entry])
-    planned = plan_mod.plan_vault("demo", [plan_mod.Routed(entry, "demo")], data, TODAY, {})
+    planned = plan_mod.plan_vault("demo", [plan_mod.Routed(entry, "demo")], data, TODAY, {}, lang="pt")
     rows = planned.links[("MENTIONED_IN", "Rule", "Source", ("line_start",))]
     assert sorted(key[1] for key in rows) == ["s-00000000000a", "s-00000000000b"]
     [props] = planned.nodes["Rule"].values()

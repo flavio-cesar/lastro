@@ -28,7 +28,10 @@ proposal's winner and goes to `rule_applied`:
 
 Kind:
 
-    duplicate         every `copy` pair: no winner, can wait, approved in batch with the other copies
+    duplicate         every `copy` pair: no winner, can wait, approved in batch with the other copies;
+                      except a copy whose readings disagree on force (one out of force, the other
+                      still in force): that is a replacement, ruled as a `supersedes` won by the
+                      out-of-force reading (`as_ruled`)
     newer_memory      a newer memory in the owner's words wins over a higher claim: update it
     stale_copy        a `supersedes` whose loser is in another file and says the same thing in an
                       older version: same category, the winner in force, content words overlapping
@@ -358,8 +361,29 @@ def notebook_of(a: dict[str, Any], b: dict[str, Any]) -> str | None:
     return routes.pop() if routes else "global"
 
 
+def as_ruled(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """A `copy` whose two readings disagree on force, read as the replacement it is.
+
+    The same words read twice, once out of force (the line that records the
+    revocation) and once still in force (a copy that never got it), are a
+    replacement, not a duplicate: the out-of-force reading wins, as the judge
+    rules it ("a line that records that a rule was revoked replaces that rule").
+    Without this, a copy found by its exact quote (no model) became a duplicate
+    that can wait, while the same two texts sent to the judge became a replaced
+    rule still cited: the item depended on which copy the pair finder took as
+    canonical. Every other pair is returned as it is.
+    """
+    if pair["verdict"] != "copy":
+        return pair
+    out_a, out_b = a["status"] in OUT_OF_FORCE, b["status"] in OUT_OF_FORCE
+    if out_a == out_b or not ((b if out_a else a)["status"] in READS_IN_FORCE):
+        return pair
+    return {**pair, "verdict": "supersedes", "winner": "a" if out_a else "b"}
+
+
 def resolve_pair(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], lang: str = "en") -> dict[str, Any]:
     """The `resolution` record of one judged pair (copy, supersedes or conflicts)."""
+    pair = as_ruled(pair, a, b)
     rule, winner = precedence(pair, a, b)
     kind = kind_of(pair, a, b, rule, winner)
     eff = effective_winner(pair, winner)

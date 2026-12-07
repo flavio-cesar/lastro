@@ -11,7 +11,8 @@ writes to the folder:
                             and its timeline; `details/queue.json` also holds the decision queue
 
 It opens small: claims, agents, the queue items and the files agents load.
-Research and reports are one Group node ("N pesquisas") whose list is in
+Research and reports are one Group node ("N research notes", or in Portuguese
+"N pesquisas", by `lang`) whose list is in
 `details/references.json`, loaded on demand. Two exports of the same vault
 write the same nodes in the same places.
 
@@ -83,7 +84,10 @@ class GraphData:
     references: list[dict[str, Any]] = field(default_factory=list)
 
 
-def collect(session: ReadSession) -> GraphData:
+RESEARCH_GROUP = {"en": "{n} research notes", "pt": "{n} pesquisas"}
+
+
+def collect(session: ReadSession, lang: str = "en") -> GraphData:
     """Every node and edge of the skeleton, and the details, without positions."""
     data = GraphData(session.notebook)
     claims = session.read(_CLAIMS)
@@ -256,7 +260,7 @@ def collect(session: ReadSession) -> GraphData:
                                 "tokens": props.get("tokens"), "has_decision": props.get("has_decision")})
     if data.references:
         nid = "Group/references"
-        data.nodes.append({"id": nid, "type": "Group", "label": f"{len(data.references)} pesquisas",
+        data.nodes.append({"id": nid, "type": "Group", "label": RESEARCH_GROUP[lang].format(n=len(data.references)),
                            "size": round(10 + min(20.0, math.log2(len(data.references) + 1) * 2), 2),
                            "category": "reference", "flags": ["heavy"], "group": "references"})
         data.details["references"][nid] = {"count": len(data.references)}
@@ -407,8 +411,10 @@ def _reference_members(references: list[dict[str, Any]], main: list[dict[str, An
 
 def export(vault: str | Path, out: str | Path, generated_at: str | None = None, lang: str = "en") -> dict[str, Any]:
     """Write skeleton.json and details/*.json for one vault. Returns counts."""
+    if lang not in RESEARCH_GROUP:
+        raise ValueError(f"lang must be one of {', '.join(RESEARCH_GROUP)}")
     with open_read(vault) as session:
-        data = collect(session)
+        data = collect(session, lang)
     place(data.nodes, data.edges)
     skeleton = {
         "version": GRAPH_DATA_VERSION, "notebook": data.notebook,

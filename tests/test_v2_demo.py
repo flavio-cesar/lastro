@@ -152,6 +152,25 @@ def test_the_shipped_packs_are_what_the_planner_makes(tmp_path: Path) -> None:
         assert fresh.read_bytes() == shipped.read_bytes(), shipped.name
 
 
+def test_the_planner_runs_without_tiktoken_and_says_the_tokens_are_estimated(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    from lastro.inventory import scan
+    from lastro.verify.ledger import load_manifests
+
+    notebook, records = _inventory(tmp_path)
+    monkeypatch.setattr(scan, "load_encoding", lambda: None)
+    code = main(["audit", "--plan", "--inventory", str(tmp_path / "inventory" / "inventory.jsonl"),
+                 "--workspace", str(notebook / "workspace.yaml"), "--out", str(tmp_path / "packs"), "--platforms", "claude"])
+    out = capsys.readouterr().out
+    assert code == 0 and "tokens ESTIMATED (estimate: ceil(bytes / 3.2))" in out
+    summary = json.loads((tmp_path / "packs" / "plan-summary.json").read_text(encoding="utf-8"))
+    assert summary["tokens_estimated"] is True and summary["tokenizer"] == scan.ESTIMATE
+    eligible = {sid for sid, r in records.items() if not r["excluded"] and not r["duplicate_of"]}
+    packed = [sid for m in load_manifests(tmp_path / "packs") for sid in m["sources"]]
+    assert sorted(packed) == sorted(eligible)
+    assert demo_v2.pack_lines_match(tmp_path / "packs", records) == []
+
+
 def test_the_recorded_answers_follow_the_reader_contract() -> None:
     from lastro.schema.contracts import validate
 

@@ -10,7 +10,7 @@ After a few months those notes show the problems a real notebook shows after a y
 python -m lastro demo-v2
 ```
 
-The whole v2 flow on a temporary copy of this folder, with recorded answers in place of a model: no network, no key, no login. It takes a few seconds, prints 30 numbered checks that pass or fail, each with what it proves, and ends with the path of the graph page (`--out DIR` puts the page elsewhere, `--keep` keeps the vaults and every step's files, `--lang pt` writes the proposals and the page in Portuguese).
+The whole v2 flow on a temporary copy of this folder, with recorded answers in place of a model: no network, no key, no login. It takes a few seconds, prints 30 numbered checks that pass or fail, each with what it proves, and ends with the path of the graph page (`--out DIR` puts the page elsewhere, `--keep` keeps the vaults and every step's files, `--lang pt` writes the proposals, the reasons behind each weight and the page in Portuguese).
 
 ```
 python -m lastro bench --outputs <folder> [--pairs <pairs.jsonl>]
