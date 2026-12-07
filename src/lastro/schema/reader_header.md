@@ -56,7 +56,10 @@ Rules for a claim:
    When the year is missing, use the year of the file's own date. No date: null.
 5. `confidence`: `low` when you are not sure of the category, the status, the
    notebook or the meaning. Low is useful: it sends the claim to a stronger model.
-6. One claim per statement. A list of five rules is five claims.
+6. One claim per statement. Every list item, table row or sentence that tells
+   an agent something is its own claim, even when it sits next to others on
+   the same subject. Never merge two of them into one claim: a list of five
+   rules is five claims, each with its own quote and line.
 7. Skip greetings, chatter, code, and text that tells no agent anything.
 
 ### 2. A `card` for every file, even when it has no claim
