@@ -2,7 +2,7 @@
 
 Everything in this folder is made up. Ana is a freelance developer with two projects: **harvest-board**, shift booking for a community orchard, and **kiln-site**, the website and small shop of a ceramics workshop. Three coding agents (Claude Code, Codex and Antigravity) work for her and write notes for each other: instruction files, a constitution, a guide, agendas, research, an orchestrator skill and Claude's own memory.
 
-After a few months those notes show the problems a real notebook shows after a year: a removed rule still copied where agents read it, replaced rules still cited, look-alike rules that are not conflicts, files no agent reaches, and an agent that never sees the notebook at all. This folder reproduces them with other words and other subjects, so Lastro can be shown and measured with no private data.
+After a few months those notes show the problems a real notebook shows after a year: a removed rule still copied where agents read it, replaced rules still cited, look-alike rules that are not conflicts, files no agent reaches, and rules one agent keeps that the others never see. This folder reproduces them with other words and other subjects, so Lastro can be shown and measured with no private data.
 
 ## Run it
 
@@ -24,7 +24,7 @@ Measures a reader model of your choice against the frozen gold of this notebook 
 |---|---|
 | `workspace.yaml`, `profiles/` | The workspace and the map of each notebook (`lastro.yaml`). Written as JSON, which is valid YAML, so they load without PyYAML |
 | `work/` | Ana's work folder: `CLAUDE.md` and `AGENTS.md`, `shared-rules/` (the global notebook), the orchestrator skill in `.claude/skills/` and `.agents/skills/`, and `studio/`, the notebook of both projects |
-| `home/ana/.gemini/GEMINI.md` | Antigravity's instruction file, the only file it reads |
+| `home/ana/.gemini/GEMINI.md` | Antigravity's instruction file, the only file it reads at every start |
 | `agent-memory/` | Claude's memory: `MEMORY.md` and notes with `name`, `description` and `type` |
 | `packs/` | The reading packs `lastro audit --plan --platforms claude` made for this notebook. Each `.txt` holds its own instructions |
 | `recorded/` | What the readers and the judge would have written: `outputs/claude/<pack>/out-NNN.jsonl`, `pairs.jsonl`, and `planted.json`, the mistakes planted on purpose |
@@ -40,7 +40,7 @@ Measures a reader model of your choice against the frozen gold of this notebook 
 | d | Pairs that look like conflicts and only have different scopes | Friday deploys, allowed for harvest-board and never for kiln-site (constitution, lines 10 and 11); pnpm for every project, npm for harvest-board (`shared-rules/lessons.md` line 5, guide line 12) |
 | e | Identical copies | The orchestrator skill, byte for byte, in two agents' folders; house rules word for word in `CLAUDE.md` and `AGENTS.md`; the same rule in other words in the guide and in Claude's memory |
 | f | Files no agent reaches | `studio/ideas/offline-mode-sketch.md`; `studio/archive/2026-09-kickoff.md`, which holds a rule in force no agent reads; `agent-memory/project-orchard-logo.md`, a note that fell out of `MEMORY.md` |
-| g | A visibility gap | Antigravity reads only `GEMINI.md`: nothing leads it to the studio notebook |
+| g | A visibility gap | Antigravity starts with `GEMINI.md` alone and reaches the studio notebook through the skill it shares with Codex, but nothing leads it to Claude's memory, to `CLAUDE.md` or to the shared rules: 17 claims in force never reach it, 4 of them kept only by Claude Code |
 
 Also there: a memory note with Ana's newer words (the weekly review moved to Tuesday) that never reached the constitution; two laws that disagree (constitution line 7, guide line 7), where Lastro proposes nothing and Ana decides; states that went stale as newer ones arrived; and a `secrets/` folder the profile excludes, so it is never opened.
 
