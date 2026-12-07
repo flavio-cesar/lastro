@@ -296,9 +296,9 @@ def test_the_page_opens_calm_and_keeps_its_motion(demo, tmp_path: Path) -> None:
 
 def test_the_page_has_focus_on_hover_a_tree_a_key_and_a_flat_fallback(demo, tmp_path: Path) -> None:
     write_graph(*demo, tmp_path / "page")
-    html = (tmp_path / "page" / "index.html").read_text(encoding="utf-8")
     script = (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8")
-    assert 'id="tree"' in html and 'id="tree-q"' in html and 'id="key"' in html and 'id="overlay"' in html
+    for part in ('tree" id="', 'tree-q" type="search"', 'class="key"', 'class="overlay"', 'class="labels"'):
+        assert part in script, part  # the block's markup lives in dom.js, written by mountGraph
     # pointing at a note lights it and its neighbours, after a short intent, and dims the rest
     assert "function setHover(i)" in script and "hoverIntent(hit)" in script and "focusIndex()" in script
     # files are named as a person reads them: no root folder, hash or extension
@@ -312,10 +312,12 @@ def test_the_page_never_scrolls_only_its_panels_do(demo, tmp_path: Path) -> None
     write_graph(*demo, tmp_path / "page")
     style = (tmp_path / "page" / "assets" / "graph.css").read_text(encoding="utf-8")
     html = (tmp_path / "page" / "index.html").read_text(encoding="utf-8")
-    assert "html, body { margin: 0; height: 100%; overflow: hidden;" in style
-    app = re.search(r"^\.app \{([^}]*)\}", style, re.M).group(1)
-    assert "position: relative" in app and "overflow: hidden" in app and "100dvh" in app
+    assert "html:has(#lastro-graph), html:has(#lastro-graph) body { margin: 0; height: 100%; overflow: hidden;" in style
+    block = re.search(r"^\.lt-graph \{([^}]*)\}", style, re.M).group(1)
+    assert "position: relative" in block and "overflow: hidden" in block and "height: 100%" in block
+    assert "100dvh" in re.search(r"^\.host \{([^}]*)\}", style, re.M).group(1)
     for panel in (r"^\.side \{([^}]*)\}", r"^\.panel \{([^}]*)\}"):
         assert "overflow: auto" in re.search(panel, style, re.M).group(1)
     assert "100vw" not in style  # a width tied to the window is how a page grows a sideways scroll
-    assert "data-lastro-graph" in html  # the graph is one block: it can sit inside a larger page
+    assert 'id="lastro-graph"' in html  # the static page is one host the graph mounts into
+    assert "data-lastro-graph" in (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8")

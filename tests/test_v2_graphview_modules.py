@@ -1,0 +1,95 @@
+"""The graph page as modules (B15c): small files, one entry (`mountGraph`), a bundle
+that opens from disk, and the panels the owner asked to be shorter."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lastro.graphview import demo_data
+from lastro.graphview.bundle import ASSETS, BundleError, bundle, module_order
+from lastro.graphview.export import write_graph
+
+
+def modules() -> list[Path]:
+    return sorted(ASSETS.rglob("*.js"))
+
+
+def test_no_module_is_long() -> None:
+    lengths = {p.relative_to(ASSETS).as_posix(): len(p.read_text(encoding="utf-8").splitlines()) for p in modules()}
+    assert len(lengths) >= 12, lengths
+    assert max(lengths.values()) <= 400, lengths
+
+
+def test_every_module_is_part_of_the_page_and_the_entry_says_how_to_mount() -> None:
+    assert set(module_order("page.js")) == {p.resolve() for p in modules()}
+    head = (ASSETS / "main.js").read_text(encoding="utf-8").split("*/")[0]
+    for word in ("mountGraph(el", "data", "details", "lang", "theme", "onOpenFile(path, line)", "onSelect(id)", "onDecide(item)",
+                 "focus(id)", "setQuestion(", "setTheme(", "destroy()"):
+        assert word in head, word
+
+
+def test_the_bundle_is_one_classic_script(tmp_path: Path) -> None:
+    text = bundle("page.js")
+    assert not re.search(r"^\s*(import|export)\s", text, re.M)
+    assert "function mountGraph(el, opts)" in text and "window.LastroGraph" in text
+    if shutil.which("node"):
+        path = tmp_path / "graph.js"
+        path.write_text(text, encoding="utf-8")
+        assert subprocess.run(["node", "--check", str(path)], capture_output=True).returncode == 0
+
+
+def test_the_bundle_refuses_what_it_cannot_join(tmp_path: Path) -> None:
+    (tmp_path / "a.js").write_text('import thing from "./b.js";\n', encoding="utf-8")
+    with pytest.raises(BundleError, match="cannot join"):
+        bundle("a.js", tmp_path)
+    (tmp_path / "a.js").write_text('import { f } from "./b.js";\nexport function g() { return f(); }\n', encoding="utf-8")
+    (tmp_path / "b.js").write_text("export function f() { return 1; }\nfunction g() {}\n", encoding="utf-8")
+    with pytest.raises(BundleError, match="both declare g"):
+        bundle("a.js", tmp_path)
+    (tmp_path / "b.js").write_text('import { g } from "./a.js";\nexport function f() { return 1; }\n', encoding="utf-8")
+    with pytest.raises(BundleError, match="circle"):
+        bundle("a.js", tmp_path)
+
+
+def test_the_canvas_reads_the_brand_tokens_only(tmp_path: Path) -> None:
+    style = (ASSETS / "graph.css").read_text(encoding="utf-8")
+    used = set(re.findall(r"var\((--[a-z0-9-]+)", style))
+    allowed = {f"--lt-{n}" for n in ("bg", "surface", "surface-2", "surface-3", "text", "text-2", "muted", "line", "accent", "accent-text",
+                                     "danger", "warn", "ok", "focus", "font-ui", "font-read", "font-mono", "ease", "dur")}
+    allowed |= {f"--lt-fam-{i}" for i in range(1, 9)} | {f"--lt-fs-{i}" for i in range(1, 7)}
+    allowed |= {f"--lt-radius-{s}" for s in "sml"} | {"--lt-shadow-1", "--lt-shadow-2"}
+    allowed |= {"--dc", "--qc"}  # a dot's and a quote's own colour, set inline from a token
+    assert used <= allowed, used - allowed
+    script = bundle("page.js")
+    assert '"--lt-" + key' in script and "--lt-font-ui" in script  # families and fonts come from the tokens
+    assert "prefers-reduced-motion" not in style and "prefers-reduced-motion" not in script
+
+
+def test_the_panels_lost_the_copy_blocks_and_the_raw_reading_list(tmp_path: Path) -> None:
+    script = bundle("page.js")
+    for gone in ("Copiar comando", "Copy command", "Copiar frase", "navigator.clipboard", "execCommand"):
+        assert gone not in script, gone
+    assert "decidir no app" in script and "onDecide" in script and "onOpenFile" in script
+    # the agent's statement is read for its tokens, never shown as it is
+    panels = (ASSETS / "panels.js").read_text(encoding="utf-8")
+    assert 'n.type === "Agent") { renderReads(' in panels
+
+
+def test_labels_are_drawn_on_their_own_layer_above_the_notes() -> None:
+    labels = (ASSETS / "render" / "labels.js").read_text(encoding="utf-8")
+    assert "v.lctx" in labels and "v.ctx" not in labels  # never on the canvas of the notes
+    for name in ("background.js", "edges.js", "nodes.js"):
+        text = (ASSETS / "render" / name).read_text(encoding="utf-8")
+        assert "fillText(v.labelText" not in text and "drawCard" not in text, name
+    markup = (ASSETS / "dom.js").read_text(encoding="utf-8")
+    assert markup.index('class="map"') < markup.index('class="overlay"') < markup.index('class="labels"')
+
+
+def test_the_export_writes_the_bundle(tmp_path: Path) -> None:
+    write_graph(*demo_data.demo_notebook(), tmp_path / "page")
+    assert (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8") == bundle("page.js")

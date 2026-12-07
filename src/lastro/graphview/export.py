@@ -1,7 +1,9 @@
 """`lastro graph`: write the graph page as a small folder that opens from disk.
 
     index.html
-    assets/graph.js      the page: Canvas 2D, no library, no build, no network
+    assets/graph.js      the page: Canvas 2D, no library, no network; the ES modules of
+                         assets/ joined into one classic script (bundle.py), so it
+                         opens from file:// where modules do not load
     assets/graph.css
     data/skeleton.js     window.LASTRO_GRAPH = {...graph-data contract v1...};
     data/detail-<group>.js
@@ -60,6 +62,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from lastro.graphview.bundle import bundle
 from lastro.schema.contracts import DATE_RE, GRAPH_DATA_VERSION, PRIORITIES, validate_graph
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -293,9 +296,10 @@ def write_graph(skeleton: Any, details: dict[str, Any] | None, out: Path, lang: 
     html = (ASSETS / "index.html").read_text(encoding="utf-8").replace('<html lang="en">', f'<html lang="{"pt-BR" if lang == "pt" else "en"}">')
     _write(out / "index.html", html)
     written.append(out / "index.html")
-    for name in ("graph.js", "graph.css"):
-        shutil.copyfile(ASSETS / name, out / "assets" / name)
-        written.append(out / "assets" / name)
+    _write(out / "assets" / "graph.js", bundle("page.js"))
+    written.append(out / "assets" / "graph.js")
+    shutil.copyfile(ASSETS / "graph.css", out / "assets" / "graph.css")
+    written.append(out / "assets" / "graph.css")
     _write(out / "data" / "skeleton.js", skeleton_js(skeleton))
     written.append(out / "data" / "skeleton.js")
     _write(out / "data" / "sectors.js", _js_data("window.LASTRO_SECTORS = ", sector_names(skeleton, details, lang, names)))
