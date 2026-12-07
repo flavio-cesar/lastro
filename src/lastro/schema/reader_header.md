@@ -95,3 +95,8 @@ A research file about tokens, with no instruction in it:
 ## The pack
 Each file starts with a line `=== FILE <id> | <notebook> | <path> | <date> | lines <n> ===`
 and ends with `=== END FILE <id> ===`. Lines are numbered `0001| text`.
+A file too large for one pack comes in parts: its marker says
+`part 2 of 3 | lines 301-640`, the numbers are those of the whole file, and a
+line without number right after the marker repeats the headings above the
+part (`(headings above this part, not numbered: # A > ## B)`). Never quote that
+line. Write one card per part, with the claims of that part.
