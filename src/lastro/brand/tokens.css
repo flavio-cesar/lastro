@@ -1,0 +1,109 @@
+/*
+  Lastro brand tokens. One file, two themes: light on :root, dark on [data-theme="dark"].
+  Light is paper and ink. Dark is the same ink at night. The single brand colour is ink blue.
+  Red and amber belong to alerts only (blocking, important). Never use them for decoration.
+  Rules for using them: docs/brand.md. Fonts: fonts/fonts.css.
+*/
+
+:root {
+  color-scheme: light;
+
+  /* surfaces: each step up is lighter and sits higher */
+  --lt-bg: #ECE7DD;
+  --lt-surface: #F4F1EA;
+  --lt-surface-2: #FAF8F3;
+  --lt-surface-3: #FFFFFF;
+
+  /* ink */
+  --lt-text: #16181D;
+  --lt-text-2: #3B404C;
+  --lt-muted: #5B6170;
+  --lt-line: #D6CFC1;
+
+  /* brand */
+  --lt-accent: #2E4BB8;
+  --lt-accent-text: #FFFFFF;
+  --lt-accent-soft: #DFE4F6;
+
+  /* alerts and state: reserved, always next to an icon */
+  --lt-danger: #B42318;
+  --lt-danger-soft: #F8E1DD;
+  --lt-warn: #94570A;
+  --lt-warn-soft: #F6E8CF;
+  --lt-ok: #1A6E36;
+  --lt-ok-soft: #DDEEDF;
+  --lt-focus: #2E4BB8;
+
+  /* families on the map (subjects). Fixed order, never cycled */
+  --lt-fam-1: #008F84;
+  --lt-fam-2: #A65A2E;
+  --lt-fam-3: #5C64C8;
+  --lt-fam-4: #7A8A1E;
+  --lt-fam-5: #C2508A;
+  --lt-fam-6: #2C82C9;
+  --lt-fam-7: #3F8F3A;
+  --lt-fam-8: #8A5CC2;
+
+  /* type */
+  --lt-font-ui: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --lt-font-read: "Literata", Georgia, "Times New Roman", serif;
+  --lt-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --lt-fs-1: 0.8125rem;  /* 13  count, date, path */
+  --lt-fs-2: 0.9375rem;  /* 15  label, button, list */
+  --lt-fs-3: 1.0625rem;  /* 17  card title, reading text */
+  --lt-fs-4: 1.3125rem;  /* 21  panel title */
+  --lt-fs-5: 1.625rem;   /* 26  screen title */
+  --lt-fs-6: 2.0625rem;  /* 33  one big number or the empty-state line */
+  --lt-lh-ui: 1.35;
+  --lt-lh-read: 1.6;
+  --lt-measure: 66ch;
+
+  /* shape and depth: one light from above, shadows tinted with ink, not grey */
+  --lt-radius-s: 6px;
+  --lt-radius-m: 10px;
+  --lt-radius-l: 16px;
+  --lt-shadow-1: 0 1px 2px rgba(22, 24, 29, 0.07), 0 3px 10px rgba(70, 52, 22, 0.06);
+  --lt-shadow-2: 0 2px 4px rgba(22, 24, 29, 0.07), 0 14px 36px rgba(70, 52, 22, 0.13);
+
+  /* motion: always on */
+  --lt-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --lt-dur: 220ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --lt-bg: #0B0F17;
+  --lt-surface: #121824;
+  --lt-surface-2: #192130;
+  --lt-surface-3: #212A3C;
+
+  --lt-text: #ECEEF3;
+  --lt-text-2: #C0C6D3;
+  --lt-muted: #939CAE;
+  --lt-line: #2B3447;
+
+  --lt-accent: #8EA4FF;
+  --lt-accent-text: #0B0F17;
+  --lt-accent-soft: #1F2A4D;
+
+  --lt-danger: #FF7B72;
+  --lt-danger-soft: #3A1D1E;
+  --lt-warn: #F2B544;
+  --lt-warn-soft: #36290F;
+  --lt-ok: #5CCB86;
+  --lt-ok-soft: #14301F;
+  --lt-focus: #A9BAFF;
+
+  --lt-fam-1: #2FB3A6;
+  --lt-fam-2: #D08452;
+  --lt-fam-3: #8C94F0;
+  --lt-fam-4: #98A836;
+  --lt-fam-5: #D873A7;
+  --lt-fam-6: #4FA3DF;
+  --lt-fam-7: #62B358;
+  --lt-fam-8: #A981E0;
+
+  --lt-shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --lt-shadow-2: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
