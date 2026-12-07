@@ -1,13 +1,13 @@
-"""The map: one graph page per notebook, written on demand into the app's own temporary folder.
+"""The map's data: the graph-data contract of each notebook, read out of its vault on demand.
 
-The page is the one `lastro graph` writes (`lastro.graphview`), from the
-graph-data contract `lastro export-graph` reads out of the vault. The app
-never edits it: the Map screen embeds it and talks to it through
-`assets/screens/graph-adapter.js` until the page exposes `mountGraph`.
+The Map screen mounts the graph of `lastro.graphview` (`mountGraph`, an ES module the
+server hands out under /graph/) and feeds it from here: the skeleton and the slice
+names at once, the detail of a group when the graph asks for it. The export goes to
+the app's own temporary folder; nothing is written near a notebook.
 
-A decision changes the vault, so it marks every page stale; the next visit
-writes it again. The details kept here also answer "what is this node?" for
-the drawer the Map screen opens beside the page.
+A decision changes the vault, so it marks every notebook stale; the next visit reads
+it again. The details kept here also answer "what is this node?" for the drawer the
+Map screen opens beside the graph.
 """
 
 from __future__ import annotations
@@ -27,8 +27,7 @@ class Graphs:
         self.folder = folder
         self.lang = lang
         self._lock = threading.Lock()
-        self._fresh: set[str] = set()
-        self._details: dict[str, dict[str, Any]] = {}
+        self._loaded: dict[str, dict[str, Any]] = {}
 
     def notebooks(self) -> list[str]:
         names = list(self.vaults)
@@ -36,46 +35,52 @@ class Graphs:
 
     def stale(self) -> None:
         with self._lock:
-            self._fresh.clear()
+            self._loaded.clear()
 
-    def page(self, notebook: str) -> Path:
-        """The folder of the notebook's page, written now if it is missing or stale."""
+    def load(self, notebook: str) -> dict[str, Any]:
+        """{skeleton, details, sectors, index} of one notebook, exported now if missing or stale."""
         from lastro.graphload.export import export
-        from lastro.graphview.export import load_details, load_json, write_graph
+        from lastro.graphview.export import check_skeleton, load_details, load_json, sector_names
 
         if notebook not in self.vaults:
             raise KeyError(notebook)
         with self._lock:
-            out = self.folder / "pages" / notebook
-            if notebook in self._fresh and (out / "index.html").is_file():
-                return out
+            if notebook in self._loaded:
+                return self._loaded[notebook]
             data = self.folder / "data" / notebook
             if data.exists():
                 shutil.rmtree(data)
             stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             export(self.vaults[notebook].path, data, generated_at=stamp, lang=self.lang)
             skeleton = load_json(data / "skeleton.json")
+            check_skeleton(skeleton)
             details = load_details(data / "details")
-            write_graph(skeleton, details, out, self.lang)
             index: dict[str, Any] = {"nodes": {}, "queue": [], "skeleton": {n["id"]: n for n in skeleton["nodes"]}}
             for detail in details.values():
                 index["nodes"].update(detail.get("nodes") or {})
                 index["queue"] += detail.get("queue") or []
                 for member in (detail.get("members") or {}).get("nodes") or []:
                     index["skeleton"].setdefault(member["id"], member)
-            self._details[notebook] = index
-            self._fresh.add(notebook)
-            return out
+            loaded = {"skeleton": skeleton, "details": details, "sectors": sector_names(skeleton, details, self.lang),
+                      "index": index}
+            self._loaded[notebook] = loaded
+            return loaded
+
+    def data(self, notebook: str) -> dict[str, Any]:
+        loaded = self.load(notebook)
+        return {"notebook": notebook, "data": loaded["skeleton"], "sectors": loaded["sectors"]}
+
+    def detail(self, notebook: str, group: str) -> dict[str, Any] | None:
+        return self.load(notebook)["details"].get(group)
 
     def node(self, notebook: str, node_id: str) -> dict[str, Any] | None:
-        """What the page knows about one node: its skeleton entry, its detail and the open items about it."""
-        self.page(notebook)
-        index = self._details.get(notebook) or {}
-        base = (index.get("skeleton") or {}).get(node_id)
+        """What the map knows about one node: its skeleton entry, its detail and the open items about it."""
+        index = self.load(notebook)["index"]
+        base = index["skeleton"].get(node_id)
         if base is None:
             return None
-        detail = (index.get("nodes") or {}).get(node_id) or {}
-        queue = [q for q in index.get("queue") or [] if node_id in (q.get("about") or []) or q.get("id") == node_id]
+        detail = index["nodes"].get(node_id) or {}
+        queue = [q for q in index["queue"] if node_id in (q.get("about") or []) or q.get("id") == node_id]
         return {
             "id": node_id, "type": base.get("type"), "label": base.get("label"), "status": base.get("status"),
             "weight": base.get("weight"), "agents": base.get("agents") or [], "read_mode": base.get("read_mode"),
@@ -84,13 +89,3 @@ class Graphs:
             "items": [{"id": q["id"].split("/", 1)[-1], "priority": q.get("priority"), "proposal": q.get("proposal")}
                       for q in queue],
         }
-
-    def file(self, notebook: str, relpath: str) -> Path | None:
-        """A file of a written page, refusing anything outside it."""
-        root = self.page(notebook).resolve()
-        target = (root / relpath).resolve()
-        try:
-            target.relative_to(root)
-        except ValueError:
-            return None
-        return target if target.is_file() else None

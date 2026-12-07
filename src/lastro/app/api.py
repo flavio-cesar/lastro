@@ -157,6 +157,21 @@ class Api:
         names = self.graphs.notebooks()
         return {"notebooks": names, "default": names[0] if names else None}
 
+    def graph_data(self, notebook: Any) -> dict[str, Any]:
+        """The skeleton (graph-data contract v1) and the slice names of one notebook, for mountGraph."""
+        if notebook not in self.graphs.vaults:
+            raise ApiError(404, "unknown notebook", "give a notebook with a map")
+        return self.graphs.data(notebook)
+
+    def graph_detail(self, notebook: Any, group: Any) -> dict[str, Any]:
+        """The detail of one group, when the graph asks for it."""
+        if notebook not in self.graphs.vaults or not isinstance(group, str):
+            raise ApiError(404, "unknown group", "give a notebook with a map and a group of it")
+        found = self.graphs.detail(notebook, group)
+        if found is None:
+            raise ApiError(404, "unknown group", f"{group} is not a group of the map of {notebook}")
+        return found
+
     def node(self, notebook: Any, node_id: Any) -> dict[str, Any]:
         if notebook not in self.graphs.vaults or not isinstance(node_id, str):
             raise ApiError(404, "unknown node", "give a notebook with a map and a node id")
