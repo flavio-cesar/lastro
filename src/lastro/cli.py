@@ -430,6 +430,22 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if all(check["holds"] is not False for check in e0["checks"]) else 1
 
 
+def cmd_inventory(args: argparse.Namespace) -> int:
+    import time
+
+    from lastro import inventory
+    from lastro.schema.profile import ProfileError
+
+    started = time.monotonic()
+    try:
+        summary = inventory.run(args.workspace, args.out)
+    except ProfileError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    print(inventory.short_text(summary, args.out, time.monotonic() - started))
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     from lastro import install
 
@@ -627,6 +643,10 @@ def build_parser() -> argparse.ArgumentParser:
     evaluation.add_argument("--model", default="haiku", help="model alias (default haiku)")
     evaluation.add_argument("--max-cost", type=float, default=40.0, help="with --live: stop when the cost Claude Code reports reaches this many dollars (default 40, as registered)")
     evaluation.add_argument("--workdir", metavar="DIR", help="with --live: where the throwaway workspaces go (default: a neutral folder outside every project)")
+
+    inventory = add("inventory", cmd_inventory, "list every file of the notebooks and agent memories with hash, tokens, layer, copies, links and each agent's reading chain (no model)")
+    inventory.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file (lastro_workspace: 1)")
+    inventory.add_argument("--out", required=True, metavar="DIR", help="folder for inventory.jsonl, boot-chain.json and inventory-summary.json, outside every notebook")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),
