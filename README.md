@@ -4,7 +4,7 @@ You removed a rule last week. Two files your agents read at every start still sa
 
 Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
 
-![The graph page of the invented notebook: laws in the centre, research at the edge, open questions in yellow, the two agents that read the notebook on the sides and the one that does not, alone](docs/images/graph-page.png)
+![The graph page of the invented notebook: a lit disc with the laws in the centre, larger when they weigh more, one slice per subject, a red or amber ring on each note that waits for a decision, every note listed by kind on the left and a small key in the corner](docs/images/graph-page.png)
 
 *Lastro* is Portuguese for ballast, the weight that keeps a ship steady, and for the backing behind a claim.
 

@@ -5,7 +5,9 @@ of note it is, the slice of the circle says what it is about, and inside one
 slice the heavier notes sit closer to the centre.
 
     ring    by type: laws in the centre, then decisions, states, memories,
-            open questions, source files, the agents, and research at the edge
+            source files, the agents and research at the edge; open questions
+            (queue items) sit outside everything: the page marks them on the notes
+            they are about and does not draw them
     sector  one slice per subject (the node's `sector`), in alphabetical order
             from the top, clockwise; "global" comes first; a slice's angle is
             proportional to how many notes of rings 0 to 5 it holds
@@ -29,19 +31,19 @@ RING_OF_TYPE = {
     "Decision": 1,
     "State": 2,
     "Memory": 3,
-    "Resolution": 4,
+    "Resolution": 8,
     "Source": 5,
     "Agent": 6,
     "Reference": 7,
     "Group": 7,
 }
-RING_NAMES = ("laws", "decisions", "states", "memories", "open questions", "sources", "agents", "research")
+RING_NAMES = ("laws", "decisions", "states", "memories", "", "sources", "agents", "research", "queue")
 SECTOR_RINGS = range(0, 6)  # the rings that decide how wide each slice is
 
 GAP = 3.0  # space between two nodes, in layout units
-RING_GAP = 28.0  # empty band between two rings: where the page writes the ring's name
+RING_GAP = 18.0  # empty band between two rings, so each ring reads as one band
 LABEL_GAP = 46.0  # extra band before the agents ring: where the page writes the slice names
-START_RADIUS = 36.0  # the empty disc in the centre, with the name of the first ring
+START_RADIUS = 30.0  # the empty disc in the centre
 SECTOR_PAD = math.radians(1.6)  # empty angle between two slices
 MIN_SECTOR_SHARE = 0.025  # no slice narrower than this fraction of the circle
 

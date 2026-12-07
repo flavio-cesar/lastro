@@ -1102,6 +1102,7 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--details", metavar="DIR", help="with --data: one <group>.json detail file per group")
     graph.add_argument("--out", required=True, metavar="DIR", help="folder to write (empty, or an earlier graph page)")
     graph.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the page (default en)")
+    graph.add_argument("--sector-names", metavar="FILE", help="JSON {\"<sector>\": \"<name>\"}: the names the slices show (default: the usual names, or the key made readable)")
 
     serve = add("serve", cmd_serve, "run the MCP server agents connect to")
     serve.add_argument("--host", default="127.0.0.1")

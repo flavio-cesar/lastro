@@ -41,6 +41,15 @@ The detail of one group (the input is `<group>.json` in the --details folder):
 
 Every key is optional except `version` and `group`. Two exports of the same
 input give the same bytes: nothing here reads the clock.
+
+Slice names. A node's `sector` is a key ("memory-feedback", "00-index"); the
+page shows a name a person reads, from `data/sectors.js`:
+
+    window.LASTRO_SECTORS = {"<sector>": "<name>", ...};
+
+Names come from `--sector-names` (a JSON object, for a notebook's own folders),
+then from the names below for the usual keys, then from the key made readable.
+The file sits beside the contract and changes nothing in it.
 """
 
 from __future__ import annotations
@@ -60,6 +69,58 @@ NODE_DETAIL_TEXT = ("statement", "quote", "source", "date", "decided_by", "weigh
 QUEUE_TEXT = ("id", "priority", "kind", "proposal", "command", "say")
 LANGS = ("en", "pt")
 MARKER = '<meta name="generator" content="lastro graph">'
+
+
+SECTOR_NAMES = {
+    "pt": {
+        "global": "Regras globais", "other": "Outros assuntos", "skills": "Skills", "agents": "Agentes", "research": "Pesquisas",
+        "memory-feedback": "Memória: como trabalhar", "memory-project": "Memória: projetos", "memory-reference": "Memória: referências",
+        "memory-user": "Memória: sobre você", "memory-index": "Índice da memória", "memory-claude": "Memória do Claude",
+        "memory-codex": "Memória do Codex", "memory-agy": "Memória do Antigravity", "index": "Índice",
+    },
+    "en": {
+        "global": "Global rules", "other": "Other subjects", "skills": "Skills", "agents": "Agents", "research": "Research",
+        "memory-feedback": "Memory: how to work", "memory-project": "Memory: projects", "memory-reference": "Memory: references",
+        "memory-user": "Memory: about you", "memory-index": "Memory index", "memory-claude": "Claude's memory",
+        "memory-codex": "Codex's memory", "memory-agy": "Antigravity's memory", "index": "Index",
+    },
+}
+MAX_SECTOR_NAME = 40
+
+
+def readable(sector: str, lang: str) -> str:
+    """A key made readable: no leading numbers, words split, first letter up."""
+    names = SECTOR_NAMES[lang]
+    if sector in names:
+        return names[sector]
+    core = re.sub(r"^[\d_.-]+", "", sector) or sector
+    if core in names:
+        return names[core]
+    words = re.sub(r"[-_]+", " ", core).strip()
+    return (words[:1].upper() + words[1:])[:MAX_SECTOR_NAME] or sector
+
+
+def sector_names(skeleton: dict[str, Any], details: dict[str, Any], lang: str, given: dict[str, str] | None = None) -> dict[str, str]:
+    """The name of every slice on the page, in sector order."""
+    sectors = {node["sector"] for node in skeleton["nodes"]}
+    for detail in details.values():
+        for node in (detail.get("members") or {}).get("nodes") or []:
+            sectors.add(node["sector"])
+    given = given or {}
+    return {s: given.get(s) or readable(s, lang) for s in sorted(sectors)}
+
+
+def check_sector_names(names: Any) -> dict[str, str]:
+    problems = []
+    if not isinstance(names, dict):
+        problems.append("it must be a JSON object: {\"<sector>\": \"<name>\"}")
+    else:
+        for key, value in names.items():
+            if not isinstance(value, str) or not value.strip() or len(value) > MAX_SECTOR_NAME:
+                problems.append(f"{key!r}: the name must be text of 1 to {MAX_SECTOR_NAME} characters")
+    if problems:
+        raise GraphDataError("the slice names are not valid:", problems)
+    return names
 
 
 class GraphDataError(ValueError):
@@ -212,7 +273,8 @@ def _write(path: Path, text: str) -> None:
         handle.write(text)
 
 
-def write_graph(skeleton: Any, details: dict[str, Any] | None, out: Path, lang: str = "en") -> list[Path]:
+def write_graph(skeleton: Any, details: dict[str, Any] | None, out: Path, lang: str = "en",
+                names: dict[str, str] | None = None) -> list[Path]:
     """Check everything, then write the folder. Returns the files written."""
     if lang not in LANGS:
         raise GraphDataError("unknown language:", [f"--lang must be one of {', '.join(LANGS)}"])
@@ -236,6 +298,8 @@ def write_graph(skeleton: Any, details: dict[str, Any] | None, out: Path, lang: 
         written.append(out / "assets" / name)
     _write(out / "data" / "skeleton.js", skeleton_js(skeleton))
     written.append(out / "data" / "skeleton.js")
+    _write(out / "data" / "sectors.js", _js_data("window.LASTRO_SECTORS = ", sector_names(skeleton, details, lang, names)))
+    written.append(out / "data" / "sectors.js")
     for group, detail in sorted(details.items()):
         path = out / "data" / f"detail-{group}.js"
         _write(path, detail_js(group, detail))
@@ -260,7 +324,8 @@ def run(args: Any) -> int:
         else:
             print("lastro graph: give --data <skeleton.json> or --demo", file=sys.stderr)
             return 2
-        written = write_graph(skeleton, details, Path(args.out), args.lang)
+        names = check_sector_names(load_json(Path(args.sector_names))) if getattr(args, "sector_names", None) else None
+        written = write_graph(skeleton, details, Path(args.out), args.lang, names)
     except GraphDataError as exc:
         print(f"lastro graph: {exc}", file=sys.stderr)
         return 1
