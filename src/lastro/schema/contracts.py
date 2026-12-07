@@ -78,6 +78,15 @@ def normalize_text(text: str) -> str:
     return " ".join(text.split())
 
 
+_MD_PAIRS = re.compile(r"\*\*|__|`")
+_MD_ITALIC = re.compile(r"(?<![\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])")
+
+
+def strip_markdown(text: str) -> str:
+    """The text without emphasis and code markers (**, __, backticks, *one word*). Words stay."""
+    return _MD_ITALIC.sub(r"\1", _MD_PAIRS.sub("", text))
+
+
 def normalize_path(path: str) -> str:
     return path.replace("\\", "/").strip("/")
 
@@ -95,9 +104,10 @@ def claim_id(source: str, quote: str) -> str:
     """Stable id of a claim: the source it was read in and its normalized quote.
 
     The same sentence read twice (two platforms, two runs) gets the same id,
-    which is what the cross-reading and the recapture count rely on.
+    which is what the cross-reading and the recapture count rely on. Emphasis
+    and code markers do not count: one reader keeps a bold, another drops it.
     """
-    return "c-" + _short_hash(f"{normalize_path(source)}\n{normalize_text(quote)}")
+    return "c-" + _short_hash(f"{normalize_path(source)}\n{normalize_text(strip_markdown(quote))}")
 
 
 def pair_id(a: str, b: str) -> str:

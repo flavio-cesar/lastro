@@ -47,8 +47,8 @@ from lastro.verify.outputs import OutputFiles, candidate_paths, locate_output, r
 from lastro.verify.quotes import SourceText, check_quote
 
 COUNTS = (
-    "lines", "valid", "invalid", "claims", "quotes_ok", "invented", "line_mismatch", "source_problems",
-    "duplicates", "cards", "batch_done", "output_files",
+    "lines", "valid", "invalid", "claims", "quotes_ok", "invented", "markdown_relaxed", "line_mismatch",
+    "source_problems", "duplicates", "cards", "batch_done", "output_files",
 )
 
 
@@ -133,13 +133,16 @@ def _check_pack(
             stats["invented"] += 1
             continue
         stats["quotes_ok"] += 1
+        if check.markdown_relaxed:
+            stats["markdown_relaxed"] += 1
         if check.line_fix:
             stats["line_mismatch"] += 1
         cid = claim_id(claim["source"], check.quote or claim["quote"])
         if cid in kept:
             stats["duplicates"] += 1
         fix = list(check.line_fix) if check.line_fix else None
-        kept[cid] = ({"claim": claim, "claim_id": cid, "line_fix": fix, **where}, check.lines or (claim["line_start"], claim["line_end"]))
+        entry = {"claim": claim, "claim_id": cid, "line_fix": fix, "markdown_relaxed": check.markdown_relaxed, **where}
+        kept[cid] = (entry, check.lines or (claim["line_start"], claim["line_end"]))
 
     cards: dict[str, dict[str, Any]] = {}
     for name, number, card in read.cards:
@@ -167,6 +170,8 @@ def _check_pack(
     stats["cards"] = len(cards)
     stats["cards_missing"] = len(in_pack - set(cards))
     stats["invented_pct"] = _pct(stats["invented"], stats["quotes_ok"] + stats["invented"])
+    # The rate under the plan's first rule (only whitespace and quote marks ignored), kept visible.
+    stats["invented_strict_pct"] = _pct(stats["invented"] + stats["markdown_relaxed"], stats["quotes_ok"] + stats["invented"])
     invalid_cards = {i["source"] for i in read.invalid if i["kind"] == "card" and i["source"]} - set(cards)
     found = [(entry["claim"]["source"], lines) for entry, lines in kept.values()]
     return PackResult(carded=set(cards), invalid_cards=invalid_cards), found
@@ -293,6 +298,7 @@ def verify(
         total["cards_missing"] = sum(s["cards_missing"] or 0 for s in mine)
         total["missing_batch_files"] = sum(len(s["missing_batch_files"]) for s in mine)
         total["invented_pct"] = _pct(total["invented"], total["quotes_ok"] + total["invented"])
+        total["invented_strict_pct"] = _pct(total["invented"] + total["markdown_relaxed"], total["quotes_ok"] + total["invented"])
         platforms[platform] = total
     problems: dict[str, list[str]] = {}
     for sid, value in sources.cache.items():

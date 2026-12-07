@@ -461,7 +461,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
         pct = "-" if t["invented_pct"] is None else f"{t['invented_pct']}%"
         print(
             f"{platform:12} packs {t['packs']} ({t['packs_pending']} without output)  lines {t['lines']}  "
-            f"invalid {t['invalid']}  claims {t['claims']}  invented {t['invented']} ({pct})  "
+            f"invalid {t['invalid']}  claims {t['claims']}  invented {t['invented']} ({pct}; strict "
+            f"{'-' if t['invented_strict_pct'] is None else str(t['invented_strict_pct']) + '%'}, "
+            f"markdown only {t['markdown_relaxed']})  "
             f"line fix {t['line_mismatch']}  cards missing {t['cards_missing']}  batch_done {t['batch_done']}"
             + (f"  BATCH FILES MISSING {t['missing_batch_files']}" if t["missing_batch_files"] else "")
         )

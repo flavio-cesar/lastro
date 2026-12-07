@@ -17,7 +17,13 @@ it names, by these rules:
   quotation marks, brackets, the closing period) is not part of the comparison;
 - a quote found away from the lines the claim gives (by more than
   `LINE_MARGIN` lines) still passes, and `line_fix` carries the right lines;
-- a quote found more than once takes the occurrence nearest the given lines.
+- a quote found more than once takes the occurrence nearest the given lines;
+- only when the strict match fails: the same comparison with the Markdown
+  emphasis and code markers (`**`, `__`, backticks, `*one word*`) taken out of
+  both sides. Words, their order, case and accents still count. Such a claim
+  passes with `markdown_relaxed` set, and the run counts it apart, so the
+  strict rate stays visible. (Pilot of 2026-12-07: 9 of the 10 quotes a reader
+  "invented" had only dropped a bold or a backtick; the tenth was real.)
 
 Lines are numbered as `str.splitlines()` numbers them, from 1. The packer
 numbers the lines of a pack the same way.
@@ -31,7 +37,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Any
 
-from lastro.schema.contracts import MIN_QUOTE_WORDS, normalize_text, word_count
+from lastro.schema.contracts import MIN_QUOTE_WORDS, normalize_text, strip_markdown, word_count
 
 LINE_MARGIN = 2
 
@@ -107,49 +113,68 @@ def _pieces(parts: list[tuple[int, str]]) -> list[tuple[str, int, int]]:
     return out
 
 
+class _Joined:
+    """The non-empty lines of a file joined by single spaces, with a map back to line numbers."""
+
+    def __init__(self, lines: list[str], prepare) -> None:
+        parts: list[str] = []
+        self.starts: list[int] = []
+        self.numbers: list[int] = []
+        offset = 0
+        for number, line in enumerate(lines, 1):
+            norm = normalize_text(prepare(line))
+            if not norm:
+                continue
+            if parts:
+                offset += 1
+            self.starts.append(offset)
+            self.numbers.append(number)
+            parts.append(norm)
+            offset += len(norm)
+        self.doc = " ".join(parts)
+
+    def line_at(self, offset: int) -> int:
+        return self.numbers[bisect_right(self.starts, offset) - 1]
+
+
 class SourceText:
     """A source file prepared once for many quote checks."""
 
     def __init__(self, text: str) -> None:
         self.lines = text.splitlines()
-        parts: list[str] = []
-        self._starts: list[int] = []
-        self._numbers: list[int] = []
-        offset = 0
-        for number, line in enumerate(self.lines, 1):
-            norm = normalize_text(line)
-            if not norm:
-                continue
-            if parts:
-                offset += 1
-            self._starts.append(offset)
-            self._numbers.append(number)
-            parts.append(norm)
-            offset += len(norm)
-        self.doc = " ".join(parts)
-        self._units: dict[str, list[tuple[int, int]]] | None = None
+        self._strict = _Joined(self.lines, lambda line: line)
+        self.doc = self._strict.doc
+        self._plain: _Joined | None = None
+        self._units: dict[bool, dict[str, list[tuple[int, int]]]] = {}
 
-    def _line_at(self, offset: int) -> int:
-        return self._numbers[bisect_right(self._starts, offset) - 1]
+    def find(self, quote: str, plain: bool = False) -> tuple[list[tuple[int, int]], bool]:
+        """Where a normalized quote is, on whole words: line ranges, and whether it only showed up inside a word.
 
-    def find(self, quote: str) -> tuple[list[tuple[int, int]], bool]:
-        """Where a normalized quote is, on whole words: line ranges, and whether it only showed up inside a word."""
+        With `plain`, both sides are compared without Markdown emphasis and code markers.
+        """
+        if plain:
+            if self._plain is None:
+                self._plain = _Joined(self.lines, strip_markdown)
+            joined = self._plain
+        else:
+            joined = self._strict
+        doc = joined.doc
         found, partial = [], False
-        start = self.doc.find(quote)
+        start = doc.find(quote)
         while start != -1:
             end = start + len(quote)
-            cut_left = _is_word(quote[0]) and start > 0 and _is_word(self.doc[start - 1])
-            cut_right = _is_word(quote[-1]) and end < len(self.doc) and _is_word(self.doc[end])
+            cut_left = _is_word(quote[0]) and start > 0 and _is_word(doc[start - 1])
+            cut_right = _is_word(quote[-1]) and end < len(doc) and _is_word(doc[end])
             if cut_left or cut_right:
                 partial = True
             else:
-                found.append((self._line_at(start), self._line_at(end - 1)))
-            start = self.doc.find(quote, start + 1)
+                found.append((joined.line_at(start), joined.line_at(end - 1)))
+            start = doc.find(quote, start + 1)
         return found, partial
 
-    def sentences(self) -> dict[str, list[tuple[int, int]]]:
+    def sentences(self, plain: bool = False) -> dict[str, list[tuple[int, int]]]:
         """Every whole sentence of the file (its core), with the lines it spans."""
-        if self._units is None:
+        if plain not in self._units:
             units: dict[str, list[tuple[int, int]]] = {}
 
             def add(text: str, first: int, last: int) -> None:
@@ -166,7 +191,7 @@ class SourceText:
                 paragraph.clear()
 
             for number, line in enumerate(self.lines, 1):
-                kind, text = _clean(line)
+                kind, text = _clean(strip_markdown(line) if plain else line)
                 if not text:
                     close()
                     continue
@@ -183,8 +208,8 @@ class SourceText:
                     close()
                 paragraph.append((number, text))
             close()
-            self._units = units
-        return self._units
+            self._units[plain] = units
+        return self._units[plain]
 
 
 @dataclass(frozen=True)
@@ -194,6 +219,7 @@ class QuoteCheck:
     quote: str | None = None  # the quote as matched: normalized, without pack line numbers
     lines: tuple[int, int] | None = None  # where the quote is in the source
     line_fix: tuple[int, int] | None = None  # set when that is away from the lines the claim gives
+    markdown_relaxed: bool = False  # matched only once emphasis and code markers were taken out
 
     @property
     def status(self) -> str:
@@ -225,22 +251,30 @@ def check_quote(claim: dict[str, Any], source: SourceText | str) -> QuoteCheck:
         source = SourceText(source)
     start, end = claim["line_start"], claim["line_end"]
     reason = "the quote is empty once the line numbers are removed"
-    for quote in _variants(claim["quote"]):
-        words = word_count(quote)
-        if words >= MIN_QUOTE_WORDS:
-            found, partial = source.find(quote)
-            if not found:
-                reason = "the quote starts or ends inside a word of the source" if partial else "the quote is not in the source"
-        else:
-            core = _core(_clean(quote)[1])
-            found = list(source.sentences().get(core, [])) if core else []
-            if not found:
-                there = source.find(quote)[0]
-                reason = (
-                    f"a quote of {words} words must be a whole sentence of the source; this one is only part of one"
-                    if there else "the quote is not in the source"
-                )
-        if found:
-            lines, gap = _nearest(found, start, end)
-            return QuoteCheck(True, quote=quote, lines=lines, line_fix=lines if gap > LINE_MARGIN else None)
-    return QuoteCheck(False, reason=reason)
+    first_reason = None
+    for plain in (False, True):
+        for quote in _variants(claim["quote"]):
+            if plain:
+                quote = normalize_text(strip_markdown(quote))
+                if not quote:
+                    continue
+            words = word_count(quote)
+            if words >= MIN_QUOTE_WORDS:
+                found, partial = source.find(quote, plain)
+                if not found:
+                    reason = "the quote starts or ends inside a word of the source" if partial else "the quote is not in the source"
+            else:
+                core = _core(_clean(quote)[1])
+                found = list(source.sentences(plain).get(core, [])) if core else []
+                if not found:
+                    there = source.find(quote, plain)[0]
+                    reason = (
+                        f"a quote of {words} words must be a whole sentence of the source; this one is only part of one"
+                        if there else "the quote is not in the source"
+                    )
+            if found:
+                lines, gap = _nearest(found, start, end)
+                return QuoteCheck(True, quote=quote, lines=lines, line_fix=lines if gap > LINE_MARGIN else None,
+                                  markdown_relaxed=plain)
+        first_reason = first_reason or reason
+    return QuoteCheck(False, reason=first_reason)

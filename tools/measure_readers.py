@@ -173,8 +173,12 @@ def run_codex(prompt: str, workdir: Path, model: str, timeout: float) -> dict[st
     # --ignore-user-config drops the MCP servers of config.toml, but Codex still
     # lists every installed skill and plugin in the context: the switches below
     # take them out (measured: 31k tokens of base without them).
+    # On Windows the workspace sandbox refuses even `Get-Content` unless the
+    # elevated Windows sandbox is on; --ignore-user-config drops that setting
+    # with the rest, so it is passed again here (tested 2026-12-07).
     cmd = [
-        _exe("codex"), "exec", "-m", model, "-s", "workspace-write", "--ignore-user-config",
+        _exe("codex"), "exec", "-m", model, "-s", "workspace-write",
+        "-c", 'approval_policy="never"', "-c", 'windows.sandbox="elevated"', "--ignore-user-config",
         "--skip-git-repo-check", "--disable", "apps", "--disable", "plugins", "--disable", "skill_search",
         "--enable", "skip_host_skill_discovery", "--disable", "multi_agent", "--disable", "image_generation",
         "--disable", "browser_use", "--disable", "computer_use", "--disable", "goals", "--disable", "hooks",
@@ -283,6 +287,11 @@ def summarize(platform: str, model: str, pack: str, pack_tokens: int, raw: dict[
     calls = raw["calls"]
     contexts = [c["input"] + c["cache_read"] + c["cache_write"] for c in calls]
     peak = max(contexts) if contexts else None
+    aggregate = any(c.get("aggregate") for c in calls)
+    if aggregate:
+        # One total for the whole run (Antigravity): the peak context of a single
+        # call is not known, so it is not reported and cannot flag compaction.
+        peak = None
     record: dict[str, Any] = {
         "kind": "consumption", "platform": platform, "plan": plan, "orchestrator_model": None,
         "reader_model": model, "pack": pack, "pack_tokens_o200k": pack_tokens,
@@ -290,7 +299,7 @@ def summarize(platform: str, model: str, pack: str, pack_tokens: int, raw: dict[
         "input_tokens": sum(contexts), "output_tokens": sum(c["output"] for c in calls),
         "cache_read_tokens": sum(c["cache_read"] for c in calls),
         "cache_write_tokens": sum(c["cache_write"] for c in calls),
-        "calls": len(calls), "duration_s": round(raw["seconds"], 1), "owner_active": None,
+        "calls": None if aggregate else len(calls), "duration_s": round(raw["seconds"], 1), "owner_active": None,
         "compacted": any(c.get("compacted") for c in calls) or (peak is not None and peak > hard_limit),
         "peak_context_tokens": peak, "started_at": started, "log_path": raw.get("log_path"),
         "pct_5h_before": _pct(raw.get("quota_before"), "primary"), "pct_5h_after": _pct(raw.get("quota_after"), "primary"),

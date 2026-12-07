@@ -361,11 +361,44 @@ def test_the_ledger_has_every_source_and_the_retry_list_the_missing_and_invalid(
     assert json.loads((out / "retry.json").read_text(encoding="utf-8")) == {"claude": ["s-b"], "codex": ["s-c"]}
 
 
+MD_SOURCE = (
+    "- **Revisão manual da dona** no lugar do crítico automático hoje (economia de tokens e de render).\n"
+    "- Nunca usar curinga `*.exemplo.test` com `tls internal` no servidor.\n"
+    "- A *única* exceção vale para o painel interno de testes.\n"
+)
+
+
+def test_a_quote_that_only_dropped_emphasis_passes_marked_relaxed() -> None:
+    source = SourceText(MD_SOURCE)
+    claim = {"quote": "Revisão manual da dona no lugar do crítico automático hoje (economia de tokens e de render).",
+             "line_start": 1, "line_end": 1}
+    result = check_quote(claim, source)
+    assert result.ok and result.markdown_relaxed and result.lines == (1, 1)
+    short = check_quote({"quote": "Nunca usar curinga *.exemplo.test com tls internal no servidor.", "line_start": 2, "line_end": 2}, source)
+    assert short.ok and short.markdown_relaxed
+    italic = check_quote({"quote": "A única exceção vale para o painel interno de testes.", "line_start": 3, "line_end": 3}, source)
+    assert italic.ok and italic.markdown_relaxed
+    strict = check_quote({"quote": "**Revisão manual da dona** no lugar do crítico automático hoje", "line_start": 1, "line_end": 1}, source)
+    assert strict.ok and not strict.markdown_relaxed
+    assert c.claim_id("s-a", claim["quote"]) == c.claim_id("s-a", "**Revisão manual da dona** no lugar do crítico automático hoje (economia de tokens e de render).")
+
+
+@pytest.mark.parametrize("quote", [
+    "Revisão manual da dona no lugar do crítico humano hoje (economia de tokens e de render).",  # word swapped
+    "Revisao manual da dona no lugar do crítico automático hoje (economia de tokens e de render).",  # accent dropped
+    "Revisão manual da dona no lugar do crítico automático hoje (economia de tokens).",  # words left out
+    "revisão manual da dona no lugar do crítico automático hoje (economia de tokens e de render).",  # case
+])
+def test_without_emphasis_a_changed_word_is_still_invented(quote: str) -> None:
+    result = check_quote({"quote": quote, "line_start": 1, "line_end": 1}, SourceText(MD_SOURCE))
+    assert not result.ok
+
+
 def test_the_round_writes_verified_rejected_cards_and_a_summary(round_files: dict[str, Path]) -> None:
     assert run_cli(round_files) == 0
     out = round_files["out"]
     verified = [json.loads(line) for line in (out / "verified-claims.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [set(v) for v in verified] == [{"claim", "claim_id", "line_fix", "platform", "pack"}] * 2
+    assert [set(v) for v in verified] == [{"claim", "claim_id", "line_fix", "markdown_relaxed", "platform", "pack"}] * 2
     assert all(c.validate(v["claim"]) == [] for v in verified)  # the claim record stays as the reader wrote it
     commit = next(v for v in verified if v["claim"]["quote"].startswith("Commits"))
     assert commit["line_fix"] == [15, 15] and commit["claim_id"] == c.claim_id("s-a", commit["claim"]["quote"])
