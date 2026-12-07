@@ -24,10 +24,10 @@ from lastro.schema.contracts import is_valid
 
 SUMMARY = {
     "en": {
-        "conflict": "{fa} and {fb} say opposite things", "stale_copy": "{fl} keeps an old copy of a rule that changed",
-        "superseded_cited": "{fl} still states a replaced rule", "newer_memory": "Your newer words live only in {fw}",
-        "duplicate": "The same rule in {fa} and {fb}", "undated": "An undated note in {fl} against a dated one",
-        "seal": "{fl} still seals a revoked rule as a rule", "dated": "your words of {date} replaced it",
+        "conflict": "Two notes say opposite things", "stale_copy": "An old copy of a changed rule",
+        "superseded_cited": "A replaced rule is still written", "newer_memory": "Your newer words are only in memory",
+        "duplicate": "The same rule in two places", "undated": "An undated note against a dated one",
+        "seal": "A revoked rule still looks in force", "dated": "your words of {date} replaced it",
         "revoked_or_superseded_by_owner": "your dated words replaced it", "owner_over_agent": "your words beat an agent's note",
         "law_over_memory": "the law outranks the other note", "law_over_memory_newer": "{fl} still says the old thing",
         "owner_decides": "Lastro does not pick: you decide", "newer_same_level": "the newer date wins",
@@ -35,10 +35,10 @@ SUMMARY = {
         "settled": "the notes already say so: approve to close",
     },
     "pt": {
-        "conflict": "{fa} e {fb} dizem coisas opostas", "stale_copy": "{fl} guarda uma cópia antiga de uma regra que mudou",
-        "superseded_cited": "{fl} ainda traz uma regra substituída", "newer_memory": "Sua fala mais nova está só em {fw}",
-        "duplicate": "A mesma regra em {fa} e {fb}", "undated": "Uma nota sem data em {fl} contra uma datada",
-        "seal": "{fl} ainda sela como regra uma regra revogada", "dated": "sua fala de {date} substituiu",
+        "conflict": "Duas notas dizem o contrário", "stale_copy": "Cópia antiga de uma regra que mudou",
+        "superseded_cited": "Regra substituída ainda está escrita", "newer_memory": "Sua fala nova está só na memória",
+        "duplicate": "A mesma regra em dois lugares", "undated": "Nota sem data contra uma datada",
+        "seal": "Regra revogada ainda parece valer", "dated": "sua fala de {date} substituiu",
         "revoked_or_superseded_by_owner": "sua fala datada substituiu", "owner_over_agent": "sua fala vence a nota do agente",
         "law_over_memory": "a lei está acima da outra nota", "law_over_memory_newer": "{fl} ainda diz o antigo",
         "owner_decides": "o Lastro não escolhe: você decide", "newer_same_level": "vale a data mais nova",
@@ -49,17 +49,17 @@ SUMMARY = {
 
 LABELS = {
     "en": {
-        "new_wins": "The new one wins", "old_holds": "The old one still holds", "scope": "Different scope, both hold",
+        "new_wins": "The new one wins", "old_holds": "The old one holds", "scope": "Different scope",
         "not_conflict": "Not a conflict", "a_wins": "Option A wins", "b_wins": "Option B wins",
-        "one_copy": "Repeated, keep one", "reinforce": "On purpose, keep both", "mark_revoked": "Mark it revoked",
+        "one_copy": "Keep just one", "reinforce": "Keep both", "mark_revoked": "Mark it revoked",
         "still_rule": "It is still a rule", "memory_wins": "Your newer words win", "law_holds": "The law still holds",
         "dated_wins": "The dated one holds", "undated_wins": "The undated one holds", "write": "Write the right text",
         "close": "Close it",
     },
     "pt": {
-        "new_wins": "A nova vence", "old_holds": "A antiga ainda vale", "scope": "Escopo diferente, valem as duas",
+        "new_wins": "A nova vence", "old_holds": "A antiga vale", "scope": "Escopo diferente",
         "not_conflict": "Não é conflito", "a_wins": "Opção A vence", "b_wins": "Opção B vence",
-        "one_copy": "Repetida, fica uma só", "reinforce": "É reforço, manter as duas", "mark_revoked": "Marcar como revogada",
+        "one_copy": "Fica uma só", "reinforce": "Manter as duas", "mark_revoked": "Marcar como revogada",
         "still_rule": "Ainda é regra", "memory_wins": "Sua fala nova vence", "law_holds": "A lei continua valendo",
         "dated_wins": "A datada vale", "undated_wins": "A sem data vale", "write": "Escrever o texto certo",
         "close": "Fechar",
@@ -128,8 +128,10 @@ def _day(value: str | None, lang: str) -> str | None:
     return f"{value[8:10]}/{value[5:7]}/{value[:4]}" if lang == "pt" else value
 
 
-def summary(item: dict[str, Any], found: list[dict[str, Any]], lang: str) -> str:
-    """One sentence: what is wrong, where, and why Lastro proposes what it proposes."""
+def summary(item: dict[str, Any], found: list[dict[str, Any]], lang: str) -> tuple[str, str]:
+    """What is wrong (a title of at most 8 words) and why Lastro proposes what it proposes (one short line).
+
+    The files are not named here: each side of the card shows its own (docs/brand.md: 20 words a card)."""
     words = SUMMARY[lang]
     kind_shape = shape(item)
     a = found[0] if found else None
@@ -147,7 +149,8 @@ def summary(item: dict[str, Any], found: list[dict[str, Any]], lang: str) -> str
         why = words["dated"].format(date=_day(kept["date"], lang))
     else:
         why = words.get(rule, words["owner_decides"])
-    return f"{head}: {why.format(fl=_file(changed))}."
+    why = why.format(fl=_file(changed))
+    return head, why[:1].upper() + why[1:] + "."
 
 
 def _side(snap: Snapshot, claim_id: str, mention: dict[str, Any] | None, role: str | None) -> dict[str, Any]:
@@ -181,10 +184,12 @@ def sides(snap: Snapshot, item: dict[str, Any]) -> list[dict[str, Any]]:
 
 def card(snap: Snapshot, item: dict[str, Any], record: dict[str, Any] | None, lang: str) -> dict[str, Any]:
     found = sides(snap, item)
+    title, why = summary(item, found, lang)
     return {
         "id": item["name"], "notebook": item.get("notebook"), "priority": item.get("priority"),
         "kind": item.get("kind"), "shape": shape(item), "status": item.get("status"),
-        "summary": summary(item, found, lang), "proposal": item.get("proposal"), "rule": item.get("rule_applied"),
+        "title": title, "why": why, "summary": f"{title}: {why[:1].lower()}{why[1:]}",
+        "proposal": item.get("proposal"), "rule": item.get("rule_applied"),
         "sides": found, "options": options(item, record, lang),
         "decided_by": item.get("decided_by"), "decided_on": item.get("decided_on"), "reason": item.get("reason"),
     }

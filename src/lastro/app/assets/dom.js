@@ -1,7 +1,22 @@
 // Small DOM helpers. Text always goes in as text nodes: nothing here parses HTML.
 
-const SPRITE = "/assets/brand/icons.svg";
+// Icons come from the brand sprite (src/lastro/brand/icons.svg, served at /brand/); the few the brand
+// does not draw live in assets/icons-extra.svg. The screens use short names; ALIAS maps them.
+const SPRITE = "/brand/icons.svg";
+const EXTRA_SPRITE = "/assets/icons-extra.svg";
+const EXTRA = new Set(["later", "undo", "more", "lock", "sidebar", "info", "globe", "folder", "eye", "notebook"]);
+const ALIAS = {
+  inbox: "decisions", book: "reader", check: "ok", x: "close", clock: "later", alert: "blocking", diamond: "important",
+  swap: "conflict", history: "superseded", copy: "duplicate", brain: "memory", flag: "decision", pin: "state", note: "file",
+  open: "open-reader", "arrow-left": "back", sun: "theme-light", moon: "theme-dark", mark: "lastro", pencil: "edit",
+  target: "show-map",
+};
 const SVG = "http://www.w3.org/2000/svg";
+
+export function iconHref(name) {
+  const real = ALIAS[name] || name;
+  return `${EXTRA.has(real) ? EXTRA_SPRITE : SPRITE}#i-${real}`;
+}
 
 export function h(tag, attrs, kids) {
   const el = document.createElement(tag);
@@ -32,7 +47,7 @@ export function icon(name, cls) {
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
   const use = document.createElementNS(SVG, "use");
-  use.setAttribute("href", `${SPRITE}#i-${name}`);
+  use.setAttribute("href", iconHref(name));
   svg.appendChild(use);
   return svg;
 }

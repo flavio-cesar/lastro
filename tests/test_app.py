@@ -78,7 +78,8 @@ def test_state_and_queue_cards(app):
     assert [c["priority"] for c in items[:3]] == ["blocking"] * 3
     deploy = next(c for c in items if any(s["path"] == DEPLOY_FILE and s["line"] == DEPLOY_LINE for s in c["sides"])
                   and c["priority"] == "blocking")
-    assert deploy["summary"].startswith("working-with-agents.md still states a replaced rule")
+    assert deploy["title"] == "A replaced rule is still written" and deploy["why"] == "Your words of 2026-11-20 replaced it."
+    assert len(deploy["title"].split()) <= 8 and len(deploy["why"].split()) <= 12
     assert [s["role"] for s in deploy["sides"]] == ["kept", "changed"]
     assert deploy["sides"][0]["path"] == "studio/constitution.md" and deploy["sides"][0]["line"] == 17
     assert [o["effect"] for o in deploy["options"]][:2] == ["approve", "invert"]
@@ -135,6 +136,12 @@ def test_static_files_and_headers(app):
     assert "frame-ancestors 'none'" in res.getheader("Content-Security-Policy")
     assert res.getheader("Referrer-Policy") == "no-referrer"
     assert app.call("GET", "/assets/screens/decisoes.js", token=False)[0] == 200
+    assert b"/brand/tokens.css" in body and b"/brand/fonts/fonts.css" in body
+    status, tokens, res = app.call("GET", "/brand/tokens.css", token=False)
+    assert status == 200 and b"--lt-accent" in tokens and res.getheader("Content-Type").startswith("text/css")
+    assert app.call("GET", "/brand/fonts/literata.woff2", token=False)[0] == 200
+    assert app.call("GET", "/brand/icons.svg", token=False)[0] == 200
+    assert app.call("GET", "/brand/../app/server.py", token=False)[0] == 404
     assert app.call("GET", "/assets/../server.py", token=False)[0] == 404
     assert app.call("GET", "/assets/%2e%2e/server.py", token=False)[0] == 404
 

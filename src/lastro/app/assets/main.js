@@ -1,7 +1,7 @@
 // The shell: token, theme, language, the three tabs, the trail and the toast. Screens live in screens/.
 
 import { api, ApiFail, takeToken } from "./api.js";
-import { append, clear, h, icon, setCount } from "./dom.js";
+import { append, clear, h, icon, iconHref, setCount } from "./dom.js";
 import { setLang, t } from "./i18n.js";
 import { createRouter } from "./router.js";
 
@@ -11,7 +11,7 @@ const root = document.documentElement;
 function applyTheme(theme) {
   root.setAttribute("data-theme", theme);
   const use = $("theme").querySelector("use");
-  use.setAttribute("href", `/assets/brand/icons.svg#i-${theme === "dark" ? "sun" : "moon"}`);
+  use.setAttribute("href", iconHref(theme === "dark" ? "sun" : "moon"));
   window.dispatchEvent(new CustomEvent("lastro-theme", { detail: theme }));
 }
 

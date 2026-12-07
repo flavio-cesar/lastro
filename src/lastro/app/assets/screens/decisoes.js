@@ -3,7 +3,7 @@
 // An answer is sent after a few seconds, so it can be undone; leaving the page sends it at once.
 
 import { api, ApiFail } from "../api.js";
-import { CATEGORY_ICON, KIND_ICON, baseName, clear, h, icon, readerHref, setCount } from "../dom.js";
+import { CATEGORY_ICON, KIND_ICON, clear, h, icon, mapHref, readerHref, setCount } from "../dom.js";
 import { t } from "../i18n.js";
 
 const UNDO_MS = 6000;
@@ -15,7 +15,7 @@ const FILTERS = [
   ["memory", "brain", (c) => c.kind === "newer_memory"],
 ];
 const GROUPS = ["blocking", "important", "can_wait"];
-const EFFECT_ICON = { approve: "check", invert: "swap", keep_both: "copy", refuse: "x", edit: "pencil", defer: "clock" };
+const EFFECT_ICON = { refuse: "x", edit: "pencil", defer: "clock" };
 
 export function mount(el, params, ctx) {
   const state = { items: [], filter: "all", pending: null, open: { can_wait: false }, target: params.i || null };
@@ -56,10 +56,11 @@ export function mount(el, params, ctx) {
     head.appendChild(line);
     if (!waiting) return;
     const bar = h("div", { class: "chips", role: "toolbar", "aria-label": "filter" });
+    // the kinds are icons (their names in the tooltip); only "all" is a word
     const chip = (key, iconName, label, count) => h("button", {
-      type: "button", class: "chip", "aria-pressed": state.filter === key ? "true" : "false",
+      type: "button", class: "chip chip-" + key, "aria-pressed": state.filter === key ? "true" : "false", title: label, "aria-label": `${label} ${count}`,
       on: { click: () => { state.filter = key; draw(true); } },
-    }, [iconName ? icon(iconName) : null, h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
+    }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
     bar.appendChild(chip("all", null, t("all"), waiting));
     for (const [key, iconName, test] of FILTERS) {
       const n = state.items.filter(test).length;
@@ -103,47 +104,56 @@ export function mount(el, params, ctx) {
     node.classList.add("flash");
   }
 
+  // The card of docs/brand.md: icons for how urgent and what is wrong, a title of a few words and one
+  // line of why, the two notes (A, B) each with its file, then the answers and a field for your view.
   function card(c, k) {
     const art = h("article", { class: `card prio-${c.priority}`, "data-item": c.id, style: { "--i": String(Math.min(k, 8)) } });
-    const meta = h("p", { class: "card-meta" }, [
-      h("span", { class: "meta-prio" }, [icon(c.priority === "blocking" ? "alert" : c.priority === "important" ? "diamond" : "clock"), t("prio." + c.priority)]),
-      h("span", { class: "meta-kind" }, [icon(KIND_ICON[c.kind] || "swap"), t("kinds." + c.kind)]),
-      c.notebook ? h("span", { class: "meta-nb" }, [icon(c.notebook === "global" ? "globe" : "book"), c.notebook]) : null,
-      c.status === "deferred" ? h("span", { class: "meta-later" }, [icon("clock"), t("later")]) : null,
+    const flags = h("span", { class: "card-flags" }, [
+      c.priority !== "can_wait" ? h("span", { class: "flag-prio", title: t("prio." + c.priority), role: "img", "aria-label": t("prio." + c.priority) },
+        [icon(c.priority === "blocking" ? "alert" : "diamond")]) : null,
+      h("span", { class: "flag-kind", title: t("kinds." + c.kind), role: "img", "aria-label": t("kinds." + c.kind) }, [icon(KIND_ICON[c.kind] || "swap")]),
     ]);
-    const later = h("button", { type: "button", class: "opt later", title: t("later"), disabled: readOnly,
-      on: { click: () => decide(c, { id: "later", label: t("later"), effect: "defer" }, opinion.value) } },
-    [icon("clock"), h("span", { text: t("later") })]);
-    const sides = h("div", { class: "sides" + (c.sides.length < 2 ? " one" : "") }, c.sides.map((s, i) => side(s, i)));
+    const first = c.sides.find((s) => s.path) || {};
+    const tools = h("span", { class: "card-tools" }, [
+      first.path ? h("a", { class: "ib", href: readerHref(first.path, first.line), title: t("openFile"), "aria-label": t("openFile") }, [icon("open")]) : null,
+      first.claim ? h("a", { class: "ib", href: mapHref(first.claim, c.notebook), title: t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("target")]) : null,
+      h("button", { type: "button", class: "ib", title: t("later"), "aria-label": t("later"), disabled: readOnly,
+        on: { click: () => decide(c, { id: "later", label: t("later"), effect: "defer" }, opinion.value) } }, [icon("clock")]),
+    ]);
+    const head = h("header", { class: "card-head" }, [flags, h("div", { class: "card-titles" }, [
+      h("h3", { class: "card-title", text: c.title || c.summary, title: c.proposal || null }),
+      c.why ? h("p", { class: "card-why" }, [c.why, c.status === "deferred" ? h("span", { class: "card-later" }, [icon("clock"), t("later")]) : null]) : null,
+    ]), tools]);
+    const sides = h("ol", { class: "sides" }, c.sides.map((s, i) => side(s, i, c.sides.length)));
     const opinion = h("textarea", { class: "opinion", rows: "1", placeholder: t("opinion"), "aria-label": t("opinion"), maxlength: "300", disabled: readOnly });
     opinion.addEventListener("input", () => { opinion.style.setProperty("height", "auto"); opinion.style.setProperty("height", opinion.scrollHeight + "px"); });
     const opts = h("div", { class: "opts", role: "group" });
-    c.options.forEach((o, i) => opts.appendChild(h("button", {
-      type: "button", class: "opt" + (i === 0 ? " primary" : ""), disabled: readOnly,
-      on: { click: () => (o.effect === "edit" ? editMode(art, c, o, opinion) : decide(c, o, opinion.value)) },
-    }, [icon(EFFECT_ICON[o.effect] || "check"), h("span", { text: o.label })])));
-    const why = c.proposal ? h("details", { class: "why" }, [h("summary", null, [icon("info"), h("span", { text: t("proposal") })]),
-      h("p", { text: c.proposal })]) : null;
-    art.append(h("div", { class: "card-top" }, [meta, later]), h("h3", { class: "card-sum", text: c.summary }), sides, opts,
-      h("div", { class: "card-foot" }, [opinion, why]));
+    c.options.forEach((o, i) => {
+      const onlyIcon = o.effect === "edit"; // "write the right text" is the pencil, with its words in the tooltip
+      opts.appendChild(h("button", {
+        type: "button", class: "opt" + (i === 0 ? " primary" : "") + (onlyIcon ? " icon-only" : ""), disabled: readOnly,
+        title: onlyIcon ? o.label : null, "aria-label": onlyIcon ? o.label : null,
+        on: { click: () => (o.effect === "edit" ? editMode(art, c, o, opinion) : decide(c, o, opinion.value)) },
+      }, [optionIcon(c, o) ? icon(optionIcon(c, o)) : null, onlyIcon ? null : h("span", { text: o.label })]));
+    });
+    art.append(head, sides, opts, opinion);
     return art;
   }
 
-  function side(s, i) {
-    const letter = String.fromCharCode(65 + i);
+  function optionIcon(c, o) {
+    const sided = c.sides.length > 1 && c.shape !== "duplicate" && c.shape !== "settled";
+    if (o.effect === "approve") return sided ? "option-a" : "check";
+    if (o.effect === "invert") return sided ? "option-b" : null;
+    return EFFECT_ICON[o.effect] || null;
+  }
+
+  function side(s, i, total) {
     const where = s.path ? h("a", { class: "loc", href: readerHref(s.path, s.line), title: t("openFile") }, [
-      icon("file"), h("span", { class: "loc-file", text: baseName(s.path) }), s.line ? h("span", { class: "loc-line", text: String(s.line) }) : null,
-      icon("open", "go"),
+      icon(CATEGORY_ICON[s.category] || "note", "cat"), h("span", { class: "loc-path", text: s.path + (s.line ? ":" + s.line : "") }), icon("open", "go"),
     ]) : null;
-    const facts = h("p", { class: "side-facts" }, [
-      h("span", null, [icon(CATEGORY_ICON[s.category] || "note"), t("cat." + s.category)]),
-      s.read_mode ? h("span", { text: t("side." + s.read_mode) }) : null,
-      s.date ? h("span", { text: s.date }) : null,
-    ]);
-    return h("div", { class: "side" + (s.role === "kept" ? " kept" : s.role === "changed" ? " changed" : "") }, [
-      h("span", { class: "side-tag", "aria-hidden": "true", text: letter }),
-      h("blockquote", { class: "side-quote", text: s.quote || s.text }),
-      h("div", { class: "side-foot" }, [where, facts, s.role === "kept" ? h("span", { class: "keep" }, [icon("check"), t("keeps")]) : null]),
+    return h("li", { class: "side" + (s.role === "kept" ? " kept" : "") }, [
+      total > 1 ? icon(i === 0 ? "option-a" : "option-b", "side-tag") : icon(CATEGORY_ICON[s.category] || "note", "side-tag"),
+      h("div", { class: "side-body" }, [h("blockquote", { class: "side-quote", text: s.quote || s.text }), where]),
     ]);
   }
 

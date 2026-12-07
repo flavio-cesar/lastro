@@ -5,7 +5,7 @@
 
 Routes:
 
-    GET  /                         the app (index.html), then /assets/... (no data in either)
+    GET  /                         the app (index.html), then /assets/... and /brand/... (no data in any)
     GET  /api/state | queue | tree | graph
     GET  /api/file?path=<notebook>/<path>
     GET  /api/node?nb=<notebook>&id=<node id>
@@ -40,6 +40,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from lastro.app.api import Api, ApiError, Context
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+BRAND = Path(__file__).resolve().parent.parent / "brand"  # tokens, fonts, logo, icons: src/lastro/brand
 HOST = "127.0.0.1"
 MAX_BODY = 4_000_000
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -142,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(ASSETS / "index.html")
         if route.startswith("/assets/"):
             return self._asset(route[len("/assets/"):])
+        if route.startswith("/brand/"):
+            return self._asset(route[len("/brand/"):], BRAND)
         if route.startswith("/s/"):
             return self._graph_file(route)
         if route.startswith("/api/"):
@@ -219,8 +222,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._failed(exc)
         return self._problem(404, "not found", f"/api/{name}")
 
-    def _asset(self, relpath: str) -> None:
-        root = ASSETS.resolve()
+    def _asset(self, relpath: str, base: Path = ASSETS) -> None:
+        root = base.resolve()
         target = (root / relpath).resolve()
         try:
             target.relative_to(root)

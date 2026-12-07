@@ -28,7 +28,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 COMMAND = re.compile(r"^\s*(?:\$ )?(?:python3?|\.venv[\\/](?:Scripts|bin)[\\/]python)\s+-m\s+lastro\b(.*)$")
-NOT_UNATTENDED = (" serve", " agent-serve", " judge ", "--live", "--pilot", "--write", "--freeze",
+NOT_UNATTENDED = (" serve", " agent-serve", " app "," judge ", "--live", "--pilot", "--write", "--freeze",
                   " promote ", " review ", " archive ", "path/to/", "<", "some/empty")
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 
