@@ -306,7 +306,9 @@ def measure(platform: str, prompt: str, pack_label: str, pack_file: Path | None,
             timeout: float, plan: str, hard_limit: int, keep: bool) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     (out / "runs").mkdir(exist_ok=True)
-    workdir = Path(tempfile.mkdtemp(prefix=f"lastro-{platform}-"))
+    # resolve(): on Windows the temp folder often comes with an 8.3 short name in
+    # it (a part like NAME~1), and Claude Code stops to ask before reading such a path.
+    workdir = Path(tempfile.mkdtemp(prefix=f"lastro-{platform}-")).resolve()
     pack_tokens = 0
     if pack_file:
         shutil.copyfile(pack_file, workdir / pack_file.name)
