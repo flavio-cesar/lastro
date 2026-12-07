@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lastro"
-description = "Rule memory for coding agents. Every rule keeps the incident behind it and knows when it stops holding. The store is a Relate Markdown vault you can open in Obsidian."
+description = "One graph of what your coding agents were told: it reads their notes and memories, finds stale copies and conflicts, and keeps each notebook in a Relate Markdown vault."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Flavio Cesar" }]
-keywords = ["relate", "agents", "memory", "knowledge-graph", "obsidian", "mcp"]
+keywords = ["relate", "agents", "memory", "knowledge-graph", "mcp", "claude-code", "codex"]
 dynamic = ["version"]
 
 # The core needs only the Relate engine. Versions are pinned on purpose:

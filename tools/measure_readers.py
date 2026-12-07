@@ -1,7 +1,9 @@
 """Measure what one reader run costs on each agent CLI, from the CLI's own records.
 
 Optional tooling for whoever wants to compare reader models on their own
-subscription. Lastro itself never calls an agent CLI: the agent calls Lastro.
+subscription. In daily use the agent calls Lastro; the reading round and the
+optional `lastro judge` run the person's own CLI, on their own login, only when
+they start them.
 
     python tools/measure_readers.py base --platform claude --out <folder>
     python tools/measure_readers.py read --platform codex --pack pack.txt --out <folder>
