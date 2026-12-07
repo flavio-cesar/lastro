@@ -554,6 +554,12 @@ def cmd_repair(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_graph(args: argparse.Namespace) -> int:
+    from lastro.graphview import export
+
+    return export.run(args)
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from lastro import mcp_server
 
@@ -698,6 +704,14 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "install":
             sub.add_argument("--python", help="interpreter the hooks call (default: python, or python3 when that is what the system has)")
             sub.add_argument("--url", default="http://127.0.0.1:17717/mcp", help="where `lastro serve` listens")
+
+    graph = add("graph", cmd_graph, "write the graph page: a small folder that opens from disk, with no server and no network")
+    source = graph.add_mutually_exclusive_group(required=True)
+    source.add_argument("--data", metavar="FILE", help="graph skeleton, JSON in the graph-data contract v1")
+    source.add_argument("--demo", choices=("notebook", "synthetic"), help="invented data: a demo notebook, or 10 000 nodes to measure")
+    graph.add_argument("--details", metavar="DIR", help="with --data: one <group>.json detail file per group")
+    graph.add_argument("--out", required=True, metavar="DIR", help="folder to write (empty, or an earlier graph page)")
+    graph.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the page (default en)")
 
     serve = add("serve", cmd_serve, "run the MCP server agents connect to")
     serve.add_argument("--host", default="127.0.0.1")
