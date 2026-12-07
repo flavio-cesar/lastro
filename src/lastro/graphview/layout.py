@@ -39,9 +39,9 @@ RING_NAMES = ("laws", "decisions", "states", "memories", "open questions", "sour
 SECTOR_RINGS = range(0, 6)  # the rings that decide how wide each slice is
 
 GAP = 3.0  # space between two nodes, in layout units
-RING_GAP = 16.0  # empty band between two rings: where the page writes the ring's name
+RING_GAP = 28.0  # empty band between two rings: where the page writes the ring's name
 LABEL_GAP = 46.0  # extra band before the agents ring: where the page writes the slice names
-START_RADIUS = 22.0  # the empty disc in the centre
+START_RADIUS = 36.0  # the empty disc in the centre, with the name of the first ring
 SECTOR_PAD = math.radians(1.6)  # empty angle between two slices
 MIN_SECTOR_SHARE = 0.025  # no slice narrower than this fraction of the circle
 

@@ -24,13 +24,13 @@
       notes: function (n) { return n + (n === 1 ? " note" : " notes"); },
       conflicts: function (n) { return n + (n === 1 ? " conflict" : " conflicts"); },
       waiting: function (n) { return n + " waiting for you"; },
-      showing: function (a, b) { return a === b ? "Showing all " + b : "Showing " + a + " of " + b; },
+      showing: function (a, b) { return a === b ? "All " + b + " on the map are shown" : a + " of the " + b + " on the map are shown"; },
       cat: { rule: "Law", decision: "Decision", state: "State", memory: "Memory", reference: "Research", source: "File", agent: "Agent", resolution: "Open question", other: "Other" },
       rings: ["laws", "decisions", "states", "memories", "open questions", "files", "agents", "research"],
       modes: { always: "Always read", on_task: "Read for a task", on_demand: "Only when asked", unreached: "No agent reaches it", none: "Not set" },
       states: { all: "Everything", holds: "Holds now", out: "No longer holds", conflict: "In conflict", stale: "Out of date", behind: "Left behind" },
       everyAgent: "Every agent",
-      legend: { center: "Closer to the centre: more authority. Each slice is one subject.", size: "Bigger: weighs more", ring: "Dark outline: always read",
+      legend: { center: "Closer to the centre: more authority. Each slice is one subject.", size: "Bigger: weighs more", ring: "Outline: always read",
         conflict: "Red line: the two disagree", replaced: "Dashed line: replaced", faded: "Faded: no longer holds", pending: "Waits for your decision" },
       weightOf: function (n) { return "weight " + n; },
       whyWeighs: function (n) { return "Why it weighs " + n; },
@@ -68,13 +68,13 @@
       notes: function (n) { return n + (n === 1 ? " anotação" : " anotações"); },
       conflicts: function (n) { return n + (n === 1 ? " conflito" : " conflitos"); },
       waiting: function (n) { return n + " esperando você"; },
-      showing: function (a, b) { return a === b ? "Mostrando todas as " + b : "Mostrando " + a + " de " + b; },
+      showing: function (a, b) { return a === b ? "Aparecem todas as " + b + " do mapa" : "Aparecem " + a + " das " + b + " do mapa"; },
       cat: { rule: "Lei", decision: "Decisão", state: "Estado", memory: "Memória", reference: "Pesquisa", source: "Arquivo", agent: "Agente", resolution: "Pendência", other: "Outro" },
       rings: ["leis", "decisões", "estados", "memórias", "pendências", "arquivos", "agentes", "pesquisas"],
       modes: { always: "Sempre lida", on_task: "Lida por tarefa", on_demand: "Só quando pedem", unreached: "Nenhum agente chega", none: "Sem modo" },
       states: { all: "Tudo", holds: "Vale agora", out: "Não vale mais", conflict: "Em conflito", stale: "Vencido", behind: "Ficou para trás" },
       everyAgent: "Todos os agentes",
-      legend: { center: "Mais perto do centro: manda mais. Cada fatia é um assunto.", size: "Maior: pesa mais", ring: "Contorno escuro: sempre lida",
+      legend: { center: "Mais perto do centro: manda mais. Cada fatia é um assunto.", size: "Maior: pesa mais", ring: "Contorno: sempre lida",
         conflict: "Linha vermelha: as duas discordam", replaced: "Linha tracejada: substituída", faded: "Apagada: não vale mais", pending: "Espera a sua decisão" },
       weightOf: function (n) { return "peso " + n; },
       whyWeighs: function (n) { return "Por que pesa " + n; },
@@ -130,6 +130,7 @@
   var PRIO_ORDER = { blocking: 0, important: 1, can_wait: 2 };
   var LEVELS = 11;
   var DIM = 0.13;
+  var BAND_PAD = 2; // how far a ring's band reaches past its nodes, in layout units
 
   function $(id) { return doc.getElementById(id); }
   function h(tag, attrs, kids) {
@@ -371,7 +372,7 @@
   }
 
   // --- drawing ---------------------------------------------------------------
-  var nodeOrder, nodeBucket, edgeOrder, edgeBucket;
+  var nodeOrder, nodeBucket, edgeOrder, edgeBucket, drawnCount = 0;
   function ensureScratch() {
     if (!nodeOrder || nodeOrder.length !== N) { nodeOrder = new Int32Array(N); nodeBucket = new Int32Array(N); }
     if (!edgeOrder || edgeOrder.length !== E) { edgeOrder = new Int32Array(E); edgeBucket = new Int32Array(E); }
@@ -400,14 +401,14 @@
       var st = ringStats[r];
       if (!st) continue;
       ctx.beginPath();
-      ctx.arc(cx, cy, (st.hi + 5) * k, 0, Math.PI * 2);
-      ctx.arc(cx, cy, Math.max(0, st.lo - 5) * k, 0, Math.PI * 2, true);
+      ctx.arc(cx, cy, (st.hi + BAND_PAD) * k, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(0, st.lo - BAND_PAD) * k, 0, Math.PI * 2, true);
       ctx.fill();
     }
     if (sectors.length > 1 && ringStats[0]) {
       ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
       ctx.beginPath();
-      var r0 = Math.max(0, ringStats[0].lo - 5) * k, r1 = (rOuterNotes + 12) * k;
+      var r0 = Math.max(0, ringStats[0].lo - BAND_PAD) * k, r1 = (rOuterNotes + 12) * k;
       sectors.forEach(function (s) {
         var sn = Math.sin(s.start), cs = -Math.cos(s.start);
         ctx.moveTo(cx + sn * r0, cy + cs * r0); ctx.lineTo(cx + sn * r1, cy + cs * r1);
@@ -498,6 +499,7 @@
     for (b = 0; b < S * LEVELS; b++) { nstarts[b] = acc; acc += ncounts[b]; }
     var nput = nstarts.slice();
     for (i = 0; i < N; i++) if (nodeBucket[i] >= 0) nodeOrder[nput[nodeBucket[i]]++] = i;
+    drawnCount = acc;
     for (b = 0; b < S * LEVELS; b++) {
       if (!ncounts[b]) continue;
       var style = styles[Math.floor(b / LEVELS)];
@@ -593,29 +595,54 @@
       if (!st) continue;
       var name = (T.rings[r] || "").toUpperCase();
       if (r === 0 && prevHi === 0) {
-        var room = Math.max(0, st.lo - 5) * k;
-        if (room > 26) { ctx.font = "650 " + Math.min(12, room * 0.3).toFixed(1) + "px " + FONT; ctx.fillText(name, cx, cy); }
+        var room = Math.max(0, st.lo - BAND_PAD) * k;
+        var fs = Math.min(12, room * 0.42);
+        if (fs >= 7.5) {
+          ctx.font = "650 " + fs.toFixed(1) + "px " + FONT;
+          var cw = ctx.measureText(name).width;
+          if (cw < room * 1.8) { ctx.fillText(name, cx, cy); ringBoxes.push(cx - cw / 2 - 3, cy - fs, cw + 6, fs * 2); }
+        }
       } else {
-        var gap = (st.lo - 5 - (prevHi + 5)) * k;
+        var gap = (st.lo - BAND_PAD - (prevHi + BAND_PAD)) * k;
         var size = Math.min(11.5, gap * 0.62);
-        if (size >= 7.5) arcText(name, cx, cy, ((prevHi + 5) + (st.lo - 5)) / 2 * k, size);
+        if (size >= 7.5) arcText(name, cx, cy, ((prevHi + BAND_PAD) + (st.lo - BAND_PAD)) / 2 * k, size);
       }
       prevHi = st.hi;
     }
   }
 
-  // labels go where they fit, heaviest first; nothing is drawn on top of another label
-  var placed = [];
-  function fits(x, y, w, hgt) {
-    for (var p = 0; p < placed.length; p += 4) {
-      if (x < placed[p] + placed[p + 2] && x + w > placed[p] && y < placed[p + 1] + placed[p + 3] && y + hgt > placed[p + 1]) return false;
-    }
+  // Labels go only where they fit: never over another label, a node, a ring
+  // name or the zoom buttons. A grid of screen cells keeps this cheap.
+  var occRects = [], occGrid = new Map(), OCC = 40;
+  function occCells(x, y, w, hgt, visit) {
+    var c1 = Math.floor((x + w) / OCC), r0 = Math.floor(y / OCC), r1 = Math.floor((y + hgt) / OCC);
+    for (var c = Math.floor(x / OCC); c <= c1; c++) for (var r = r0; r <= r1; r++) if (visit(c * 8192 + r) === false) return false;
     return true;
   }
+  function occAdd(x, y, w, hgt) {
+    var id = occRects.length;
+    occRects.push(x, y, w, hgt);
+    occCells(x, y, w, hgt, function (key) { var cell = occGrid.get(key); if (cell) cell.push(id); else occGrid.set(key, [id]); });
+  }
+  function fits(x, y, w, hgt) {
+    return occCells(x, y, w, hgt, function (key) {
+      var cell = occGrid.get(key);
+      if (!cell) return true;
+      for (var q = 0; q < cell.length; q++) {
+        var p = cell[q];
+        if (x < occRects[p] + occRects[p + 2] && x + w > occRects[p] && y < occRects[p + 1] + occRects[p + 3] && y + hgt > occRects[p + 1]) return false;
+      }
+      return true;
+    });
+  }
   function drawLabels(cx, cy, k, focus) {
-    placed.length = 0;
-    placed.push(8, H - 132, 50, 124); // the zoom buttons
-    for (var rb = 0; rb < ringBoxes.length; rb++) placed.push(ringBoxes[rb]);
+    occRects.length = 0; occGrid.clear();
+    occAdd(8, H - 132, 50, 124); // the zoom buttons
+    for (var rb = 0; rb < ringBoxes.length; rb += 4) occAdd(ringBoxes[rb], ringBoxes[rb + 1], ringBoxes[rb + 2], ringBoxes[rb + 3]);
+    for (var d = 0; d < drawnCount; d++) {
+      var dn = nodeOrder[d];
+      if (AL[dn] > 0.25) occAdd(SX[dn] - SR[dn] - 1, SY[dn] - SR[dn] - 1, SR[dn] * 2 + 2, SR[dn] * 2 + 2);
+    }
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     // slice names, outside the notes
@@ -628,7 +655,7 @@
         var side = Math.sin(s.mid), x = side > 0.2 ? sx : side < -0.2 ? sx - w : sx - w / 2;
         var y = Math.cos(s.mid) > 0.6 ? sy - 9 : Math.cos(s.mid) < -0.6 ? sy + 9 : sy;
         if (x < 4 || x + w > W - 4 || y < 8 || y > H - 8 || !fits(x - 3, y - 9, w + 6, 18)) return;
-        placed.push(x - 3, y - 9, w + 6, 18);
+        occAdd(x - 3, y - 9, w + 6, 18);
         ctx.textAlign = "left";
         ctx.strokeStyle = colors.surface; ctx.lineWidth = 4; ctx.strokeText(text, x, y);
         ctx.fillText(text, x, y);
@@ -652,14 +679,14 @@
     } else if (searchSet) first = searchList.slice(0, 40);
     var tryLabel = function (n, force) {
       if (AL[n] < (force ? 0.2 : 0.62) || nodeBucket[n] < 0) return;
-      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : 5.2;
+      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : 4;
       if (SR[n] < minR) return;
       if (labelW[n] < 0) labelW[n] = ctx.measureText(labelText[n]).width;
       var w = labelW[n], hh = 15, gap = SR[n] + 5;
       var x = SX[n] + gap, y = SY[n] - hh / 2;
-      if (!fits(x - 2, y, w + 4, hh)) { x = SX[n] - gap - w; if (!fits(x - 2, y, w + 4, hh)) return; }
-      if (x < 2 || x + w > W - 2 || y < 2 || y + hh > H - 2) return;
-      placed.push(x - 2, y, w + 4, hh);
+      var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && (n === selected || fits(lx - 2, y, w + 4, hh)); };
+      if (!room(x)) { x = SX[n] - gap - w; if (!room(x)) return; }
+      occAdd(x - 2, y, w + 4, hh);
       ctx.globalAlpha = Math.min(1, AL[n] * 1.2);
       ctx.strokeStyle = colors.surface; ctx.lineWidth = 3.5; ctx.strokeText(labelText[n], x, SY[n]);
       ctx.fillStyle = colors.ink; ctx.fillText(labelText[n], x, SY[n]);
@@ -787,7 +814,7 @@
     $("f-weight").max = String(maxW);
     $("f-weight").addEventListener("input", readControls);
     $("f-pending").addEventListener("change", readControls);
-    filters.allLinks = E <= 1500;
+    filters.allLinks = false; // only the links that mean something, until asked: no hairball
     $("f-edges").checked = filters.allLinks;
     $("f-edges").addEventListener("change", function () { filters.allLinks = $("f-edges").checked; kick(); });
     $("f-reset").addEventListener("click", function () { setPreset("all"); });

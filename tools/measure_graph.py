@@ -3,7 +3,7 @@ size of the first load and memory of the tab. Also takes screenshots.
 
     python tools/measure_graph.py time   <folder>/index.html [--runs 3]
     python tools/measure_graph.py memory <folder>/index.html [--wait 6]
-    python tools/measure_graph.py shot   <folder>/index.html --out map.png [--hash node=r-001] [--size 1440,900]
+    python tools/measure_graph.py shot   <folder>/index.html --out map.png [--hash node=r-001] [--size 1440,900] [--scheme light]
 
 The page writes, on its <html> element, `data-first-draw-ms` (performance.now()
 when the first complete drawing is on the canvas, counted from the start of the
@@ -100,11 +100,12 @@ def measure_memory(chrome: str, index: Path, wait: float, size: str) -> dict:
         shutil.rmtree(profile, ignore_errors=True)
 
 
-def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, budget: int) -> None:
+def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, budget: int, scheme: str) -> None:
     url = index.as_uri() + (f"#{hash_part}" if hash_part else "")
     out.parent.mkdir(parents=True, exist_ok=True)
+    colours = [f"--blink-settings=preferredColorScheme={0 if scheme == 'dark' else 1}"] if scheme else []
     with tempfile.TemporaryDirectory(prefix="lastro-chrome-") as profile:
-        subprocess.run([chrome, *FLAGS, f"--user-data-dir={profile}", f"--window-size={size}", f"--virtual-time-budget={budget}",
+        subprocess.run([chrome, *FLAGS, *colours, f"--user-data-dir={profile}", f"--window-size={size}", f"--virtual-time-budget={budget}",
                         f"--screenshot={out}", url], capture_output=True, timeout=120)
     if not out.is_file():
         sys.exit("measure_graph: no screenshot was written")
@@ -120,6 +121,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--hash", default="")
     parser.add_argument("--budget", type=int, default=3000, help="virtual milliseconds before a screenshot")
+    parser.add_argument("--scheme", choices=("light", "dark"), help="colour scheme the page sees (default: the system's)")
     args = parser.parse_args()
     index = args.index.resolve()
     chrome = find_chrome()
@@ -130,7 +132,7 @@ def main() -> int:
     else:
         if not args.out:
             parser.error("shot needs --out")
-        screenshot(chrome, index, args.out.resolve(), args.hash, args.size, args.budget)
+        screenshot(chrome, index, args.out.resolve(), args.hash, args.size, args.budget, args.scheme)
         print(f"screenshot: {args.out.resolve()}")
     return 0
 
