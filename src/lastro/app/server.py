@@ -192,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._problem(404, "not found", route)
 
     def _failed(self, exc: Exception) -> None:
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+            return None  # the browser left before the answer: nobody to tell
         sys.stderr.write(f"lastro app: {self.command} {urlsplit(self.path).path}: {type(exc).__name__}: {exc}\n")
         return self._problem(500, "server error", f"{type(exc).__name__}: {exc}")
 

@@ -5,6 +5,7 @@
 import { api, ApiFail } from "../api.js";
 import { CATEGORY_ICON, KIND_ICON, clear, h, icon, mapHref, readerHref, setCount } from "../dom.js";
 import { t } from "../i18n.js";
+import { inline, render } from "../markdown.js";
 
 const UNDO_MS = 6000;
 const FILTERS = [
@@ -153,7 +154,7 @@ export function mount(el, params, ctx) {
     ]) : null;
     return h("li", { class: "side" + (s.role === "kept" ? " kept" : "") }, [
       total > 1 ? icon(i === 0 ? "option-a" : "option-b", "side-tag") : icon(CATEGORY_ICON[s.category] || "note", "side-tag"),
-      h("div", { class: "side-body" }, [h("blockquote", { class: "side-quote", text: s.quote || s.text }), where]),
+      h("div", { class: "side-body" }, [quote(s.quote || s.text), where]),
     ]);
   }
 
@@ -239,6 +240,14 @@ export function mount(el, params, ctx) {
     leave() { flush(); return true; },
     unmount() { flush(); window.removeEventListener("pagehide", onHide); },
   };
+}
+
+// The line as it reads, not as it is typed: no list or heading mark in front, bold and code rendered.
+function quote(text) {
+  const clean = String(text || "").replace(/^\s*(#{1,6}\s+|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)/, "");
+  const box = h("blockquote", { class: "side-quote" });
+  box.appendChild(render([{ type: "paragraph", inline: inline(clean) }], document));
+  return box;
 }
 
 function skeleton() {
