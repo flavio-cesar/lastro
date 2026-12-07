@@ -6,11 +6,13 @@ A README command is a line inside a fenced code block that starts with
 from the repository root with the interpreter running this script.
 
 Left out, because they cannot run unattended: commands with a placeholder
-(`path/to/...`, `<...>`), the server, the live evaluation, and the commands
-that ask a person to type a name.
+(`path/to/...`, `<...>`), the servers, the live evaluation, the judge (it
+calls an agent CLI with the user's login), anything with `--write` or
+`--freeze`, and the commands that ask a person to type a name.
 
 After the last command the clone must still be clean: nothing the README
-tells a reader to run may change a tracked file.
+tells a reader to run may change a tracked file. Every relative link and
+image of the README must also point at a file or folder of the clone.
 
     python tools/readme_check.py [README.md ...]
 """
@@ -26,7 +28,28 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 COMMAND = re.compile(r"^\s*(?:\$ )?(?:python3?|\.venv[\\/](?:Scripts|bin)[\\/]python)\s+-m\s+lastro\b(.*)$")
-NOT_UNATTENDED = (" serve", "--live", "--pilot", " promote ", " review ", " archive ", "path/to/", "<", "some/empty")
+NOT_UNATTENDED = (" serve", " agent-serve", " judge ", "--live", "--pilot", "--write", "--freeze",
+                  " promote ", " review ", " archive ", "path/to/", "<", "some/empty")
+LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def broken_links(document: Path, text: str) -> list[str]:
+    """Relative links and images outside code blocks that point at nothing in the clone."""
+    missing: list[str] = []
+    fenced = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        for target in LINK.findall(line.replace("`", "")):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+                continue
+            path = target.split("#", 1)[0]
+            if path and not (document.parent / path).exists():
+                missing.append(target)
+    return missing
 
 
 def commands(text: str) -> list[str]:
@@ -58,7 +81,11 @@ def main(argv: list[str]) -> int:
 
     before = status()
     for document in documents:
-        for arguments in commands(document.read_text(encoding="utf-8")):
+        text = document.read_text(encoding="utf-8")
+        for target in broken_links(document.resolve(), text):
+            failed += 1
+            print(f"FAIL {document.name} links to {target}, which is not in the clone")
+        for arguments in commands(text):
             started = time.monotonic()
             done = subprocess.run(
                 [sys.executable, "-m", "lastro", *shlex.split(arguments)],
