@@ -183,7 +183,8 @@ def discover(ws: Workspace, profiles: dict[str, Profile], problems: list[dict[st
             add(Found(
                 id=source_id(memory.name, relpath), root=memory.name, notebook="ambiguous", relpath=relpath,
                 path=path, layer=memory.layer, file_kind="memory", agent_origin=memory.agent or None,
-                excluded="secret" if memory.is_excluded(relpath) else None,
+                excluded="secret" if memory.is_excluded(relpath)
+                else "third_party" if memory.is_catalog_only(relpath) else None,
             ))
     return [found[key] for key in sorted(found)]
 
@@ -245,9 +246,7 @@ def describe(found: Found, encoding: Any, problems: list[dict[str, Any]]) -> tup
     try:
         data = found.path.read_bytes()
     except OSError as exc:
-        # The contract has no "unreadable" reason: a file that cannot be read is
-        # kept out like a binary one, and the summary says why.
-        record["excluded"] = "binary"
+        record["excluded"] = "unreadable"
         problems.append({"problem": "unreadable", "root": found.root, "relpath": found.relpath, "error": type(exc).__name__})
         return record, None
     record["sha256"] = hashlib.sha256(data).hexdigest()

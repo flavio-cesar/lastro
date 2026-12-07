@@ -45,7 +45,7 @@ COPY_STATES = ("current", "stale", "divergent", "truncated")
 PRIORITIES = ("blocking", "important", "can_wait")
 RESOLUTION_KINDS = ("conflict", "stale_copy", "superseded_cited", "newer_memory", "duplicate", "undated")
 RESOLUTION_STATUSES = ("open", "approved", "inverted", "kept_both", "deferred", "edited", "applied", "refused")
-EXCLUSIONS = ("secret", "third_party", "binary", "too_large_unsplittable", "not_markdown")
+EXCLUSIONS = ("secret", "third_party", "binary", "unreadable", "too_large_unsplittable", "not_markdown")
 COVERAGE_SITUATIONS = ("mapped", "copy_of", "superseded_by", "stale_state", "archived")
 
 # Notebook names are short slugs. Two names are reserved: "global" (rules for

@@ -104,6 +104,18 @@ def test_include_and_extra_files(tmp_path: Path) -> None:
         load_profile(_write(tmp_path / "bad.json", {**PROFILE, "extra": [{"path": "x.md", "layer": "rules"}]}))
 
 
+def test_extra_files_under_home_never_carry_the_user_name(tmp_path: Path) -> None:
+    from lastro.schema.profile import extra_relpath
+
+    home = tmp_path / "Users" / "Someone Private"
+    assert extra_relpath(home / ".codex" / "AGENTS.md", home) == "@extra/~/.codex/AGENTS.md"
+    deep = home / "Documents" / "work" / "ws" / ".claude" / "skills" / "orq" / "SKILL.md"
+    assert extra_relpath(deep, home) == "@extra/.claude/skills/orq/SKILL.md"
+    outside = tmp_path / "elsewhere" / "a" / "b" / "c" / "d.md"
+    assert extra_relpath(outside, home) == "@extra/a/b/c/d.md"
+    assert "Someone Private" not in extra_relpath(home / "x.md", home)
+
+
 def test_yaml_profiles_load_when_pyyaml_is_there(tmp_path: Path) -> None:
     pytest.importorskip("yaml")
     path = tmp_path / "demo.lastro.yaml"

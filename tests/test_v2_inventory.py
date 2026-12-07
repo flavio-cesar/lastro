@@ -209,7 +209,8 @@ def test_records_layers_kinds_and_exclusions(ws: Path, secret_guard: list[str]) 
         assert secret["tokens"] == secret["words"] == 0 and secret["links"] == []
         assert secret["bytes"] == len(FILES[("area/caderno-alfa/" if key[0] == "alfa" else "memoria/") + key[1]].encode("utf-8"))
     assert secret_guard == []
-    assert summary["excluded"] == {"secret": 2, "third_party": 1, "binary": 0, "too_large_unsplittable": 0, "not_markdown": 0}
+    assert summary["excluded"] == {"secret": 2, "third_party": 1, "binary": 0, "unreadable": 0,
+                                   "too_large_unsplittable": 0, "not_markdown": 0}
 
     pesquisa = by_path[("alfa", "documentos/pesquisa-a.md")]
     text = FILES["area/caderno-alfa/documentos/pesquisa-a.md"]
@@ -353,7 +354,7 @@ def test_unreadable_and_binary_files_do_not_stop_the_walk(ws: Path, monkeypatch:
     monkeypatch.setattr(pathlib.Path, "read_bytes", refuse)
     by_path, _, summary = _build(ws)
     locked = by_path[("alfa", "orfa.md")]
-    assert locked["excluded"] == "binary" and locked["sha256"] == "0" * 64 and locked["tokens"] == 0
+    assert locked["excluded"] == "unreadable" and locked["sha256"] == "0" * 64 and locked["tokens"] == 0
     assert {"problem": "unreadable", "root": "alfa", "relpath": "orfa.md", "error": "PermissionError"} in summary["problems"]
     binary = by_path[("alfa", "binario.md")]
     assert binary["excluded"] == "binary" and binary["tokens"] == 0 and binary["sha256"] != "0" * 64

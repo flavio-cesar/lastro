@@ -120,6 +120,24 @@ def _patterns(data: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def extra_relpath(path: Path, home: Path | None = None) -> str:
+    """How the inventory names a file that lives outside the notebook root.
+
+    The last four parts of its path, which keeps two copies of a skill in
+    different agent folders apart. A file at most four parts below the home
+    folder is written from `~/`, so the name of the user never enters an id,
+    a pack or a report (`@extra/~/.codex/AGENTS.md`).
+    """
+    home = (home or Path.home()).resolve()
+    try:
+        below = path.resolve().relative_to(home).parts
+    except ValueError:
+        below = ()
+    if below and len(below) <= 4:
+        return "@extra/~/" + "/".join(below)
+    return "@extra/" + "/".join((below or path.parts)[-4:])
+
+
 @dataclass(frozen=True)
 class ExtraFile:
     """A file outside the notebook root that belongs to the notebook.
@@ -205,7 +223,7 @@ def load_profile(path: str | Path) -> Profile:
         extra_path = Path(os.path.expanduser(item["path"]))
         if not extra_path.is_absolute():
             extra_path = (path.parent / extra_path).resolve()
-        extra.append(ExtraFile(path=extra_path, layer=layer, relpath="@extra/" + "/".join(extra_path.parts[-4:])))
+        extra.append(ExtraFile(path=extra_path, layer=layer, relpath=extra_relpath(extra_path)))
     include = _patterns(data, "include", where) if "include" in data else ("**/*.md",)
     return Profile(
         notebook=notebook,
@@ -241,9 +259,13 @@ class AgentMemory:
     layer: str = "T1"
     exclude: tuple[str, ...] = ()
     name: str = ""
+    catalog_only: tuple[str, ...] = ()
 
     def is_excluded(self, relpath: str) -> bool:
         return any(match_glob(relpath, p) for p in self.exclude)
+
+    def is_catalog_only(self, relpath: str) -> bool:
+        return any(match_glob(relpath, p) for p in self.catalog_only)
 
 
 @dataclass(frozen=True)
@@ -308,6 +330,7 @@ def load_workspace(path: str | Path) -> Workspace:
             layer=layer,
             exclude=_patterns(item, "exclude", f"{where} agent_memory[{i}]"),
             name=name,
+            catalog_only=_patterns(item, "catalog_only", f"{where} agent_memory[{i}]"),
         ))
     if len({m.name for m in memories}) != len(memories):
         raise ProfileError(f"{where}: an agent_memory name repeats")
