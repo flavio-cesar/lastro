@@ -430,6 +430,36 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if all(check["holds"] is not False for check in e0["checks"]) else 1
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    from lastro.verify import VerifyError
+    from lastro.verify.run import verify
+
+    try:
+        summary = verify(args.inventory, args.packs, args.outputs, args.out, args.profiles)
+    except VerifyError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if _emit(args, summary):
+        return 0
+    for platform, t in summary["platforms"].items():
+        pct = "-" if t["invented_pct"] is None else f"{t['invented_pct']}%"
+        print(
+            f"{platform:12} packs {t['packs']} ({t['packs_pending']} without output)  lines {t['lines']}  "
+            f"invalid {t['invalid']}  claims {t['claims']}  invented {t['invented']} ({pct})  "
+            f"line fix {t['line_mismatch']}  cards missing {t['cards_missing']}"
+        )
+    print("ledger: " + ", ".join(f"{status} {n}" for status, n in summary["ledger"].items()))
+    print("retry: " + (", ".join(f"{p} {n}" for p, n in summary["retry"].items()) or "nothing"))
+    marks = summary["marks"]
+    print(f"marks: {marks['uncovered']} uncovered in {marks['files_with_uncovered']} files" if "uncovered" in marks else f"marks: {marks['skipped']}")
+    for reason, ids in summary["source_problems"].items():
+        print(f"{reason}: {len(ids)} source(s)")
+    if summary["warnings"]:
+        print(f"{len(summary['warnings'])} warning(s), listed in verify-summary.json")
+    print(f"written to {args.out}")
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     from lastro import install
 
@@ -627,6 +657,13 @@ def build_parser() -> argparse.ArgumentParser:
     evaluation.add_argument("--model", default="haiku", help="model alias (default haiku)")
     evaluation.add_argument("--max-cost", type=float, default=40.0, help="with --live: stop when the cost Claude Code reports reaches this many dollars (default 40, as registered)")
     evaluation.add_argument("--workdir", metavar="DIR", help="with --live: where the throwaway workspaces go (default: a neutral folder outside every project)")
+
+    verify = with_json(add("verify", cmd_verify, "check what the readers wrote: quotes, format, the reading ledger and the retry list"))
+    verify.add_argument("--inventory", required=True, metavar="FILE", help="the inventory (JSON Lines of source records)")
+    verify.add_argument("--packs", required=True, metavar="DIR", help="the pack manifests, one <id>.json per pack")
+    verify.add_argument("--outputs", required=True, metavar="DIR", help="the reader outputs, <platform>/<pack>.jsonl")
+    verify.add_argument("--out", required=True, metavar="DIR", help="where the seven result files go")
+    verify.add_argument("--profiles", nargs="+", metavar="FILE", help="a workspace file or notebook profiles, for the decision marks (without it, marks are skipped)")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),
