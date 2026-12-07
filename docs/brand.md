@@ -12,12 +12,15 @@ What an agent leans on should look like that: settled, heavy, hard to tip over.
 
 | File (`brand/logo/`) | Use |
 |---|---|
-| `lastro-logo.svg`, `lastro-logo-dark.svg` | symbol + name, top bar and README |
-| `lastro-symbol.svg`, `lastro-symbol-dark.svg` | symbol alone, from 16 px up |
+| `lastro-logo.svg`, `lastro-logo-dark.svg` | the logotype: the symbol is the L of **Lastro**, read as one word. Use it everywhere the name fits |
+| `lastro-symbol.svg`, `lastro-symbol-dark.svg` | symbol alone, only where the name does not fit (from 16 px up) |
 | `*-mono.svg` | one colour, follows `currentColor` |
 | `favicon.svg` | paper tile, reads on light and dark tabs |
 
-- The name is always lowercase: `lastro`. It is drawn as outlines, so it never depends on a font.
+- The logotype is the symbol followed by `astro`, never the symbol next to the full name.
+  The symbol is as tall as the `t`, sits on the same baseline, and the `a` tucks into the bevel
+  of the ingot at the font's own letter spacing. `astro` is drawn as outlines, so it never depends on a font.
+- Smallest logotype: 20 px tall. Below that, the symbol alone.
 - Clear space around the logo: the width of the stem on every side.
 - Do not recolour the foot with an alert colour, add a shadow or glow, or put the logo inside a box.
 
