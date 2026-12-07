@@ -179,8 +179,8 @@ def _jsonl(path: Path, items: list[dict[str, Any]], extra_lines: tuple[str, ...]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def build_round(root: Path, broken_lines: bool = False) -> Round:
-    for relpath, text in FILES.items():
+def build_round(root: Path, broken_lines: bool = False, extra_files: dict[str, str] | None = None) -> Round:
+    for relpath, text in {**FILES, **(extra_files or {})}.items():
         path = root / relpath
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
@@ -693,6 +693,144 @@ def test_the_made_up_notebook_for_the_measurement_loads_whole(tmp_path):
     assert vault["nodes"]["Source"] == 80 and vault["links"]["MENTIONED_IN"] == 120
     [row] = gq.run(paths["vault"], "coverage", today=TODAY)
     assert (row["sources"], row["missing_cards"], row["missing_mentions"]) == (80, 0, 0)
+
+
+# --- the unified claims of `lastro pairs` (load-graph --claims, --truncated) -------------------------
+
+LONGA = "# Longa\n\nToda entrega de relatório passa pela revisão do dono\nantes de sair, sem exceção.\n"
+
+
+def _reading(r: Round, short: str, suffix: str, quote: str, lines: tuple[int, int], platform: str) -> None:
+    sid = r.sid(suffix)
+    claim = {"kind": "claim", "pack": f"T1-{platform}-01", "source": sid, "line_start": lines[0], "line_end": lines[1],
+             "quote": quote, "statement": quote, "category": "rule", "authority": "agent_note", "status": "in_force",
+             "notebook": "norte", "confidence": "high"}
+    assert validate(claim, "claim") == []
+    r.ids[short] = claim_id(sid, quote)
+    r.claims.append({"claim": claim, "claim_id": r.ids[short], "line_fix": None, "platform": platform, "pack": claim["pack"]})
+
+
+def build_unified_round(root: Path) -> Round:
+    """The round above, plus one sentence read by three platforms in three cuts and one memory-index line,
+    unified by the real `lastro pairs` code, with a pair and an item on absorbed ids and a seal item."""
+    from lastro.pairs.claims import unify, write_jsonl
+
+    r = build_round(root, extra_files={"area/caderno-norte/longa.md": LONGA})
+    _reading(r, "U1", "caderno-norte/longa.md", "Toda entrega de relatório passa pela revisão do dono antes de sair, sem exceção.", (3, 4), "claude")
+    _reading(r, "U2", "caderno-norte/longa.md", "Toda entrega de relatório passa pela revisão do dono", (3, 3), "codex")
+    _reading(r, "U3", "caderno-norte/longa.md", "antes de sair, sem exceção.", (4, 4), "antigravity")
+    _reading(r, "IDX", "memoria/MEMORY.md", "regra do fórum", (3, 3), "claude")
+    r.card("caderno-norte/longa.md", "law", 1, "Ficha de longa.md: uma regra de entrega.")
+    _jsonl(r.ver / "verified-claims.jsonl", r.claims)
+    _jsonl(r.ver / "cards.jsonl", r.cards)
+    unified, held, stats = unify(r.claims, list(r.records.values()), ["norte", "global"])
+    assert stats["joined_ids"] == 2  # U2 and U3 joined U1
+    r.unified = r.root / "rodada" / "fila" / "claims.jsonl"
+    r.unified.parent.mkdir(parents=True, exist_ok=True)
+    write_jsonl(r.unified, unified)
+    with open(r.unified, "a", encoding="utf-8") as handle:
+        handle.write('{"claim_id": "c-quebrado"\n')
+    pairs = [json.loads(line) for line in r.pairs.read_text(encoding="utf-8").splitlines()]
+    pairs += [_pair("U3", "B2", "conflicts", None, r.ids)]  # no copy pair for IDX: truncated.jsonl alone joins it
+    _jsonl(r.pairs, pairs)
+    seal_source = r.sid("memoria/nota-forum.md")
+    seal = {"kind": "resolution", "id": "r-selo", "pair": f"seal:{seal_source}:4", "a": r.ids["C_rev"], "b": r.ids["C_rev"],
+            "notebook": "norte", "resolution_kind": "superseded_cited", "priority": "important",
+            "proposal": "Marque o texto como revogado.", "winner": None, "rule_applied": "revoked_or_superseded_by_owner",
+            "status": "open"}
+    absorbed = _resolution("r-u", "U2", "B2", "conflict", "important", None, "owner_decides", r.ids)
+    assert validate(seal, "resolution") == [] and validate(absorbed, "resolution") == []
+    resolutions = [json.loads(line) for line in r.resolutions.read_text(encoding="utf-8").splitlines()]
+    _jsonl(r.resolutions, resolutions + [absorbed, seal])
+    r.truncated = r.root / "rodada" / "fila" / "truncated.jsonl"
+    _jsonl(r.truncated, [{"kind": "truncated_mention", "pair": pair_id(r.ids["IDX"], r.ids["C_seal"]),
+                          "index_claim": r.ids["IDX"], "note_claim": r.ids["C_seal"], "index_path": "mem-claude/MEMORY.md",
+                          "index_lines": [3, 3], "note_path": "mem-claude/nota-forum.md", "note_lines": [6, 6]}])
+    return r
+
+
+def load_unified(r: Round) -> dict[str, Any]:
+    return load_mod.run(r.workspace, r.inv, r.ver, r.out, r.pairs, r.resolutions, TODAY, claims=r.unified, truncated=r.truncated)
+
+
+@pytest.fixture(scope="module")
+def unified(tmp_path_factory: pytest.TempPathFactory) -> tuple[Round, dict[str, Any]]:
+    r = build_unified_round(tmp_path_factory.mktemp("unified"))
+    return r, load_unified(r)
+
+
+def _read(r: Round, query: str, **params: Any) -> list[dict[str, Any]]:
+    from lastro.graphload.vault import open_read
+
+    with open_read(norte(r)) as s:
+        return s.read(query, params)
+
+
+def test_a_unified_claim_is_one_node_with_a_mention_for_every_reading_it_absorbed(unified):
+    r, report = unified
+    assert report["ok"] and report["claims_from"] == "unified" and report["absorbed_ids"] == 2
+    assert report["inputs"]["counts"]["claims.jsonl"]["skipped:not_json"] == 1
+    node = node_of(r, "U1")
+    assert node == node_of(r, "U3")  # U2 starts on U1's line: one spot, kept with the longer quote (r-u checks U2)
+    rows = _read(r, "MATCH (c:Rule {name: $n})-[m:MENTIONED_IN]->(s:Source) RETURN s.path AS p, m.line_start AS a, "
+                    "m.line_end AS b, m.copy_state AS st, c.extracted_by AS by ORDER BY a", n=node)
+    assert [(x["p"], x["a"], x["b"], x["st"]) for x in rows] == [("norte/longa.md", 3, 4, "current"), ("norte/longa.md", 4, 4, "current")]
+    assert rows[0]["by"] == "antigravity:gemini-4-hydrogen-low,claude:claude-haiku-5-5,codex:gpt-6-luna"
+    assert report["vaults"]["norte"]["nodes"]["Rule"] == 9  # the eight of the raw round, plus the new sentence
+    [row] = q(r, "coverage")
+    assert (row["missing_cards"], row["missing_mentions"], row["claims"]) == (0, 0, 13)
+
+
+def test_absorbed_ids_resolve_to_the_node_in_pairs_and_in_the_queue(unified):
+    r, _ = unified
+    node, b2 = node_of(r, "U1"), node_of(r, "B2")
+    conflicts = _read(r, "MATCH (a)-[:CONFLICTS_WITH]->(b) RETURN a.name AS a, b.name AS b")
+    assert {"a": node, "b": b2} in conflicts or {"a": b2, "b": node} in conflicts
+    about = _read(r, "MATCH (q:Resolution {name: 'r-u'})-[:ABOUT]->(x) RETURN x.name AS n ORDER BY n")
+    assert sorted(x["n"] for x in about) == sorted([node, b2])
+    assert [row["item"] for row in q(r, "decision-queue") if row["item"] == "r-u"] == ["r-u"]
+
+
+def test_a_memory_index_line_is_a_truncated_mention_of_its_note(unified):
+    r, _ = unified
+    seal = node_of(r, "C_seal")
+    assert node_of(r, "IDX") == seal  # no node of its own: it joins the note it sums up
+    rows = _read(r, "MATCH (c:Rule {name: $n})-[m:MENTIONED_IN]->(s:Source) RETURN s.path AS p, m.copy_state AS st, "
+                    "s.read_mode AS mode ORDER BY p", n=seal)
+    assert [(x["p"], x["st"], x["mode"]) for x in rows] == [
+        ("mem-claude/MEMORY.md", "truncated", "always"), ("mem-claude/nota-forum.md", "current", "on_task"),
+    ]
+    props = _read(r, "MATCH (c:Rule {name: $n}) RETURN c.quote AS q", n=seal)
+    assert props[0]["q"].startswith("✅ Regra")  # the note's text, not the summary line
+
+
+def test_a_seal_item_has_one_about(unified):
+    r, _ = unified
+    about = _read(r, "MATCH (q:Resolution {name: 'r-selo'})-[:ABOUT]->(x) RETURN x.name AS n, q.title AS t")
+    assert [x["n"] for x in about] == [node_of(r, "C_rev")] and about[0]["t"] == node_of(r, "C_rev")
+    [row] = [row for row in q(r, "decision-queue") if row["item"] == "r-selo"]
+    assert row["about"] == [node_of(r, "C_rev")] and row["winner"] is None
+
+
+def test_loading_the_unified_claims_twice_changes_nothing(unified):
+    r, first = unified
+    before = note_hashes(norte(r))
+    second = load_unified(r)
+    assert second["ok"]
+    assert second["vaults"]["norte"]["nodes"] == first["vaults"]["norte"]["nodes"]
+    assert second["vaults"]["norte"]["links"] == first["vaults"]["norte"]["links"]
+    assert second["vaults"]["norte"]["notes"]["names_kept"] == 13
+    assert note_hashes(norte(r)) == before
+
+
+def test_the_command_line_takes_claims_and_truncated(tmp_path, capsys):
+    r = build_unified_round(tmp_path)
+    code = main(["load-graph", "--workspace", str(r.workspace), "--inventory", str(r.inv), "--verified", str(r.ver),
+                 "--claims", str(r.unified), "--truncated", str(r.truncated), "--pairs", str(r.pairs),
+                 "--resolutions", str(r.resolutions), "--out", str(r.out), "--today", TODAY, "--json"])
+    assert code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["claims_from"] == "unified" and report["vaults"]["norte"]["notes"]["truncated_mentions"] == 1
 
 
 # --- pure parts --------------------------------------------------------------------------------------

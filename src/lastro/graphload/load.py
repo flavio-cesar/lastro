@@ -1,10 +1,14 @@
 """Load a round into the notebook vaults: one vault per notebook, one transaction per vault.
 
     python -m lastro load-graph --workspace workspace.yaml --inventory DIR --verified DIR \\
-        [--pairs pairs.jsonl] [--resolutions resolutions.jsonl] --out DIR [--today YYYY-MM-DD]
+        [--claims claims.jsonl] [--pairs pairs.jsonl] [--resolutions resolutions.jsonl] \\
+        [--truncated truncated.jsonl] --out DIR [--today YYYY-MM-DD]
 
 `--inventory` holds inventory.jsonl and boot-chain.json (B1); `--verified`
-holds verified-claims.jsonl and cards.jsonl (B2a). Every notebook of the
+holds verified-claims.jsonl and cards.jsonl (B2a). `--claims` takes the
+unified claims of `lastro pairs` instead of the raw readings (one node per
+unified claim; the ids it absorbed resolve to it in pairs and resolutions);
+`--truncated` marks the memory-index lines `lastro resolve` found. Every notebook of the
 workspace that names a `vault` gets one; a folder that does not exist yet is
 created as an empty vault (`init_vault`), any other folder must pass
 `require_vault`. Writes to `--out`:
@@ -111,8 +115,14 @@ def run(
     resolutions: str | Path | None = None,
     today: str | None = None,
     models: dict[str, str] | None = None,
+    claims: str | Path | None = None,
+    truncated: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Load a round into every vault of the workspace. Returns the report (also written to --out)."""
+    """Load a round into every vault of the workspace. Returns the report (also written to --out).
+
+    `claims`: the unified claims of `lastro pairs` (claims.jsonl), placed instead of the raw readings.
+    `truncated`: the memory-index lines of `lastro resolve` (truncated.jsonl), marked `copy_state: truncated`.
+    """
     started = time.perf_counter()
     ws = load_workspace(workspace)
     vaults = {entry.name: entry.vault for entry in ws.all_notebooks() if entry.vault is not None}
@@ -129,13 +139,14 @@ def run(
     inventory_dir, verified_dir = Path(inventory_dir), Path(verified_dir)
     data = inputs_mod.read(
         inventory_dir / "inventory.jsonl", inventory_dir / "boot-chain.json",
-        verified_dir / "verified-claims.jsonl", verified_dir / "cards.jsonl", pairs, resolutions,
+        verified_dir / "verified-claims.jsonl", verified_dir / "cards.jsonl", pairs, resolutions, claims, truncated,
     )
     today = today or date.today().isoformat()
     models = reader_models(models)
     routed, queue = plan_mod.route(data.claims, data.sources, vaults)
     report: dict[str, Any] = {
         "version": 1, "today": today, "workspace": ws.source.as_posix(), "reader_models": models,
+        "claims_from": "unified" if claims is not None else "verified", "absorbed_ids": len(data.merged),
         "inputs": data.summary(), "routing_queue": len(queue), "vaults": {},
     }
     for notebook in sorted(vaults):

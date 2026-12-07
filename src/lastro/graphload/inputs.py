@@ -6,6 +6,9 @@
     cards.jsonl            {"card": {...}, "platform", "pack"} (B2a)
     pairs.jsonl            `pair` records, optional (pair step)
     resolutions.jsonl      `resolution` records, optional (pair step)
+    claims.jsonl           unified claims of `lastro pairs`, optional: readings of one statement by
+                           several platforms already joined, with the ids each absorbed (`merged_ids`)
+    truncated.jsonl        lines of an agent's memory index that sum up a note, optional (`lastro resolve`)
 
 A record that breaks the contract is skipped, counted and explained in
 `Inputs.skipped` (file, line, reason, detail); the load goes on with the rest.
@@ -29,6 +32,7 @@ from typing import Any, Iterator
 from lastro.schema.contracts import PLATFORMS, validate
 
 CLAIM_ID_RE = re.compile(r"^c-[0-9a-f]{12}$")
+OUT_OF_FORCE = ("revoked", "superseded", "suspended")
 CHAIN_MODES = ("always", "on_task", "on_demand")
 AGENT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 SKIPPED_KEPT = 200  # explained one by one; beyond this only counted
@@ -48,6 +52,8 @@ class Inputs:
     resolutions: list[dict[str, Any]] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
     counts: dict[str, Counter[str]] = field(default_factory=dict)
+    merged: dict[str, str] = field(default_factory=dict)  # claim id absorbed by a unified claim -> its id
+    truncated: list[tuple[str, str | None]] = field(default_factory=list)  # (memory index claim, note claim)
 
     def skip(self, file: str, line: int | None, reason: str, detail: str) -> None:
         self.counts.setdefault(file, Counter())["skipped"] += 1
@@ -200,6 +206,101 @@ def _read_claims(path: Path, inputs: Inputs) -> None:
     inputs.count(name, "kept", len(inputs.claims))
 
 
+def _read_unified(path: Path, inputs: Inputs) -> None:
+    """claims.jsonl of `lastro pairs`: one entry per unified claim and platform, in place of the readings.
+
+    Each entry carries `merged_ids` (the claim ids it absorbed) and `mentions`:
+    the source and lines of every reading it absorbed, taken from the verified
+    readings already read (or its own source and lines when none is there).
+    """
+    name = path.name
+    readings: dict[str, list[dict[str, Any]]] = {}
+    for entry in inputs.claims:
+        readings.setdefault(entry["claim_id"], []).append(entry)
+    owner: dict[str, str] = {}
+    entries: list[dict[str, Any]] = []
+    for number, item, problem in _lines(path):
+        inputs.count(name, "lines")
+        if problem:
+            inputs.skip(name, number, "not_json", problem)
+            continue
+        if not isinstance(item, dict) or not isinstance(item.get("claim"), dict):
+            inputs.skip(name, number, "invalid_entry", "a unified claim is {\"claim_id\", \"claim\": {...}, \"platforms\", \"merged_ids\", ...}")
+            continue
+        problems = validate(item["claim"], "claim")
+        cid = item.get("claim_id")
+        if not isinstance(cid, str) or not CLAIM_ID_RE.match(cid):
+            problems.append("claim_id must be c- followed by 12 hex digits")
+        platforms = item.get("platforms")
+        if not isinstance(platforms, list) or not platforms or any(p not in PLATFORMS for p in platforms):
+            problems.append(f"platforms must be a non-empty list of {', '.join(PLATFORMS)}")
+        merged = item.get("merged_ids", [])
+        if not isinstance(merged, list) or any(not isinstance(m, str) or not CLAIM_ID_RE.match(m) for m in merged):
+            problems.append("merged_ids must be a list of claim ids")
+        fix = _check_line_fix(item.get("line_fix"))
+        if fix:
+            problems.append(fix)
+        if problems:
+            inputs.skip(name, number, "invalid_record", "; ".join(problems))
+            continue
+        claim = item["claim"]
+        source = inputs.sources.get(claim["source"])
+        if source is None or source.get("excluded"):
+            reason = "source_unknown" if source is None else "source_excluded"
+            inputs.skip(name, number, reason, f"{claim['source']} is {'not in the inventory' if source is None else 'excluded'}")
+            continue
+        ids = [cid] + [m for m in merged if m != cid]
+        taken = [i for i in ids if i in owner]
+        if taken:
+            inputs.skip(name, number, "repeated", f"{', '.join(taken)} already belongs to {owner[taken[0]]}")
+            continue
+        found: dict[tuple[str, int], dict[str, Any]] = {}
+        for rid in ids:
+            for reading in readings.get(rid, []):
+                rc = reading["claim"]
+                first, last = reading["line_fix"] or (rc["line_start"], rc["line_end"])
+                spot = found.setdefault((rc["source"], first), {"source": rc["source"], "line_start": first, "line_end": last,
+                                                                "quote": rc["quote"], "marked": False})
+                spot["marked"] = spot["marked"] or rc["status"] in OUT_OF_FORCE
+        if not found:
+            first, last = item.get("line_fix") or (claim["line_start"], claim["line_end"])
+            found[(claim["source"], first)] = {"source": claim["source"], "line_start": first, "line_end": last,
+                                               "quote": claim["quote"], "marked": claim["status"] in OUT_OF_FORCE}
+        mentions = [found[key] for key in sorted(found)]
+        for i in ids:
+            owner[i] = cid
+        for m in ids[1:]:
+            inputs.merged[m] = cid
+        for platform in sorted(set(platforms), key=PLATFORMS.index):
+            entries.append({"claim": claim, "claim_id": cid, "line_fix": item.get("line_fix"), "platform": platform,
+                            "pack": None, "merged_ids": ids[1:], "mentions": mentions})
+    inputs.claims = sorted(entries, key=lambda e: (e["claim_id"], PLATFORMS.index(e["platform"])))
+    inputs.count(name, "kept", len({e["claim_id"] for e in entries}))
+    inputs.count(name, "absorbed_ids", len(inputs.merged))
+
+
+def _read_truncated(path: Path, inputs: Inputs) -> None:
+    """truncated.jsonl of `lastro resolve`: a line of an agent's memory index that sums up a note."""
+    name = path.name
+    known = {entry["claim_id"] for entry in inputs.claims}
+    for number, record, problem in _lines(path):
+        inputs.count(name, "lines")
+        if problem:
+            inputs.skip(name, number, "not_json", problem)
+            continue
+        if not isinstance(record, dict) or record.get("kind") != "truncated_mention" or not isinstance(record.get("index_claim"), str):
+            inputs.skip(name, number, "invalid_record", "a truncated mention is {\"kind\": \"truncated_mention\", \"index_claim\", \"note_claim\", ...}")
+            continue
+        index = inputs.merged.get(record["index_claim"], record["index_claim"])
+        note = record.get("note_claim")
+        note = inputs.merged.get(note, note) if isinstance(note, str) else None
+        if index not in known:
+            inputs.skip(name, number, "claim_unknown", f"{record['index_claim']} is not a claim of this load")
+            continue
+        inputs.truncated.append((index, note if note in known else None))
+        inputs.count(name, "kept")
+
+
 def _read_cards(path: Path, inputs: Inputs) -> None:
     name = path.name
     found: dict[str, dict[str, Any]] = {}
@@ -230,7 +331,7 @@ def _read_cards(path: Path, inputs: Inputs) -> None:
 
 def _read_records(path: Path, kind: str, inputs: Inputs) -> list[dict[str, Any]]:
     name = path.name
-    known = {entry["claim_id"] for entry in inputs.claims}
+    known = {entry["claim_id"] for entry in inputs.claims} | set(inputs.merged)  # an absorbed id still names its claim
     found: dict[str, dict[str, Any]] = {}
     for number, record, problem in _lines(path):
         inputs.count(name, "lines")
@@ -259,13 +360,23 @@ def read(
     cards: str | Path,
     pairs: str | Path | None = None,
     resolutions: str | Path | None = None,
+    unified: str | Path | None = None,
+    truncated: str | Path | None = None,
 ) -> Inputs:
-    """Read and check every input file of a load."""
+    """Read and check every input file of a load.
+
+    With `unified` (claims.jsonl of `lastro pairs`) the load places the unified
+    claims, and the verified readings only give the lines of what each absorbed.
+    """
     inputs = Inputs()
     _read_inventory(Path(inventory), inputs)
     _read_chains(Path(boot_chain), inputs)
     _read_claims(Path(claims), inputs)
+    if unified is not None:
+        _read_unified(Path(unified), inputs)
     _read_cards(Path(cards), inputs)
+    if truncated is not None:
+        _read_truncated(Path(truncated), inputs)
     if pairs is not None:
         inputs.pairs = _read_records(Path(pairs), "pair", inputs)
     if resolutions is not None:

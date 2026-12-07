@@ -42,6 +42,15 @@ Copy state of a mention
     elsewhere, or by a pair): that copy did not get the change. `current`
     otherwise, including the line that records the revocation itself. A
     State keeps its mentions current: an older state is history.
+    `truncated` for a line of an agent's memory index (`truncated.jsonl`):
+    it only sums up a note, and joins that note's node.
+
+Unified claims (`load-graph --claims`)
+    With the claims.jsonl of `lastro pairs`, each unified claim is one
+    entry per platform that read it, with one MENTIONED_IN per source and
+    first line of every reading it absorbed, and every id in its
+    `merged_ids` resolves to its node: in pairs, in copies and in the queue.
+    A queue item about one claim (a stale seal, `a == b`) gets one ABOUT.
 
 Sources and the rest
     A vault holds every source of its notebook that is not excluded, every
@@ -248,6 +257,7 @@ class _Group:
     rep: dict[str, Any] = field(default_factory=dict)
     date: str | None = None
     winner: bool = False
+    index: bool = False  # read in an agent's memory index: its mentions are truncated
 
     @property
     def min_id(self) -> str:
@@ -352,11 +362,16 @@ def plan_vault(
         group.category, group.rep = _representative(group.entries)
         group.date = _group_date(group.rep, group.entries)
         groups[key] = group
-    group_of = {e["claim_id"]: key for key, g in groups.items() for e in g.entries}
+    group_of: dict[str, str] = {}  # claim id (or an id a unified claim absorbed) -> group
+    for key, g in groups.items():
+        for e in g.entries:
+            group_of[e["claim_id"]] = key
+            for absorbed in e.get("merged_ids", ()):
+                group_of[absorbed] = key
     plan.notes["claims_routed"] = len(routed)
     plan.notes["quotes"] = len(groups)
 
-    # 2. copies judged by a pair fuse their groups
+    # 2. copies judged by a pair fuse their groups; a line of a memory index joins the note it sums up
     union = _Union(groups)
     for pair in inputs.pairs:
         if pair["verdict"] != "copy" or pair["a"] not in group_of or pair["b"] not in group_of:
@@ -367,6 +382,13 @@ def plan_vault(
             plan.notes["copies_fused"] += 1
         if pair["winner"]:
             groups[group_of[pair[pair["winner"]]]].winner = True
+    for index, note in inputs.truncated:
+        if index not in group_of:
+            continue
+        groups[group_of[index]].index = True
+        plan.notes["truncated_mentions"] += 1
+        if note in group_of and group_of[note] != group_of[index]:
+            union.union(group_of[index], group_of[note])
     components: dict[str, list[_Group]] = defaultdict(list)
     for key in sorted(groups):
         components[union.find(key)].append(groups[key])
@@ -381,8 +403,8 @@ def plan_vault(
     nodes: list[dict[str, Any]] = []  # one per component: label, name, canonical, groups, props
     for root in sorted(components):
         comp = components[root]
-        best = max((g.winner, g.date or "", len(g.entries)) for g in comp)
-        canonical = min((g for g in comp if (g.winner, g.date or "", len(g.entries)) == best), key=lambda g: g.min_id)
+        best = max((not g.index, g.winner, g.date or "", len(g.entries)) for g in comp)
+        canonical = min((g for g in comp if (not g.index, g.winner, g.date or "", len(g.entries)) == best), key=lambda g: g.min_id)
         rep = canonical.rep
         label, name = existing_by_quote.get(canonical.key, (None, None))
         if label is None:
@@ -401,6 +423,8 @@ def plan_vault(
         for group in comp:
             for entry in group.entries:
                 plan.claim_node[entry["claim_id"]] = (label, name)
+                for absorbed in entry.get("merged_ids", ()):
+                    plan.claim_node[absorbed] = (label, name)
             if group is not canonical and group.key in existing_by_quote and existing_by_quote[group.key] != (label, name):
                 # an earlier load made a node of this copy: it stops holding, and stays
                 old_label, old_name = existing_by_quote[group.key]
@@ -491,9 +515,10 @@ def plan_vault(
             plan.notes["pairs_conflicts"] += 1
 
     # 6. mentions. A copy is stale when it is an older wording (copy pair), or when it still
-    #    reads as in force while the claim is out of force (revoked, replaced) elsewhere.
+    #    reads as in force while the claim is out of force (revoked, replaced) elsewhere. A
+    #    unified claim (`lastro pairs`) brings the source and lines of every reading it absorbed.
+    #    A line of an agent's memory index only sums up a note: its mention is truncated.
     mentions: dict[tuple[str, str], list[str]] = defaultdict(list)  # node -> sources mentioned
-    mention_count: Counter[tuple[str, str]] = Counter()  # node -> MENTIONED_IN links (a file may mention it twice)
     for node in nodes:
         canonical, label, name = node["canonical"], node["label"], node["name"]
         out_of_force = label != "State" and node["props"]["status"] in ("superseded", "archived")
@@ -509,29 +534,37 @@ def plan_vault(
             for cid in sorted(readings):
                 entry = readings[cid][0]
                 claim = entry["claim"]
-                marked = any(e["claim"]["status"] in OUT_OF_FORCE for e in readings[cid])
-                state = "stale" if older or (out_of_force and not marked) else "current"
-                first, last = entry["line_fix"] or (claim["line_start"], claim["line_end"])
-                for target in reach(claim["source"]):
-                    if (name, target, first) in rows:
-                        continue
-                    plan.link(
-                        "MENTIONED_IN", label, name, "Source", target,
-                        {"line_start": first, "line_end": last, "quote": clean_quote(claim["quote"]), "copy_state": state},
-                        key=("line_start",),
-                    )
-                    mention_count[(label, name)] += 1
-                    if target not in mentions[(label, name)]:
-                        mentions[(label, name)].append(target)
-                    plan.notes["mentions_stale" if state == "stale" else "mentions_current"] += 1
+                spots = entry.get("mentions")
+                if not spots:
+                    first, last = entry["line_fix"] or (claim["line_start"], claim["line_end"])
+                    spots = [{"source": claim["source"], "line_start": first, "line_end": last, "quote": claim["quote"],
+                              "marked": any(e["claim"]["status"] in OUT_OF_FORCE for e in readings[cid])}]
+                for spot in spots:
+                    if group.index:
+                        state = "truncated"
+                    else:
+                        state = "stale" if older or (out_of_force and not spot["marked"]) else "current"
+                    first = spot["line_start"]
+                    for target in reach(spot["source"]):
+                        if (name, target, first) in rows:
+                            continue
+                        plan.link(
+                            "MENTIONED_IN", label, name, "Source", target,
+                            {"line_start": first, "line_end": spot["line_end"], "quote": clean_quote(spot["quote"]),
+                             "copy_state": state},
+                            key=("line_start",),
+                        )
+                        if target not in mentions[(label, name)]:
+                            mentions[(label, name)].append(target)
+                        plan.notes[f"mentions_{state}"] += 1
 
-    # 7. weight, read mode, scope, and the nodes themselves
+    # 7. weight, read mode, scope, and the nodes themselves (citations count the files that mention it)
     for node in nodes:
         label, name, props = node["label"], node["name"], node["props"]
         mentioned = mentions[(label, name)]
         modes = [sources[s]["read_mode"] for s in mentioned]
         weight = weights.compute(
-            LABEL_CATEGORY[label], [sources[s]["file_kind"] for s in mentioned], modes, mention_count[(label, name)],
+            LABEL_CATEGORY[label], [sources[s]["file_kind"] for s in mentioned], modes, len(mentioned),
             props["authority"], props[DATE_FIELD[label]], today,
         )
         props["weight"], props["weight_why"] = weight.value, weight.why
