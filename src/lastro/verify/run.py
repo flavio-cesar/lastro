@@ -13,6 +13,7 @@ folder:
     cards.jsonl            per valid card: {"card": {...}, "platform": "...", "pack": "..."}
     ledger.csv             the reading ledger
     retry.json             per platform, the sources to read again
+    retry-parts.json       per platform, per split source in retry.json, the parts to read again
     marks-uncovered.json   decision marks with no verified claim in their section (needs profiles)
     verify-summary.json    counts per platform and per pack
 
@@ -41,7 +42,7 @@ from typing import Any
 from lastro.schema.contracts import PLATFORMS, claim_id
 from lastro.schema.profile import Profile
 from lastro.verify import VerifyError
-from lastro.verify.ledger import PackResult, build_ledger, load_inventory, load_manifests, retry_list, write_ledger
+from lastro.verify.ledger import PackResult, build_ledger, load_inventory, load_manifests, retry_list, retry_parts, write_ledger
 from lastro.verify.marks import load_profiles, mark_sets, uncovered
 from lastro.verify.outputs import OutputFiles, candidate_paths, locate_output, read_output
 from lastro.verify.quotes import SourceText, check_quote
@@ -212,7 +213,7 @@ def verify(
     out_dir: str | Path,
     profile_paths: list[str | Path] | None = None,
 ) -> dict[str, Any]:
-    """Check a round and write the seven files to `out_dir`. Returns the summary."""
+    """Check a round and write its files to `out_dir`. Returns the summary."""
     inventory_path = Path(inventory_path)
     inventory = load_inventory(inventory_path)
     manifests = load_manifests(packs_dir)
@@ -315,5 +316,6 @@ def verify(
     _write_jsonl(out / "cards.jsonl", cards_out)
     write_ledger(rows, out / "ledger.csv")
     _write_json(out / "retry.json", retry)
+    _write_json(out / "retry-parts.json", retry_parts(rows))
     _write_json(out / "verify-summary.json", summary)
     return summary
