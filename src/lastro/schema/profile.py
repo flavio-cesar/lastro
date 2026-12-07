@@ -37,6 +37,11 @@ memories:
     global: {name: global, profile: profiles/global.lastro.yaml, vault: vaults/global}
     agent_memory:
       - {agent: claude, kind: claude-memory, path: ~/.claude/projects/x/memory}
+    reader:                          # who is who, for the reader header
+      owner: Ana
+      owner_aliases: Ana, the owner
+      agents: Claude Code, Codex, Antigravity
+      notebooks: "work (the day job), global (holds everywhere)"
 
 YAML needs PyYAML (`pip install lastro[audit]`). A file written as JSON is
 valid YAML and loads without it.
@@ -247,6 +252,8 @@ class Workspace:
     global_notebook: NotebookEntry | None
     agent_memory: tuple[AgentMemory, ...]
     source: Path
+    # Who is who, for the reader header: owner, owner_aliases, agents, notebooks.
+    reader_context: dict[str, str] = field(default_factory=dict)
 
     def all_notebooks(self) -> tuple[NotebookEntry, ...]:
         return self.notebooks + ((self.global_notebook,) if self.global_notebook else ())
@@ -304,4 +311,8 @@ def load_workspace(path: str | Path) -> Workspace:
         ))
     if len({m.name for m in memories}) != len(memories):
         raise ProfileError(f"{where}: an agent_memory name repeats")
-    return Workspace(notebooks=notebooks, global_notebook=global_nb, agent_memory=tuple(memories), source=path)
+    reader = data.get("reader", {}) or {}
+    if not isinstance(reader, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in reader.items()):
+        raise ProfileError(f"{where}: reader must map names to texts (owner, owner_aliases, agents, notebooks)")
+    return Workspace(notebooks=notebooks, global_notebook=global_nb, agent_memory=tuple(memories), source=path,
+                     reader_context=dict(reader))
