@@ -659,6 +659,8 @@ def cmd_audit(args: argparse.Namespace) -> int:
         return 1
     seconds = time.monotonic() - started
     print(f"{len(packs)} packs in {seconds:.1f} s; " + ("dry run, nothing written" if args.dry_run else f"written to {out}"))
+    return 0
+
 
 def cmd_pairs(args: argparse.Namespace) -> int:
     from lastro.pairs import PairsError
@@ -679,6 +681,8 @@ def cmd_pairs(args: argparse.Namespace) -> int:
     print(f"candidates: {found['candidates']} ({found['copies']} copies with no model, {found['to_judge']} to judge, "
           f"{found['dropped_by_cap']} dropped by the cap)")
     print("  by reason:   " + ", ".join(f"{k} {v}" for k, v in found["by_reason"].items()))
+    print(f"  joined:      {claims['joined_ids']} readings with another cut of the same statement")
+    print(f"stale seals: {summary['seals']['stale_seals']} (claims out of force whose text still reads as a rule)")
     print(f"written to {args.out}")
     return 0
 
@@ -689,7 +693,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
     try:
         summary = run_judge(args.candidates, args.level, args.out, dry_run=args.dry_run, batch_size=args.batch_size,
-                            escalate=not args.no_escalate, timeout=args.timeout)
+                            escalate=not args.no_escalate, timeout=args.timeout, reuse=args.reuse)
     except PairsError as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -697,7 +701,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
         return 0
     if summary["dry_run"]:
         print(f"dry run, nothing called: {summary['pairs']} pairs to judge in {summary['runs']} runs of {summary['model']} "
-              f"({summary['copies_without_model']} copies need no model)")
+              f"({summary['copies_without_model']} copies need no model, {summary['reused']} verdicts reused)")
         print(f"  request tokens {summary['request_tokens']:,}; estimated input {summary['estimated_input_tokens']:,}, "
               f"output {summary['estimated_output_tokens']:,} ({summary['how_estimated']})")
         if summary.get("medium_after"):
@@ -719,7 +723,7 @@ def cmd_resolve(args: argparse.Namespace) -> int:
     from lastro.pairs.queue import run_resolve
 
     try:
-        summary = run_resolve(args.pairs, args.claims, args.out, args.lang)
+        summary = run_resolve(args.pairs, args.claims, args.out, args.lang, args.seals)
     except PairsError as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -729,6 +733,7 @@ def cmd_resolve(args: argparse.Namespace) -> int:
     print("  by rule:   " + ", ".join(f"{k} {v}" for k, v in summary["by_rule"].items()))
     print("  by kind:   " + ", ".join(f"{k} {v}" for k, v in summary["by_kind"].items()))
     print("  not queued: " + (", ".join(f"{k} {v}" for k, v in summary["not_queued"].items()) or "none"))
+    print(f"  {summary['from_seals']} items from stale seals; {summary['truncated_mentions']} truncated mentions of a memory index")
     for item in summary["blocking"]:
         print(f"  BLOCKING {item['id']} ({item['notebook']}): {item['proposal']}")
     print(f"written to {args.out}")
@@ -998,12 +1003,14 @@ def build_parser() -> argparse.ArgumentParser:
     judge.add_argument("--batch-size", type=int, default=40, help="pairs per request (default 40)")
     judge.add_argument("--no-escalate", action="store_true", help="with --level cheap: do not send anything up to the medium model")
     judge.add_argument("--timeout", type=float, default=1800.0, help="seconds per CLI run (default 1800)")
+    judge.add_argument("--reuse", metavar="FILE", help="an earlier pairs.jsonl: its verdicts stand for the pairs that stayed the same; only the others are asked")
 
     resolve = with_json(add("resolve", cmd_resolve, "turn the judged pairs into the decision queue: priority, the precedence rule and a proposal (nothing changes in any notebook)"))
     resolve.add_argument("--pairs", required=True, metavar="FILE", help="pairs.jsonl from `lastro judge`")
     resolve.add_argument("--claims", required=True, metavar="FILE", help="claims.jsonl from `lastro pairs`")
     resolve.add_argument("--out", required=True, metavar="DIR", help="where resolutions.jsonl and resolve-summary.json go")
     resolve.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the proposals (default en)")
+    resolve.add_argument("--seals", metavar="FILE", help="seals.jsonl from `lastro pairs` (default: the one next to --claims)")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),

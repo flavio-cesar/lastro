@@ -10,7 +10,11 @@ proposal's winner and goes to `rule_applied`:
     copy                            the same claim in two places (not a conflict)
     revoked_or_superseded_by_owner  the replacing claim (the judge's winner of a `supersedes`, or,
                                     in a `conflicts`, the only side with a `supersedes_hint`) has a
-                                    date and the owner's words, and is not older than the other
+                                    date and the owner's words, and is not older than the other;
+                                    or the judge's winner of a `supersedes` is in force and the
+                                    loser is already out of force (the notebook already records the
+                                    replacement: an old rule in the owner's words, already revoked,
+                                    never wins back through the rules below)
     owner_over_agent                the owner's words (owner_quote or owner_approved) win over an
                                     agent's note
     law_over_memory                 the hierarchy, every step of it (law > decision > state > memory
@@ -22,18 +26,44 @@ proposal's winner and goes to `rule_applied`:
     dated_over_undated              same level, one dated: it wins, marked for checking (kind undated)
     owner_decides                   anything left is a tie: the person decides
 
+Kind:
+
+    duplicate         every `copy` pair: no winner, can wait, approved in batch with the other copies
+    newer_memory      a newer memory in the owner's words wins over a higher claim: update it
+    stale_copy        a `supersedes` whose loser is in another file and says the same thing in an
+                      older version: same category, the winner in force, content words overlapping
+                      by at least STALE_COPY_MIN (Jaccard)
+    superseded_cited  any other replacement still written somewhere
+    undated / conflict
+
 Priority (plan 5.2), the first that applies:
 
     blocking   a live disagreement (a conflict, or a replacement whose loser still reads as in
                force) that touches a public or irreversible action (IRREVERSIBLE_TERMS, in the
                quote, the statement, the subject or the scope); or a conflict between two claims
                in force, both law or decision, both read always
-    important  a newer memory with the owner's words over a law; a replaced claim that is still
-               read always, or still reads as in force and is read on task; a stale copy in a file
-               read always; a live conflict where either side is read always or on task
-    can_wait   the rest: identical copies, undated notes, what no agent reads often
+    important  a newer memory with the owner's words over a law; a replaced claim (stale copy or
+               not) that is still read always, or still reads as in force and is read on task;
+               a live conflict where either side is read always or on task
+    can_wait   the rest: copies, undated notes, what no agent reads often
 
-`different_scope` and `unrelated` pairs are not decisions: they make no item.
+A replacement the notebook already writes down (`already_settled`: the judge's
+winner is in force, the loser already out of force and not read always) stays
+an item, so the conflict is still visible, but it can wait and its proposal
+says there is nothing to change: approve to close.
+
+Not items: `different_scope` and `unrelated` pairs (not decisions), and any pair
+with a side read in an agent memory index (`MEMORY.md`): each line there only
+sums up a note, so a `copy` of it is a truncated mention of the note, written to
+`truncated.jsonl` for the graph load (`copy_state: truncated`); other verdicts
+on such a line are counted and listed in the summary.
+
+Stale seals (`seals.jsonl`, see seals.py) become items too: kind
+`superseded_cited`, rule `revoked_or_superseded_by_owner` (the revocation holds;
+the text has to say so), `a` = `b` = the first claim out of force under that
+seal, one item per seal line. Important; blocking when the seal or the claim
+touches a public or irreversible action (plan 5.2: a rule that still reads as in
+force about such an action is a live conflict).
 """
 
 from __future__ import annotations
@@ -44,13 +74,14 @@ from pathlib import Path
 from typing import Any
 
 from lastro.pairs import PairsError
-from lastro.pairs.candidates import plain, quote_key
-from lastro.pairs.claims import LEVEL_RANK, claim_view, load_unified, read_jsonl, write_json, write_jsonl
-from lastro.schema.contracts import MAX_STATEMENT_CHARS, PRIORITIES, normalize_text, strip_markdown, validate
+from lastro.pairs.claims import LEVEL_RANK, OUT_OF_FORCE, claim_view, load_unified, read_jsonl, write_json, write_jsonl
+from lastro.pairs.text import content_words, jaccard, plain
+from lastro.schema.contracts import MAX_STATEMENT_CHARS, PRIORITIES, normalize_text, pair_id, strip_markdown, validate
 
 OWNER = ("owner_quote", "owner_approved")
 READS_IN_FORCE = ("in_force", "unknown")
 NOT_QUEUED = ("different_scope", "unrelated")
+STALE_COPY_MIN = 0.3
 
 # Public or irreversible actions, in Portuguese and English. Matched on the
 # text without accents and in lowercase, as whole words or word starts.
@@ -58,6 +89,9 @@ IRREVERSIBLE_TERMS: dict[str, tuple[str, ...]] = {
     "publish": (
         r"\bpublic(a|ar|am|ou|ado|ada|ados|adas|acao|acoes|o|os)\b", r"\bpublish\w*", r"\bpostar\b",
         r"\bpostage(m|ns)\b", r"\bpost(s|ed|ing)?\b", r"\btweet\w*", r"\bmake public\b",
+        # public channels: what is written there is seen by others and stays
+        r"\breddit\b", r"\bsubreddit\w*", r"\btwitter\b", r"\binstagram\b", r"\blinkedin\b", r"\btiktok\b",
+        r"\byoutube\b", r"\bfacebook\b", r"\bforum\w*",
     ),
     "git": (r"\bgit\b", r"\bpush\w*", r"\bcommit\w*", r"\bmerge\w*", r"\brebase\w*", r"\bdeploy\w*"),
     "message": (
@@ -111,17 +145,14 @@ def precedence(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> tu
     side = {"a": a, "b": b}
     verdict = pair["verdict"]
     if verdict == "copy":
-        if quote_key(a["quote"]) == quote_key(b["quote"]):
-            return "copy", None
-        if pair.get("winner"):
-            return "copy", pair["winner"]
-        if a.get("date") and b.get("date") and a["date"] != b["date"]:
-            return "copy", "a" if a["date"] > b["date"] else "b"
-        return "copy", None
-    # 1. a dated revocation or replacement with the owner's words
+        return "copy", None  # a copy is a duplicate, approved in batch: no winner
+    # 1. a dated revocation or replacement with the owner's words; or a replacement the notebook
+    #    already records: the judge's winner is in force and the loser is already out of force
     replacing = None
     if verdict == "supersedes":
         replacing = pair["winner"]
+        if side[replacing]["status"] in READS_IN_FORCE and side[_other(replacing)]["status"] in OUT_OF_FORCE:
+            return "revoked_or_superseded_by_owner", replacing
     else:
         hinted = [s for s in ("a", "b") if side[s].get("supersedes_hint")]
         replacing = hinted[0] if len(hinted) == 1 else None
@@ -153,15 +184,28 @@ def precedence(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> tu
     return "owner_decides", None
 
 
+def is_stale_copy(winner: dict[str, Any], loser: dict[str, Any]) -> bool:
+    """The loser says the same thing as the winner, in an older version, in another file."""
+    return (
+        winner["source"] != loser["source"] and winner["category"] == loser["category"]
+        and winner["status"] == "in_force"
+        and jaccard(content_words(f"{winner['statement']} {winner['quote']}"),
+                    content_words(f"{loser['statement']} {loser['quote']}")) >= STALE_COPY_MIN
+    )
+
+
 def kind_of(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], rule: str, winner: str | None) -> str:
     side = {"a": a, "b": b}
     if pair["verdict"] == "copy":
-        return "stale_copy" if winner else "duplicate"
+        return "duplicate"
     if winner:
         w, other = side[winner], side[_other(winner)]
         if (w["level"] == "memory" and LEVEL_RANK[other["level"]] > LEVEL_RANK["memory"]
                 and w["authority"] in OWNER and _newer(w, other)):
             return "newer_memory"
+    eff = winner or (pair.get("winner") if pair["verdict"] == "supersedes" else None)
+    if pair["verdict"] == "supersedes" and eff and is_stale_copy(side[eff], side[_other(eff)]):
+        return "stale_copy"
     if pair["verdict"] == "supersedes" or rule == "revoked_or_superseded_by_owner":
         return "superseded_cited"
     if rule == "dated_over_undated":
@@ -197,11 +241,9 @@ def priority_of(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], kind
     loser = {"a": b, "b": a}[eff] if eff else None
     if kind == "newer_memory":
         return "important"
-    if kind == "superseded_cited" and loser and (
+    if kind in ("superseded_cited", "stale_copy") and loser and (
         loser["read_mode"] == "always" or (loser["status"] in READS_IN_FORCE and loser["read_mode"] == "on_task")
     ):
-        return "important"
-    if kind == "stale_copy" and loser and loser["read_mode"] == "always":
         return "important"
     if kind == "conflict" and live and any(s["read_mode"] in ("always", "on_task") for s in (a, b)):
         return "important"
@@ -230,6 +272,10 @@ TEMPLATES = {
         "dated_over_undated": "the dated one wins until checked",
         "two_laws": "two laws",
         "tie": "a tie",
+        "seal": 'Mark the text at {fs} ("{qs}") as revoked: "{q}" (line {line}) is {status}, and the text still reads as a rule in force{more}.',
+        "seal_more": "; {n} claims under it are out of force",
+        "settled": 'Already written in the notes: "{ql}" ({fl}) is marked {status} and "{qw}" ({fw}{dw}) holds; nothing to change, approve to close.',
+        "revoked": "revoked", "suspended": "suspended", "superseded": "superseded",
     },
     "pt": {
         "duplicate": 'Mesmo texto em dois arquivos, "{qa}" ({fa}) e ({fb}): manter um como fonte e o outro como menção; dá para aprovar junto com as outras cópias.',
@@ -246,6 +292,10 @@ TEMPLATES = {
         "dated_over_undated": "o datado vale até a conferência",
         "two_laws": "duas leis",
         "tie": "empate",
+        "seal": 'Marcar como revogado o texto em {fs} ("{qs}"): "{q}" (linha {line}) está {status}, e o texto ainda parece regra em vigor{more}.',
+        "seal_more": "; {n} afirmações abaixo dele estão fora de vigor",
+        "settled": 'Já está escrito nas notas: "{ql}" ({fl}) está marcada como {status} e vale "{qw}" ({fw}{dw}); nada a mudar, aprove para fechar.',
+        "revoked": "revogada", "suspended": "suspensa", "superseded": "substituída",
     },
 }
 
@@ -262,7 +312,8 @@ def file_label(view: dict[str, Any]) -> str:
     return f"{view['path'].rsplit('/', 1)[-1]}:{view['lines'][0]}"
 
 
-def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dict[str, Any], lang: str = "en") -> str:
+def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dict[str, Any], lang: str = "en",
+             settled: bool = False) -> str:
     """One sentence saying what to do, with both claims quoted short."""
     words = TEMPLATES[lang]
     for size in (SHORT_QUOTE, 40, 24):
@@ -271,13 +322,15 @@ def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dic
             w, loser = (a, b) if winner == "a" else (b, a)
             values.update(qw=short_quote(w["quote"], size), ql=short_quote(loser["quote"], size), fw=file_label(w),
                           fl=file_label(loser), dw=f", {w['date']}" if w.get("date") else "",
-                          ll=LEVEL_NAMES[lang][loser["level"]])
+                          ll=LEVEL_NAMES[lang][loser["level"]], status=words.get(loser["status"], loser["status"]))
             reason = words.get(rule, "")
             if rule == "law_over_memory":
                 names = LEVEL_NAMES[lang]
                 reason = reason.format(lw=names[w["level"]], ll=names[loser["level"]])
             values["reason"] = reason
             template = words[kind] if kind in ("stale_copy", "superseded_cited", "newer_memory", "undated") else words["conflict"]
+            if settled:
+                template = words["settled"]
         else:
             values["none"] = words["two_laws"] if a["level"] == b["level"] == "law" else words["tie"]
             template = words["duplicate"] if kind == "duplicate" else words["decide"]
@@ -285,6 +338,16 @@ def proposal(kind: str, rule: str, winner: str | None, a: dict[str, Any], b: dic
         if len(text) <= MAX_STATEMENT_CHARS:
             return text
     return text[: MAX_STATEMENT_CHARS - 1] + "…"
+
+
+def already_settled(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """A replacement the notebook already writes down: the judge's winner is in force, the loser is already out of
+    force and is not read always. (When the winner is the revocation itself, it may still have to be written
+    where the rule is: not settled.)"""
+    if pair["verdict"] != "supersedes":
+        return False
+    winner, loser = (a, b) if pair["winner"] == "a" else (b, a)
+    return winner["status"] in READS_IN_FORCE and loser["status"] in OUT_OF_FORCE and loser["read_mode"] != "always"
 
 
 def notebook_of(a: dict[str, Any], b: dict[str, Any]) -> str | None:
@@ -306,20 +369,69 @@ def resolve_pair(pair: dict[str, Any], a: dict[str, Any], b: dict[str, Any], lan
     return {
         "kind": "resolution", "id": "r-" + pair["id"][2:], "pair": pair["id"], "a": a["id"], "b": b["id"],
         "notebook": notebook, "resolution_kind": kind, "priority": priority_of(pair, a, b, kind, eff),
-        "proposal": proposal(kind, rule, winner, a, b, lang), "winner": winner, "rule_applied": rule, "status": "open",
+        "proposal": proposal(kind, rule, winner, a, b, lang, settled=already_settled(pair, a, b) and winner == pair["winner"]),
+        "winner": winner, "rule_applied": rule, "status": "open",
     }
+
+
+def resolve_seals(seals: list[dict[str, Any]], views: dict[str, dict[str, Any]], lang: str = "en") -> list[dict[str, Any]]:
+    """One item per stale seal line: mark the text as revoked."""
+    words = TEMPLATES[lang]
+    by_line: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for seal in seals:
+        if seal.get("claim") in views:
+            by_line.setdefault((seal["source"], seal["seal_line"]), []).append(seal)
+    items = []
+    for (source, line), group in sorted(by_line.items()):
+        group.sort(key=lambda s: (s["claim_lines"][0], s["claim"]))
+        first = group[0]
+        view = views[first["claim"]]
+        more = words["seal_more"].format(n=len(group)) if len(group) > 1 else ""
+        fs = f"{first['path'].rsplit('/', 1)[-1]}:{line}"
+        for size in (SHORT_QUOTE, 40, 24):
+            text = words["seal"].format(fs=fs, qs=short_quote(first["seal_text"], size), q=short_quote(view["quote"], size),
+                                        line=first["claim_lines"][0], status=words[first["status"]], more=more)
+            if len(text) <= MAX_STATEMENT_CHARS:
+                break
+        else:
+            text = text[: MAX_STATEMENT_CHARS - 1] + "…"
+        public = irreversible(view, {"quote": first["seal_text"]})
+        pid = pair_id(first["claim"], f"seal:{source}:{line}")
+        items.append({
+            "kind": "resolution", "id": "r-" + pid[2:], "pair": f"seal:{source}:{line}", "a": first["claim"],
+            "b": first["claim"], "notebook": view["notebook"], "resolution_kind": "superseded_cited",
+            "priority": "blocking" if public else "important", "proposal": text, "winner": None,
+            "rule_applied": "revoked_or_superseded_by_owner", "status": "open",
+        })
+    return items
+
+
+def load_seals(path: Path) -> list[dict[str, Any]]:
+    found = []
+    for number, record, problem in read_jsonl(path):
+        if problem or not isinstance(record, dict) or record.get("kind") != "seal":
+            raise PairsError(f"{path}, line {number}: not a seal record ({problem or 'kind is not seal'})")
+        found.append(record)
+    return found
 
 
 # --- the command ------------------------------------------------------------------------
 
 
-def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path, lang: str = "en") -> dict[str, Any]:
-    """Write resolutions.jsonl (queue order: priority, notebook, id) and resolve-summary.json."""
+def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path, lang: str = "en",
+                seals_file: str | Path | None = None) -> dict[str, Any]:
+    """Write resolutions.jsonl (queue order: priority, notebook, id), truncated.jsonl and resolve-summary.json.
+
+    Stale seals come from `seals_file`, or from the seals.jsonl next to the claims file when there is one.
+    """
     claims = load_unified(claims_file)
     views = {cid: claim_view(item) for cid, item in claims.items()}
     found: dict[str, dict[str, Any]] = {}
+    truncated: list[dict[str, Any]] = []
+    index_other: list[str] = []
     skipped: Counter[str] = Counter()
-    for number, pair, problem in read_jsonl(Path(pairs_file)):
+    settled = 0
+    for _, pair, problem in read_jsonl(Path(pairs_file)):
         if problem or validate(pair, "pair"):
             skipped["invalid_pair"] += 1
             continue
@@ -333,15 +445,36 @@ def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path
         if notebook_of(a, b) is None:
             skipped["cross_notebook"] += 1
             continue
+        if a["memory_index"] or b["memory_index"]:
+            if pair["verdict"] == "copy" and a["memory_index"] != b["memory_index"]:
+                index, note = (a, b) if a["memory_index"] else (b, a)
+                truncated.append({"kind": "truncated_mention", "pair": pair["id"], "index_claim": index["id"],
+                                  "note_claim": note["id"], "index_path": index["path"], "index_lines": index["lines"],
+                                  "note_path": note["path"], "note_lines": note["lines"]})
+                skipped["memory_index_mention"] += 1
+            else:
+                index_other.append(pair["id"])
+                skipped["memory_index_other"] += 1
+            continue
+        if already_settled(pair, a, b):
+            settled += 1
         record = resolve_pair(pair, a, b, lang)
         problems = validate(record, "resolution")
         if problems:
             raise PairsError(f"pair {pair['id']}: the resolution breaks the contract: {'; '.join(problems)}")
         found[record["id"]] = record
+    seals_path = Path(seals_file) if seals_file else Path(claims_file).with_name("seals.jsonl")
+    seals = load_seals(seals_path) if seals_path.is_file() else []
+    for record in resolve_seals(seals, views, lang):
+        problems = validate(record, "resolution")
+        if problems:
+            raise PairsError(f"seal {record['pair']}: the resolution breaks the contract: {'; '.join(problems)}")
+        found[record["id"]] = record
     queue = sorted(found.values(), key=lambda r: (PRIORITY_ORDER[r["priority"]], r["notebook"], r["id"]))
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     write_jsonl(out / "resolutions.jsonl", queue)
+    write_jsonl(out / "truncated.jsonl", truncated)
 
     def count(key: str) -> dict[str, int]:
         return dict(sorted(Counter(r[key] for r in queue).items()))
@@ -350,7 +483,10 @@ def run_resolve(pairs_file: str | Path, claims_file: str | Path, out: str | Path
         "resolutions": len(queue),
         "by_priority": {p: sum(1 for r in queue if r["priority"] == p) for p in PRIORITIES},
         "by_rule": count("rule_applied"), "by_kind": count("resolution_kind"), "by_notebook": count("notebook"),
-        "not_queued": dict(sorted(skipped.items())),
+        "from_seals": sum(1 for r in queue if r["pair"].startswith("seal:")),
+        "seals_file": seals_path.as_posix() if seals_path.is_file() else None,
+        "truncated_mentions": len(truncated), "memory_index_other_pairs": sorted(index_other),
+        "already_settled": settled, "not_queued": dict(sorted(skipped.items())),
         "blocking": [{"id": r["id"], "notebook": r["notebook"], "proposal": r["proposal"]} for r in queue if r["priority"] == "blocking"],
     }
     write_json(out / "resolve-summary.json", summary)
