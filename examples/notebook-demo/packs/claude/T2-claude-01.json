@@ -1,0 +1,105 @@
+{
+ "id": "T2-claude-01",
+ "platform": "claude",
+ "layer": "T2",
+ "retry": false,
+ "sources": [
+  "s-618b6510967f",
+  "s-620d50dae612",
+  "s-f66427dca7d7",
+  "s-9cad148140ec",
+  "s-f25666e8c561",
+  "s-a7649c9dfd28",
+  "s-6e1bc33bf1c6"
+ ],
+ "parts": {},
+ "cross_check": [],
+ "model": "claude-haiku-5-5",
+ "content_tokens": 1219,
+ "base_tokens": 4796,
+ "header_tokens": 1643,
+ "output_reserve": 40000,
+ "pack_tokens": 2862,
+ "total_tokens": 47658,
+ "limit": 600000,
+ "chunk": 300000,
+ "files": [
+  {
+   "source": "s-618b6510967f",
+   "notebook": "studio",
+   "relpath": "agenda/2026-11-18.md",
+   "date": "2026-11-18",
+   "lines": [
+    1,
+    12
+   ],
+   "tokens": 189
+  },
+  {
+   "source": "s-620d50dae612",
+   "notebook": "studio",
+   "relpath": "agenda/2026-11-25.md",
+   "date": "2026-11-25",
+   "lines": [
+    1,
+    12
+   ],
+   "tokens": 208
+  },
+  {
+   "source": "s-f66427dca7d7",
+   "notebook": "studio",
+   "relpath": "agenda/2026-12-02.md",
+   "date": "2026-12-02",
+   "lines": [
+    1,
+    12
+   ],
+   "tokens": 195
+  },
+  {
+   "source": "s-9cad148140ec",
+   "notebook": "studio",
+   "relpath": "agenda/2026-12-05.md",
+   "date": "2026-12-05",
+   "lines": [
+    1,
+    10
+   ],
+   "tokens": 148
+  },
+  {
+   "source": "s-f25666e8c561",
+   "notebook": "studio",
+   "relpath": "archive/2026-09-kickoff.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    5
+   ],
+   "tokens": 123
+  },
+  {
+   "source": "s-a7649c9dfd28",
+   "notebook": "studio",
+   "relpath": "ideas/offline-mode-sketch.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    8
+   ],
+   "tokens": 153
+  },
+  {
+   "source": "s-6e1bc33bf1c6",
+   "notebook": "studio",
+   "relpath": "planning/roadmap-2027-q1.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    13
+   ],
+   "tokens": 196
+  }
+ ]
+}

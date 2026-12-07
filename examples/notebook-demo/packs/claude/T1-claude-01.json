@@ -1,0 +1,237 @@
+{
+ "id": "T1-claude-01",
+ "platform": "claude",
+ "layer": "T1",
+ "retry": false,
+ "sources": [
+  "s-e85ab6f7c9a0",
+  "s-47fb4aa39cf5",
+  "s-f64ecfd7fb2b",
+  "s-203739ac3709",
+  "s-3ae3d27269a9",
+  "s-a01f425e204f",
+  "s-14ed1b506559",
+  "s-f09e3bf9e419",
+  "s-bcfe0481417c",
+  "s-de5c59cba409",
+  "s-e2c21b64bcd9",
+  "s-3676fa00ea07",
+  "s-81a2f23712f8",
+  "s-c1f9aa7e7cc6",
+  "s-15a28c37eb93",
+  "s-4f84f2d65aa2",
+  "s-717e22c9afe5",
+  "s-5b277d8025f7"
+ ],
+ "parts": {},
+ "cross_check": [],
+ "model": "claude-haiku-5-5",
+ "content_tokens": 3482,
+ "base_tokens": 4796,
+ "header_tokens": 1643,
+ "output_reserve": 80000,
+ "pack_tokens": 5125,
+ "total_tokens": 89921,
+ "limit": 600000,
+ "chunk": 150000,
+ "files": [
+  {
+   "source": "s-e85ab6f7c9a0",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/MEMORY.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    7
+   ],
+   "tokens": 213
+  },
+  {
+   "source": "s-47fb4aa39cf5",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/feedback-commit-author.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    8
+   ],
+   "tokens": 146
+  },
+  {
+   "source": "s-f64ecfd7fb2b",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/feedback-read-whole-agenda.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    10
+   ],
+   "tokens": 178
+  },
+  {
+   "source": "s-203739ac3709",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/project-kiln-site-status.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    6
+   ],
+   "tokens": 115
+  },
+  {
+   "source": "s-3ae3d27269a9",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/project-orchard-logo.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    6
+   ],
+   "tokens": 124
+  },
+  {
+   "source": "s-a01f425e204f",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/project-weekly-review.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    8
+   ],
+   "tokens": 143
+  },
+  {
+   "source": "s-14ed1b506559",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/reference-hosting-dashboard.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    6
+   ],
+   "tokens": 105
+  },
+  {
+   "source": "s-f09e3bf9e419",
+   "notebook": "ambiguous",
+   "relpath": "claude-memory/user-ana-working-style.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    8
+   ],
+   "tokens": 144
+  },
+  {
+   "source": "s-bcfe0481417c",
+   "notebook": "global",
+   "relpath": "AGENTS.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    14
+   ],
+   "tokens": 214
+  },
+  {
+   "source": "s-de5c59cba409",
+   "notebook": "global",
+   "relpath": "CLAUDE.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    19
+   ],
+   "tokens": 285
+  },
+  {
+   "source": "s-e2c21b64bcd9",
+   "notebook": "global",
+   "relpath": "@extra/home/ana/.gemini/GEMINI.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    3
+   ],
+   "tokens": 83
+  },
+  {
+   "source": "s-3676fa00ea07",
+   "notebook": "global",
+   "relpath": "shared-rules/known-bugs.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    5
+   ],
+   "tokens": 132
+  },
+  {
+   "source": "s-81a2f23712f8",
+   "notebook": "global",
+   "relpath": "shared-rules/lessons.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    10
+   ],
+   "tokens": 205
+  },
+  {
+   "source": "s-c1f9aa7e7cc6",
+   "notebook": "studio",
+   "relpath": "00-index.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    12
+   ],
+   "tokens": 266
+  },
+  {
+   "source": "s-15a28c37eb93",
+   "notebook": "studio",
+   "relpath": "constitution.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    18
+   ],
+   "tokens": 394
+  },
+  {
+   "source": "s-4f84f2d65aa2",
+   "notebook": "studio",
+   "relpath": "focus-and-pending.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    11
+   ],
+   "tokens": 170
+  },
+  {
+   "source": "s-717e22c9afe5",
+   "notebook": "studio",
+   "relpath": "@extra/.claude/skills/studio-orchestrator/SKILL.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    18
+   ],
+   "tokens": 286
+  },
+  {
+   "source": "s-5b277d8025f7",
+   "notebook": "studio",
+   "relpath": "guide/working-with-agents.md",
+   "date": "2026-12-07",
+   "lines": [
+    1,
+    16
+   ],
+   "tokens": 261
+  }
+ ]
+}

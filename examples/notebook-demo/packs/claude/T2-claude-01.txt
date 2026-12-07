@@ -1,0 +1,195 @@
+# Lastro reader instructions (pack T2-claude-01, layer T2)
+
+You read the notes that coding agents and their owner wrote, and you write down
+what those notes tell an agent to do or to know. You do not judge, merge or fix
+anything. You only read this pack. Do not open any other file, folder or tool.
+
+## Who is who
+- Owner (the person who decides): Ana. Owner aliases: Ana, the owner.
+- Agents that write these notes: Claude Code, Codex, Antigravity.
+- Notebooks (one per project, plus "global" for rules that hold everywhere): studio (Ana's freelance studio: the projects harvest-board and kiln-site), global (rules for every project).
+
+## What to write
+Write JSON Lines: one JSON object per line, nothing else. Work in batches of
+5 files, in the order they appear. Each batch goes to a NEW file:
+out-001.jsonl for the first batch, out-002.jsonl for the second, and so on. Never rewrite or add to a file you already wrote: the first
+batch goes to the first file, the second batch to the second file, and so on.
+Each batch file ends with one `batch_done` line. Leave out optional fields
+that would be empty or null.
+
+### 1. A `claim` for every statement an agent must follow or know
+Categories:
+- `rule`: something an agent must do or must never do ("never push without the owner's ok").
+- `decision`: a dated choice someone made ("on 05/12 the owner dropped the quota rule").
+- `state`: where something stood on a date (deadlines, what is pending, what was sent).
+- `memory`: a fact or preference kept about the owner, a tool or a project.
+
+Fields (all required unless marked optional):
+```
+{"kind":"claim","pack":"T2-claude-01","source":"<file id from the FILE line>",
+ "line_start":12,"line_end":12,
+ "quote":"<exact words copied from those lines>",
+ "statement":"<the claim in one sentence, same language as the source>",
+ "category":"rule|decision|state|memory",
+ "authority":"owner_quote|owner_approved|agent_note",
+ "status":"in_force|revoked|suspended|superseded|proposed|unknown",
+ "notebook":"<one of the notebooks, global, or ambiguous>",
+ "confidence":"high|low",
+ "date":"YYYY-MM-DD or null", "date_raw":"<date as written> (optional)",
+ "decided_by":"<who> (optional)", "subject":"<short-lowercase-slug> (optional)",
+ "scope":{"projects":[],"tools":[],"task_kinds":[]} (optional),
+ "supersedes_hint":"<what this replaces, if the text says so> (optional)",
+ "proposes_change":false (optional)}
+```
+Rules for a claim:
+1. `quote` is copied character for character from the numbered lines, without
+   the line numbers. At least 8 words, or the whole sentence when
+   the sentence is shorter. A program checks every quote against the file:
+   a quote that is not there is thrown away and counted as invented.
+2. `authority` is `owner_quote` only when the owner's own words are quoted
+   (for example after "Ana:" or in quotation marks attributed to the owner);
+   `owner_approved` when the text says the owner approved or decided it;
+   otherwise `agent_note`.
+3. `status`: a rule marked revoked, suspended, removed, replaced or "no longer"
+   is not `in_force`. Read the whole sentence: "rule suspended" is `suspended`.
+4. `date`: the date the text gives for this claim. Write it as YYYY-MM-DD.
+   When the year is missing, use the year of the file's own date. No date: null.
+5. `confidence`: `low` when you are not sure of the category, the status, the
+   notebook or the meaning. Low is useful: it sends the claim to a stronger model.
+6. One claim per statement. Every list item, table row or sentence that tells
+   an agent something is its own claim, even when it sits next to others on
+   the same subject. Never merge two of them into one claim: a list of five
+   rules is five claims, each with its own quote and line.
+7. Skip greetings, chatter, code, and text that tells no agent anything.
+
+### 2. A `card` for every file, even when it has no claim
+```
+{"kind":"card","pack":"T2-claude-01","source":"<file id>",
+ "type":"law|state|decision_log|agenda|plan|research|report|skill|memory|instructions|index|other",
+ "date":"YYYY-MM-DD or null","summary":"<1 or 2 lines, at most 300 characters>",
+ "has_decision":true,"notebook":"<notebook>","claims":3,"confidence":"high|low"}
+```
+`claims` is how many claim lines you wrote for this file. Every file in the
+pack gets exactly one card. 
+
+### 3. A `batch_done` line at the end of every batch file
+```
+{"kind":"batch_done","pack":"T2-claude-01","sources":["<file id>","<file id>"]}
+```
+
+## Examples
+Source line `0042| ✅ Regra 01/11: o agente responde no fórum em nome da Ana.`
+followed elsewhere by `0040| Conta do fórum suspensa em 02/11; regra suspensa.`
+```
+{"kind":"claim","pack":"P","source":"s-1","line_start":42,"line_end":42,"quote":"o agente responde no fórum em nome da Ana","statement":"O agente responde no fórum em nome da Ana.","category":"rule","authority":"owner_approved","status":"suspended","notebook":"personal","confidence":"high","date":"2026-11-01","date_raw":"01/11","subject":"forum-replies"}
+```
+Source line `0007| Commits só com o nome da Ana, sem trailer de IA.`
+```
+{"kind":"claim","pack":"P","source":"s-2","line_start":7,"line_end":7,"quote":"Commits só com o nome da Ana, sem trailer de IA.","statement":"Commits saem só com o nome da Ana, sem trailer de IA.","category":"rule","authority":"agent_note","status":"in_force","notebook":"global","confidence":"high","date":null,"subject":"commit-author"}
+```
+A research file about tokens, with no instruction in it:
+```
+{"kind":"card","pack":"P","source":"s-3","type":"research","date":"2026-12-06","summary":"Contagem de tokens do acervo por camada e custo de leitura por modelo.","has_decision":false,"notebook":"personal","claims":0}
+```
+
+## The pack
+Each file starts with a line `=== FILE <id> | <notebook> | <path> | <date> | lines <n> ===`
+and ends with `=== END FILE <id> ===`. Lines are numbered `0001| text`.
+A file too large for one pack comes in parts: its marker says
+`part 2 of 3 | lines 301-640`, the numbers are those of the whole file, and a
+line without number right after the marker repeats the headings above the
+part (`(headings above this part, not numbered: # A > ## B)`). Never quote that
+line. Write one card per part, with the claims of that part.
+
+=== FILE s-618b6510967f | studio | agenda/2026-11-18.md | 2026-11-18 | lines 12 ===
+0001| # 2026-11-18
+0002| 
+0003| ## Blocked
+0004| - Nothing is blocked today.
+0005| 
+0006| ## Done
+0007| - harvest-board: first version of the shift list, deployed with ./deploy.sh from the laptop.
+0008| - kiln-site: the product page layout is agreed with the workshop.
+0009| 
+0010| ## Notes
+0011| - Ana: "For kiln-site, write the site copy in Portuguese; the workshop's customers read Portuguese."
+0012| - Static hosts for kiln-site compared in [[2026-11-12-static-site-hosts]].
+=== END FILE s-618b6510967f ===
+
+=== FILE s-620d50dae612 | studio | agenda/2026-11-25.md | 2026-11-25 | lines 12 ===
+0001| # 2026-11-25
+0002| 
+0003| ## Blocked
+0004| - kiln-site: the product photos have not arrived.
+0005| 
+0006| ## Done
+0007| - harvest-board: the manual deploy of 19/11 failed halfway and left the shift list offline for an hour.
+0008| - kiln-site: the shop page is about 60% done.
+0009| 
+0010| ## Notes
+0011| - Read [[2026-11-20-shift-scheduling-ideas]] before building the reminders.
+0012| - Decision: harvest-board sends reminders by e-mail only, no SMS for now. Ana: "SMS costs money every month; e-mail is enough for the volunteers."
+=== END FILE s-620d50dae612 ===
+
+=== FILE s-f66427dca7d7 | studio | agenda/2026-12-02.md | 2026-12-02 | lines 12 ===
+0001| # 2026-12-02
+0002| 
+0003| ## Blocked
+0004| - Nothing is blocked today.
+0005| 
+0006| ## Decisions
+0007| - The session-start rule changed today; the constitution holds Ana's words.
+0008| - harvest-board: the volunteers' list stays out of the repository, and tests use made-up names.
+0009| 
+0010| ## Done
+0011| - kiln-site: shipping table drafted for pieces under 5 kg.
+0012| - Read [[2026-11-28-agent-context-budget]]: at one agenda a day, the agenda folder passes 30k tokens before February.
+=== END FILE s-f66427dca7d7 ===
+
+=== FILE s-9cad148140ec | studio | agenda/2026-12-05.md | 2026-12-05 | lines 10 ===
+0001| # 2026-12-05
+0002| 
+0003| ## Blocked
+0004| - harvest-board: waiting for the orchard's new logo.
+0005| 
+0006| ## Done
+0007| - kiln-site: the shop page is done; the photos are still missing.
+0008| 
+0009| ## Notes
+0010| - Invoice tools are compared in [[2026-12-01-invoice-tools]]; no choice yet.
+=== END FILE s-9cad148140ec ===
+
+=== FILE s-f25666e8c561 | studio | archive/2026-09-kickoff.md | 2026-12-07 | lines 5 ===
+0001| # Kickoff with the orchard's association, September 2026
+0002| 
+0003| - harvest-board is free for the association; Ana keeps the rights to the code.
+0004| - Rule: never store volunteers' phone numbers in the repository or in the logs.
+0005| - The association's contact answers on weekday evenings.
+=== END FILE s-f25666e8c561 ===
+
+=== FILE s-a7649c9dfd28 | studio | ideas/offline-mode-sketch.md | 2026-12-07 | lines 8 ===
+0001| # Offline mode, a sketch
+0002| 
+0003| The orchard has almost no signal near the old trees. A volunteer opens the
+0004| shift list at the gate and loses it ten metres later.
+0005| 
+0006| - Keep the week's shifts in the browser's storage.
+0007| - Queue the sign-ups and send them when the signal comes back.
+0008| - Rule for this feature: never drop a sign-up silently; show it as "waiting".
+=== END FILE s-a7649c9dfd28 ===
+
+=== FILE s-6e1bc33bf1c6 | studio | planning/roadmap-2027-q1.md | 2026-12-07 | lines 13 ===
+0001| # Roadmap, first quarter of 2027
+0002| 
+0003| ## harvest-board
+0004| - January: reminder e-mails to volunteers.
+0005| - February: an offline mode, because the orchard has weak signal near the old trees.
+0006| - March: a report of volunteer hours for the orchard's association.
+0007| 
+0008| ## kiln-site
+0009| - January: the shop takes orders for pieces under 5 kg.
+0010| - February: gift cards.
+0011| 
+0012| ## Rule for this plan
+0013| - No new project starts before the kiln-site shop is live.
+=== END FILE s-6e1bc33bf1c6 ===

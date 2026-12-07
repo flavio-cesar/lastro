@@ -1,0 +1,16 @@
+{
+  "lastro_workspace": 1,
+  "notebooks": [
+    {"name": "studio", "profile": "profiles/studio.lastro.yaml", "vault": "vaults/studio"}
+  ],
+  "global": {"name": "global", "profile": "profiles/global.lastro.yaml", "vault": "vaults/global"},
+  "agent_memory": [
+    {"name": "claude-memory", "agent": "claude", "kind": "claude-memory", "path": "agent-memory"}
+  ],
+  "reader": {
+    "owner": "Ana",
+    "owner_aliases": "Ana, the owner",
+    "agents": "Claude Code, Codex, Antigravity",
+    "notebooks": "studio (Ana's freelance studio: the projects harvest-board and kiln-site), global (rules for every project)"
+  }
+}

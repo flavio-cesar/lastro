@@ -1,0 +1,27 @@
+{
+ "version": 1,
+ "frozen_on": "2026-12-07",
+ "what": "The gold of the invented notebook in examples/notebook-demo/: every claim a careful reader should write (gold-claims.jsonl) and labelled pairs of those claims (gold-pairs.jsonl). Written by hand for this notebook. `lastro bench` refuses to run when a hash below does not match.",
+ "counts": {
+  "claims": 80,
+  "pairs": 18,
+  "claims_by_layer": {
+   "T1": 58,
+   "T2": 22
+  }
+ },
+ "files": {
+  "gold-claims.jsonl": "505ad4cdea0ace1c09a4b808cd7e19e61069578d2b1eacad2536fcfa0eff8e43",
+  "gold-pairs.jsonl": "50603a3cccf7f272b1e230c28ad7515e483e711d7cd37eb5c9157e04ac3d70e5"
+ },
+ "notebook": "7090114a30d529f48b88c631623db4e177aa787bb2de6119b9081367727e0c53",
+ "notebook_hash": "sha256 of the lines '<path> <sha256 of the file, LF line ends>' of every file of workspace.yaml, profiles/, work/, home/ and agent-memory/, sorted by path",
+ "floors": {
+  "coverage_strict": 0.85,
+  "invented_at_most": 0.02,
+  "category": 0.9,
+  "status": 0.9,
+  "conflicts_found": 0.85,
+  "source": "plan v2, section 2.4"
+ }
+}

@@ -1,0 +1,17 @@
+{
+  "lastro_profile": 1,
+  "notebook": "global",
+  "title": "Rules Ana's agents share across every project",
+  "root": "../work",
+  "language": "en",
+  "include": ["CLAUDE.md", "AGENTS.md", "shared-rules/**/*.md"],
+  "extra": [
+    {"path": "../home/ana/.gemini/GEMINI.md", "layer": "law"}
+  ],
+  "layers": {
+    "law": ["CLAUDE.md", "AGENTS.md", "shared-rules/**"]
+  },
+  "read_order": ["shared-rules/lessons.md", "shared-rules/known-bugs.md"],
+  "decision_marks": ["Decision", "REVOKED", "REMOVED", "✅ Rule", "Ana:"],
+  "date_formats": ["YYYY-MM-DD"]
+}

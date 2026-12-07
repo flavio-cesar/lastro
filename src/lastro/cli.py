@@ -61,6 +61,25 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return walk(vault=Path(args.vault) if args.vault else None, keep=args.keep, paced=args.paced)
 
 
+def cmd_demo_v2(args: argparse.Namespace) -> int:
+    from lastro import demo_v2
+
+    return demo_v2.run(graph_out=args.out, keep=args.keep, lang=args.lang)
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    from lastro import bench
+
+    try:
+        result = bench.run(args.outputs, pairs=args.pairs)
+    except bench.BenchError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 2
+    if not _emit(args, result):
+        print(bench.report_text(result))
+    return 0 if result["passes"] else 1
+
+
 def cmd_stats(args: argparse.Namespace) -> int:
     counts = _store(args).stats()
     if _emit(args, counts):
@@ -861,6 +880,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--shipped", action="store_true",
         help="a second walk-through, on a temporary copy of the 32 rules in vault/: an anchor breaks, a person decides, a chain of replacements grows",
     )
+
+    demo_v2 = add(
+        "demo-v2", cmd_demo_v2,
+        "the whole v2 flow on an invented notebook (examples/notebook-demo/), with recorded answers instead of a model: "
+        "no network, no key, no login",
+    )
+    demo_v2.add_argument("--out", metavar="DIR", help="where the graph page goes (default: lastro-demo-v2-graph in the temporary folder)")
+    demo_v2.add_argument("--keep", action="store_true", help="keep the work folder (vaults, packs, every step's files) and print where it is")
+    demo_v2.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the queue proposals and the graph page (default en)")
+
+    bench = with_json(add(
+        "bench", cmd_bench,
+        "measure a reader model on the invented notebook: coverage, invented quotes, category and status, and the "
+        "judge's verdicts, against the frozen gold in examples/notebook-demo/bench/",
+    ))
+    bench.add_argument("--outputs", required=True, metavar="DIR",
+                       help="the reader's batch files: <DIR>/claude/<pack>/out-NNN.jsonl or <DIR>/<pack>/out-NNN.jsonl, "
+                            "for the packs in examples/notebook-demo/packs/")
+    bench.add_argument("--pairs", metavar="FILE", help="pair records from `lastro judge` on this reading, to score the verdicts")
 
     with_json(add("stats", cmd_stats, "count notes, rules by status and relationships"))
     with_json(add("sync", cmd_sync, "absorb edits made in Obsidian and refresh index.json"))

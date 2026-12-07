@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "settings": {
+  "platforms": [
+   "claude"
+  ],
+  "layers": [
+   "T1",
+   "T2",
+   "T3"
+  ],
+  "models": {
+   "claude": "claude-haiku-5-5"
+  },
+  "base": {
+   "claude": 4796
+  },
+  "base_from": {
+   "claude": "default (measured 2026-12-06)"
+  },
+  "shares": {
+   "T2": {
+    "claude": 1.0
+   },
+   "T3": {
+    "claude": 20.0
+   }
+  },
+  "cross_rate": 0.05,
+  "seed": "lastro-cross-check-v1",
+  "unit_divisor": 3
+ },
+ "inventory": {
+  "sources": 31,
+  "excluded": 1,
+  "duplicates": 1,
+  "other_layers": 0,
+  "packed": {
+   "T1": {
+    "files": 18,
+    "tokens": 1979
+   },
+   "T2": {
+    "files": 7,
+    "tokens": 636
+   },
+   "T3": {
+    "files": 4,
+    "tokens": 372
+   }
+  }
+ },
+ "skipped": {
+  "changed": [],
+  "missing": [],
+  "unpackable": []
+ },
+ "packs": 3,
+ "by_platform": {
+  "claude": {
+   "T1": {
+    "model": "claude-haiku-5-5",
+    "chunk": 150000,
+    "cap": 150000,
+    "base": 4796,
+    "header": 1647,
+    "output_reserve": 80000,
+    "limit": 600000,
+    "packs": 1,
+    "files": 18,
+    "parts": 0,
+    "cross_check": 0,
+    "content_tokens": 3482,
+    "pack_tokens": 5125,
+    "largest_content": 3482,
+    "largest_pack": "T1-claude-01",
+    "largest_total": 89921,
+    "heaviest_pack": "T1-claude-01"
+   },
+   "T2": {
+    "model": "claude-haiku-5-5",
+    "chunk": 300000,
+    "cap": 300000,
+    "base": 4796,
+    "header": 1647,
+    "output_reserve": 40000,
+    "limit": 600000,
+    "packs": 1,
+    "files": 7,
+    "parts": 0,
+    "cross_check": 0,
+    "content_tokens": 1219,
+    "pack_tokens": 2862,
+    "largest_content": 1219,
+    "largest_pack": "T2-claude-01",
+    "largest_total": 47658,
+    "heaviest_pack": "T2-claude-01"
+   },
+   "T3": {
+    "model": "claude-haiku-5-5",
+    "chunk": 380000,
+    "cap": 380000,
+    "base": 4796,
+    "header": 1690,
+    "output_reserve": 40000,
+    "limit": 600000,
+    "packs": 1,
+    "files": 4,
+    "parts": 0,
+    "cross_check": 0,
+    "content_tokens": 707,
+    "pack_tokens": 2393,
+    "largest_content": 707,
+    "largest_pack": "T3-claude-01",
+    "largest_total": 47189,
+    "heaviest_pack": "T3-claude-01"
+   }
+  }
+ },
+ "closest_to_limit": {
+  "pack": "T1-claude-01",
+  "total_tokens": 89921,
+  "limit": 600000,
+  "content_tokens": 3482,
+  "chunk": 150000
+ },
+ "splits": [],
+ "cross_check": {
+  "by_layer": {},
+  "sources": {}
+ },
+ "projection": {
+  "claude": {
+   "pack_tokens": 10380,
+   "run": null
+  }
+ }
+}
