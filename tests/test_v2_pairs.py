@@ -22,11 +22,14 @@ from typing import Any
 
 import pytest
 
+import hashlib
+
 from lastro.cli import main
 from lastro.guard import GuardError
 from lastro.pairs import candidates as cand_mod
 from lastro.pairs import judge as judge_mod
-from lastro.pairs.candidates import content_words, jaccard, run_pairs
+from lastro.pairs.candidates import content_words, find, jaccard, run_pairs
+from lastro.pairs.claims import unify
 from lastro.pairs.judge import JudgeCall, RunResult, needs_medium, parse_answers, run_judge
 from lastro.pairs.queue import irreversible, precedence, priority_of, resolve_pair, run_resolve
 from lastro.schema import contracts as c
@@ -61,9 +64,10 @@ INVENTORY = [LAW, GUIA, PAINEL, DECISOES, SKILL, NOTAS, SEGREDO, GLOBAL_AG, OFIC
 
 def claim(src: dict[str, Any], line: int, quote: str, *, statement: str | None = None, category: str = "rule",
           authority: str = "agent_note", status: str = "in_force", notebook: str = "estudio", date: str | None = None,
-          subject: str | None = None, scope: dict[str, list[str]] | None = None, confidence: str = "high") -> dict[str, Any]:
+          subject: str | None = None, scope: dict[str, list[str]] | None = None, confidence: str = "high",
+          supersedes_hint: str | None = None, line_end: int | None = None) -> dict[str, Any]:
     record: dict[str, Any] = {
-        "kind": "claim", "pack": "P1", "source": src["id"], "line_start": line, "line_end": line, "quote": quote,
+        "kind": "claim", "pack": "P1", "source": src["id"], "line_start": line, "line_end": line_end or line, "quote": quote,
         "statement": statement or quote, "category": category, "authority": authority, "status": status,
         "notebook": notebook, "confidence": confidence, "date": date,
     }
@@ -71,6 +75,8 @@ def claim(src: dict[str, Any], line: int, quote: str, *, statement: str | None =
         record["subject"] = subject
     if scope:
         record["scope"] = scope
+    if supersedes_hint:
+        record["supersedes_hint"] = supersedes_hint
     assert not c.validate(record, "claim"), c.validate(record, "claim")
     return record
 
@@ -479,6 +485,9 @@ def test_each_precedence_rule():
     assert precedence(judged("conflicts"), view("a", authority="owner_approved", date="2026-11-20", supersedes_hint="a regra antiga"),
                       view("b", authority="owner_quote"))[0] == "revoked_or_superseded_by_owner"
     assert precedence(judged("supersedes", "a"), view("a", authority="owner_quote"), view("b"))[0] == "owner_over_agent"
+    #    an old rule in the owner's words, already revoked, never wins back against the judge's winner in force
+    assert precedence(judged("supersedes", "b"), view("a", authority="owner_approved", status="revoked", date="2026-11-22"),
+                      view("b", date="2026-12-05")) == ("revoked_or_superseded_by_owner", "b")
     # 2. the owner's words over an agent's note, whatever the dates
     assert precedence(judged("conflicts"), view("a", date="2026-12-05"), view("b", authority="owner_quote")) == ("owner_over_agent", "b")
     # 3. law over memory; a newer memory in the owner's words wins and asks to update the law
@@ -496,9 +505,9 @@ def test_each_precedence_rule():
     assert precedence(judged("conflicts"), view("a", **law, date="2026-11-01"), view("b", **law, date="2026-11-09")) == ("owner_decides", None)
     assert precedence(judged("conflicts"), view("a"), view("b")) == ("owner_decides", None)
     assert precedence(judged("conflicts"), view("a", date="2026-11-01"), view("b", date="2026-11-01")) == ("owner_decides", None)
-    # copy
+    # copy: never a winner, whatever the texts and dates (a duplicate, approved in batch)
     assert precedence(judged("copy"), view("a", quote="Mesmo texto aqui."), view("b", quote="mesmo texto aqui")) == ("copy", None)
-    assert precedence(judged("copy"), view("a", date="2026-11-01"), view("b", date="2026-11-09")) == ("copy", "b")
+    assert precedence(judged("copy", "b"), view("a", date="2026-11-01"), view("b", date="2026-11-09")) == ("copy", None)
 
 
 def test_each_priority():
@@ -516,10 +525,23 @@ def test_each_priority():
     dead = resolve_pair(judged("supersedes", "b"), view("a", quote="Fazer push direto na main.", status="superseded"),
                         view("b", quote="Push só com a revisão da dona.", date="2026-11-09"))
     assert dead["priority"] == "can_wait" and dead["resolution_kind"] == "superseded_cited"
-    # important: a stale copy in a file read always
-    stale = resolve_pair(judged("copy"), view("a", date="2026-11-09", quote="Revisar duas vezes cada capa."),
-                         view("b", date="2026-10-01", quote="Revisar uma vez cada capa.", read_mode="always"))
+    # important: a stale copy (a replacement whose loser, in another file, says the same in an older version) read always
+    stale = resolve_pair(judged("supersedes", "a"), view("a", date="2026-11-09", quote="Revisar duas vezes cada capa.", source="s-1"),
+                         view("b", date="2026-10-01", quote="Revisar uma vez cada capa.", read_mode="always", source="s-2"))
     assert (stale["resolution_kind"], stale["priority"], stale["winner"]) == ("stale_copy", "important", "a")
+    #   the same replacement inside one file, or by a claim of another category, is not a stale copy
+    same_file = resolve_pair(judged("supersedes", "a"), view("a", date="2026-11-09", quote="Revisar duas vezes cada capa."),
+                             view("b", date="2026-10-01", quote="Revisar uma vez cada capa.", read_mode="always"))
+    assert same_file["resolution_kind"] == "superseded_cited" and same_file["priority"] == "important"
+    other_kind = resolve_pair(judged("supersedes", "a"), view("a", category="decision", level="log", date="2026-11-09", source="s-1",
+                                                              quote="A revisão dupla de cada capa acabou."),
+                              view("b", quote="Revisar uma vez cada capa.", source="s-2"))
+    assert other_kind["resolution_kind"] == "superseded_cited"
+    # a copy is always a duplicate that can wait, even with different texts and one newer, read always
+    copy = resolve_pair(judged("copy", "a"), view("a", date="2026-11-09", quote="Revisar duas vezes cada capa."),
+                        view("b", date="2026-10-01", quote="Revisar uma vez cada capa.", read_mode="always"))
+    assert (copy["resolution_kind"], copy["priority"], copy["winner"]) == ("duplicate", "can_wait", None)
+    assert copy["proposal"].startswith("Same text in two files")
     # important: a replaced rule still in force in a file read on task
     cited = resolve_pair(judged("supersedes", "a"), view("a", authority="owner_quote", date="2026-11-09"),
                          view("b", read_mode="on_task"))
@@ -533,7 +555,7 @@ def test_each_priority():
     undated = resolve_pair(judged("conflicts"), view("a", date="2026-11-01"), view("b"))
     assert (undated["resolution_kind"], undated["priority"], undated["rule_applied"]) == ("undated", "can_wait", "dated_over_undated")
     assert resolve_pair(judged("conflicts"), view("a", date="2026-11-01"), view("b", date="2026-11-05"))["priority"] == "can_wait"
-    for record in (record, push, dead, stale, cited, newer, undated):
+    for record in (record, push, dead, stale, same_file, other_kind, copy, cited, newer, undated):
         assert not c.validate(record, "resolution"), c.validate(record, "resolution")
         assert len(record["proposal"]) <= c.MAX_STATEMENT_CHARS
 
@@ -566,8 +588,9 @@ def test_the_whole_queue_from_the_scenario(scenario):
     # the newer memory in the owner's words: update the law and the decision
     check(P("A_R1", "MEM"), "important", "owner_over_agent", "newer_memory", "MEM")
     check(P("A_DEC", "MEM"), "important", "revoked_or_superseded_by_owner", "newer_memory", "MEM")
-    # (b) replaced, still cited in a skill read on task
-    check(P("B_NEW", "B_OLD"), "important", "revoked_or_superseded_by_owner", "superseded_cited", "B_NEW")
+    # (b) replaced, still cited in a skill read on task: the same rule in an older version, in another file
+    check(P("B_NEW", "B_OLD"), "important", "revoked_or_superseded_by_owner", "stale_copy", "B_NEW")
+    assert by[P("B_NEW", "B_OLD")]["proposal"].startswith("Update the older copy")
     # (c) revoked, still sealed as a rule on another line of a file read always
     check(P("C_SEAL", "C_REV"), "important", "revoked_or_superseded_by_owner", "superseded_cited", "C_REV")
     # (e) identical copies, in each notebook against the global one
@@ -605,5 +628,253 @@ def test_cli_pairs_prints_and_writes(scenario, capsys):
     assert code == 0
     printed = capsys.readouterr().out
     assert "13 (3 copies with no model, 10 to judge" in printed
-    for name in ("claims.jsonl", "claims-held.jsonl", "candidates.jsonl", "pairs-summary.json"):
+    for name in ("claims.jsonl", "claims-held.jsonl", "candidates.jsonl", "seals.jsonl", "pairs-summary.json"):
         assert (scenario["out"] / name).is_file()
+
+
+# --- 5. what the first real run asked to change -------------------------------------------------
+
+PAUTA = source("estudio", "pauta.md", "estudio", "state", "always")
+REVISAO = source("estudio", "guia-revisao.md", "estudio", "law", "on_task")
+
+
+def reading(src: dict[str, Any], line: int, quote: str, platform: str = "claude", **fields: Any) -> dict[str, Any]:
+    return {"claim": claim(src, line, quote, **fields), "claim_id": c.claim_id(src["id"], quote), "line_fix": None,
+            "markdown_relaxed": False, "platform": platform, "pack": "P1"}
+
+
+def test_readings_of_one_statement_become_one_claim():
+    seal = "✅ Regra: o agente revisa cada roteiro duas vezes antes de entregar."
+    entries = [
+        reading(PAUTA, 12, seal, "claude", status="suspended", authority="owner_approved", date="2026-11-02"),
+        reading(PAUTA, 12, "o agente revisa cada roteiro duas vezes antes de entregar", "codex", status="suspended"),
+        reading(PAUTA, 12, "revisa cada roteiro duas vezes", "antigravity"),
+        # not held by the others, but on overlapping lines and with the same words
+        reading(PAUTA, 11, "Cada roteiro: duas revisões do agente antes de entregar", "antigravity", line_end=12, status="suspended"),
+        # one long line, two statements one reader wrote apart: never joined
+        reading(PAUTA, 20, "As capas novas saem em fundo escuro.", "claude"),
+        reading(PAUTA, 20, "O lote de vinhetas fica para janeiro.", "claude"),
+        # a tie on the status goes to the dated revocation; one quote holds the other, though the lines differ
+        reading(REVISAO, 3, "Toda legenda passa pela revisora antes de subir.", "claude"),
+        reading(REVISAO, 4, "Toda legenda passa pela revisora", "codex", status="revoked", date="2026-11-20"),
+    ]
+    unified, held, stats = unify(entries, [PAUTA, REVISAO], ["estudio"])
+    assert not held
+    assert (stats["claim_ids"], stats["statements"], stats["joined_ids"]) == (8, 4, 4)
+    by_quote = {u["claim"]["quote"]: u for u in unified}
+    joined = by_quote[seal]  # the longest quote stays, with its own verified id
+    assert joined["claim_id"] == c.claim_id(PAUTA["id"], seal)
+    assert joined["platforms"] == ["claude", "codex", "antigravity"] and joined["readings"] == 4
+    assert len(joined["merged_ids"]) == 3 and joined["line_fix"] == [11, 12]
+    assert joined["claim"]["status"] == "suspended"  # 3 of 4
+    assert "status" in joined["disagree"]
+    revisora = by_quote["Toda legenda passa pela revisora antes de subir."]
+    assert revisora["claim"]["status"] == "revoked" and revisora["claim"]["date"] == "2026-11-20"
+    assert {"As capas novas saem em fundo escuro.", "O lote de vinhetas fica para janeiro."} <= set(by_quote)
+    for item in unified:
+        assert not c.validate(item["claim"], "claim")
+    found, _ = find(unified)
+    assert not [r for r in found if r["verdict"] == "copy"]  # no copy pair between cuts of one sentence
+
+
+def test_a_claim_that_names_what_it_replaces_is_paired_with_what_mentions_it():
+    dec = source("estudio", "decisoes.md", "estudio", "agenda", "on_demand", layer="T2")
+    guia = source("estudio", "guia-roteiro.md", "estudio", "law", "on_task")
+    other = source("oficina", "guia.md", "oficina", "law", "always")
+    entries = {
+        "H_DEC": reading(dec, 4, '✅ Atualização 21/11: o tom agora é de clareza, não "texto enxuto" (decisão da Lia)',
+                         category="decision", authority="owner_approved", date="2026-11-21", subject="tom-dos-textos"),
+        "H_OLD": reading(guia, 9, "Antes de entregar um roteiro, reler o guia de texto enxuto e cortar tudo que sobra.",
+                         subject="revisao-de-roteiro"),
+        "H_NOPE": reading(guia, 15, "Os roteiros longos ficam na pasta de rascunhos.", subject="pasta-de-roteiros"),
+        "H_HINT": reading(dec, 8, "As capas agora vão para a gráfica do centro.", category="decision", date="2026-11-12",
+                          subject="grafica-nova", supersedes_hint="a regra de 05/11 que mandava as capas para a gráfica do bairro"),
+        "H_CAPA": reading(guia, 20, "As capas seguem para a gráfica do bairro, toda segunda.", date="2026-11-05",
+                          subject="grafica-das-capas"),
+        "H_DATE": reading(guia, 30, "O cofre das fotos roda de madrugada.", date="2026-11-05"),  # only the date of H_HINT: not enough
+        "H_SUBST": reading(dec, 12, "Isso substitui a regra antiga das vinhetas em vídeo curto.", category="decision", date="2026-11-14"),
+        "H_VIN": reading(guia, 25, "Toda vinheta de vídeo curto tem no máximo três segundos.", subject="vinhetas"),
+        "O_ENX": reading(other, 3, "O guia de texto enxuto vale para as legendas.", notebook="oficina"),
+    }
+    names = {e["claim_id"]: name for name, e in entries.items()}
+    unified, _, _ = unify(list(entries.values()), [dec, guia, other], ["estudio", "oficina"])
+    found, summary = find(unified)
+    by = {frozenset((names[r["a"]["id"]], names[r["b"]["id"]])): r for r in found}
+    for pair in (P("H_DEC", "H_OLD"), P("H_HINT", "H_CAPA"), P("H_SUBST", "H_VIN")):
+        assert pair in by and "hint" in by[pair]["reasons"], pair
+        assert by[pair]["jaccard"] < cand_mod.LEXICAL_MIN  # found by the hint, not by the words
+    assert set(by) == {P("H_DEC", "H_OLD"), P("H_HINT", "H_CAPA"), P("H_SUBST", "H_VIN")}  # nothing else, never O_ENX
+    assert summary["by_reason"]["hint"] == 3 and summary["claims_naming_what_they_replace"] == 3
+
+
+def test_a_memory_index_line_is_a_truncated_mention_not_an_item(tmp_path):
+    index = source("memoria-agente", "MEMORY.md", "ambiguous", "memory", "always")
+    note = source("memoria-agente", "nota-capas.md", "ambiguous", "memory", "on_task")
+    entries = {
+        "IDX": reading(index, 4, "Capas: fundo escuro e título curto (ver a nota)", category="memory"),
+        "NOTE": reading(note, 3, "As capas usam fundo escuro e título curto em todo vídeo.", category="memory"),
+        "LAWC": reading(LAW, 50, "As capas usam fundo claro em todo vídeo."),
+    }
+    names = {e["claim_id"]: name for name, e in entries.items()}
+    ids = {name: e["claim_id"] for name, e in entries.items()}
+    unified, _, _ = unify(list(entries.values()), [index, note, LAW], ["estudio"])
+    assert {names[u["claim_id"]]: u["memory_index"] for u in unified} == {"IDX": True, "NOTE": False, "LAWC": False}
+    claims_file = tmp_path / "claims.jsonl"
+    claims_file.write_text("".join(json.dumps(u, ensure_ascii=False) + "\n" for u in unified), encoding="utf-8")
+
+    def pair(x: str, y: str, verdict: str, winner: str | None = None) -> dict[str, Any]:
+        a, b = sorted((ids[x], ids[y]))
+        side = None if winner is None else ("a" if ids[winner] == a else "b")
+        return {"kind": "pair", "id": c.pair_id(a, b), "a": a, "b": b, "verdict": verdict, "winner": side,
+                "confidence": "high", "why": "x", "judge": "m", "level": "cheap"}
+
+    pairs_file = tmp_path / "pairs.jsonl"
+    records = [pair("IDX", "NOTE", "copy"), pair("IDX", "LAWC", "conflicts"), pair("NOTE", "LAWC", "conflicts")]
+    pairs_file.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    summary = run_resolve(pairs_file, claims_file, tmp_path / "fila")
+    items = read_lines(tmp_path / "fila" / "resolutions.jsonl")
+    assert [frozenset((names[r["a"]], names[r["b"]])) for r in items] == [P("NOTE", "LAWC")]
+    truncated = read_lines(tmp_path / "fila" / "truncated.jsonl")
+    assert len(truncated) == 1 and names[truncated[0]["index_claim"]] == "IDX" and names[truncated[0]["note_claim"]] == "NOTE"
+    assert summary["memory_index_other_pairs"] == [records[1]["id"]]
+    assert summary["not_queued"] == {"memory_index_mention": 1, "memory_index_other": 1}
+
+
+def test_history_already_written_stays_visible_but_can_wait(tmp_path):
+    entries = {
+        "OLD": reading(REVISAO, 8, "A pesquisa longa vai primeiro para o outro agente.", status="revoked", authority="owner_approved",
+                       date="2026-11-22"),
+        "NEW": reading(REVISAO, 12, "O agente principal faz a pesquisa longa com os próprios ajudantes.", date="2026-12-05"),
+        "OLD2": reading(LAW, 60, "A pesquisa curta vai primeiro para o outro agente.", status="superseded"),
+        "NEW2": reading(LAW, 61, "O agente principal faz a pesquisa curta sozinho.", date="2026-12-05"),
+    }
+    names = {e["claim_id"]: n for n, e in entries.items()}
+    ids = {n: e["claim_id"] for n, e in entries.items()}
+    unified, _, _ = unify(list(entries.values()), [REVISAO, LAW], ["estudio"])
+    claims_file = tmp_path / "claims.jsonl"
+    claims_file.write_text("".join(json.dumps(u, ensure_ascii=False) + "\n" for u in unified), encoding="utf-8")
+    records = []
+    for old, new in (("OLD", "NEW"), ("OLD2", "NEW2")):
+        a, b = sorted((ids[old], ids[new]))
+        records.append({"kind": "pair", "id": c.pair_id(a, b), "a": a, "b": b, "verdict": "supersedes",
+                        "winner": "a" if a == ids[new] else "b", "confidence": "high", "why": "x", "judge": "m", "level": "medium"})
+    (tmp_path / "pairs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    summary = run_resolve(tmp_path / "pairs.jsonl", claims_file, tmp_path / "fila")
+    by = {frozenset((names[r["a"]], names[r["b"]])): r for r in read_lines(tmp_path / "fila" / "resolutions.jsonl")}
+    assert summary["already_settled"] == 1 and summary["not_queued"] == {}
+    # the old rule in the owner's words, already revoked, does not win back over the new one (rule 2 would say so)
+    for pair, new in ((P("OLD", "NEW"), "NEW"), (P("OLD2", "NEW2"), "NEW2")):
+        assert names[by[pair][by[pair]["winner"]]] == new and by[pair]["rule_applied"] == "revoked_or_superseded_by_owner"
+    # read on task and already revoked: history already written, visible, nothing to change
+    assert by[P("OLD", "NEW")]["priority"] == "can_wait"
+    assert by[P("OLD", "NEW")]["proposal"].startswith("Already written in the notes") and "marked revoked" in by[P("OLD", "NEW")]["proposal"]
+    # read always: the old text still costs every session
+    assert by[P("OLD2", "NEW2")]["priority"] == "important" and by[P("OLD2", "NEW2")]["proposal"].startswith("Take")
+
+
+FORUM_TEXT = "\n".join([
+    "# Fórum de leitores",  # 1
+    "",  # 2
+    "## 02/11: conta do fórum encerrada, regra do fórum suspensa",  # 3
+    "- O agente não responde mais no fórum em nome da Lia.",  # 4
+    "",  # 5
+    "## ✅ Regra 01/11: o agente responde no fórum como a Lia",  # 6
+    "",  # 7
+    '- Autorização: "pode responder as dúvidas simples como se fosse eu".',  # 8
+    "- Ritmo: no máximo três respostas por dia, sem link.",  # 9
+    "",  # 10
+    "## ✅ Regra 05/11: o resumo semanal sai na sexta",  # 11
+    "- O resumo semanal sai toda sexta, com os números da semana.",  # 12
+    "- REVOGADA em 20/11: o resumo também ia para a lista antiga.",  # 13
+    "",  # 14
+    "## Arquivo",  # 15
+    "- ✅ Regra: o painel antigo de leitura fica aberto para consulta (REVOGADA em 10/11).",  # 16
+    "",  # 17
+    "## ✅ Regra 03/11: a planilha de capas fica na pasta da equipe",  # 18
+    "- A planilha de capas fica na pasta da equipe, atualizada toda manhã.",  # 19
+]) + "\n"
+
+
+@pytest.fixture
+def seal_world(tmp_path: Path) -> dict[str, Any]:
+    marks = ["✅ Regra", "Regra", "Decisão", "REVOGADA", "SUSPENSA", "NUNCA"]
+    (tmp_path / "estudio.lastro.json").write_text(json.dumps(
+        {"lastro_profile": 1, "notebook": "estudio", "root": "notas/estudio", "decision_marks": marks}), encoding="utf-8")
+    workspace = tmp_path / "workspace.json"
+    workspace.write_text(json.dumps({"lastro_workspace": 1, "notebooks": [{"name": "estudio", "profile": "estudio.lastro.json"}]}),
+                         encoding="utf-8")
+    data = FORUM_TEXT.encode("utf-8")
+    (tmp_path / "copia").mkdir()
+    (tmp_path / "copia" / "forum.md").write_bytes(data)
+    forum = source("estudio", "forum.md", "estudio", "law", "always", path=(tmp_path / "copia" / "forum.md").as_posix(),
+                   sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
+    q8 = 'Autorização: "pode responder as dúvidas simples como se fosse eu".'
+    entries = {
+        "S8": reading(forum, 8, q8, "claude", status="suspended", authority="owner_quote", date="2026-11-01"),
+        "S8b": reading(forum, 8, "pode responder as dúvidas simples como se fosse eu", "codex", status="suspended"),
+        "S8c": reading(forum, 8, '"pode responder as dúvidas simples como se fosse eu"', "antigravity"),
+        "S9": reading(forum, 9, "Ritmo: no máximo três respostas por dia, sem link.", status="superseded"),
+        "S13": reading(forum, 13, "o resumo também ia para a lista antiga.", status="revoked", date="2026-11-20"),
+        "S16": reading(forum, 16, "o painel antigo de leitura fica aberto para consulta", status="revoked"),
+        "S19": reading(forum, 19, "A planilha de capas fica na pasta da equipe, atualizada toda manhã.", status="superseded"),
+        "S4": reading(forum, 4, "O agente não responde mais no fórum em nome da Lia."),
+    }
+    inventory = tmp_path / "inventory.jsonl"
+    inventory.write_text(json.dumps(forum, ensure_ascii=False) + "\n", encoding="utf-8")
+    verified = tmp_path / "verified-claims.jsonl"
+    verified.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries.values()), encoding="utf-8")
+    return {"root": tmp_path, "workspace": workspace, "inventory": inventory, "verified": verified, "out": tmp_path / "out",
+            "ids": {name: e["claim_id"] for name, e in entries.items()}, "forum": forum}
+
+
+def test_a_revoked_rule_that_keeps_the_rule_seal_becomes_an_item(seal_world):
+    w = seal_world
+    summary = run_pairs([w["verified"]], w["inventory"], w["workspace"], w["out"])
+    seals = read_lines(w["out"] / "seals.jsonl")
+    names = {cid: name for name, cid in w["ids"].items()}
+    assert {names[s["claim"]]: (s["seal_line"], s["mark"]) for s in seals} == {
+        "S8": (6, "✅ Regra"), "S9": (6, "✅ Regra"), "S19": (18, "✅ Regra")}
+    assert summary["seals"] == {"out_of_force": 5, "checked": 5, "marked_revoked": 2, "no_seal": 0, "unreadable": 0, "stale_seals": 3}
+    assert summary["claims"]["joined_ids"] == 2  # the three cuts of line 8 are one claim
+    (w["root"] / "pairs.jsonl").write_text("", encoding="utf-8")
+    result = run_resolve(w["root"] / "pairs.jsonl", w["out"] / "claims.jsonl", w["root"] / "fila")
+    items = read_lines(w["root"] / "fila" / "resolutions.jsonl")
+    assert result["from_seals"] == 2 and len(items) == 2
+    assert all(not c.validate(r, "resolution") for r in items)
+    forum_item, sheet_item = items  # queue order: blocking first
+    # the forum seal touches a public action: blocking; the sheet one: important
+    assert (names[forum_item["a"]], forum_item["b"] == forum_item["a"], forum_item["priority"]) == ("S8", True, "blocking")
+    assert (names[sheet_item["a"]], sheet_item["priority"]) == ("S19", "important")
+    for item in items:
+        assert (item["resolution_kind"], item["rule_applied"], item["winner"]) == ("superseded_cited", "revoked_or_superseded_by_owner", None)
+    assert forum_item["proposal"].startswith("Mark the text at forum.md:6") and "2 claims under it are out of force" in forum_item["proposal"]
+    assert sheet_item["proposal"].startswith("Mark the text at forum.md:18") and "superseded" in sheet_item["proposal"]
+
+
+def test_a_changed_source_is_not_read_for_seals(seal_world):
+    w = seal_world
+    Path(w["forum"]["path"]).write_text(FORUM_TEXT + "- uma linha nova\n", encoding="utf-8")
+    summary = run_pairs([w["verified"]], w["inventory"], w["workspace"], w["out"])
+    assert summary["seals"]["stale_seals"] == 0 and summary["seals"]["unreadable"] == 5
+
+
+def test_judge_reuses_earlier_verdicts_and_lists_what_is_new(scenario):
+    run_scenario_pairs(scenario)
+    first = scenario["root"] / "j1"
+    run_judge(scenario["out"] / "candidates.jsonl", "cheap", first, FakeJudge())
+    judged_before = [p for p in read_lines(first / "pairs.jsonl") if p["judge"] != "exact-quote"]
+    kept = judged_before[:4]
+    swapped = {**judged_before[4], "a": judged_before[4]["b"], "b": judged_before[4]["a"]}  # not the same pair any more
+    old = scenario["root"] / "old-pairs.jsonl"
+    old.write_text("".join(json.dumps(p) + "\n" for p in kept + [swapped]), encoding="utf-8")
+
+    def refuse(call: JudgeCall) -> RunResult:
+        raise AssertionError("no CLI should run")
+
+    out = scenario["root"] / "j2"
+    summary = run_judge(scenario["out"] / "candidates.jsonl", "cheap", out, refuse, dry_run=True, reuse=old)
+    assert (summary["reused"], summary["pending"], summary["pairs"]) == (4, 6, 6)
+    pairs = read_lines(out / "pairs.jsonl")
+    assert len(pairs) == 3 + 4 and {p["id"] for p in kept} <= {p["id"] for p in pairs}
+    pending = {r["pair_id"] for r in read_lines(out / "pending.jsonl")}
+    assert len(pending) == 6 and not pending & {p["id"] for p in kept} and judged_before[4]["id"] in pending

@@ -15,12 +15,20 @@ candidate when:
     status        one is superseded, revoked or suspended and the other is in force,
                   on the same subject (or, when either has no subject, with words
                   overlapping by at least STATUS_LEXICAL_MIN)
+    hint          one says it replaces, updates or revokes something (its
+                  `supersedes_hint`, or a phrase such as "isso substitui X", "agora
+                  é Y, não X", "em vez de X", "replaces X", "no longer X"), and the
+                  other mentions what X names, however low their word overlap:
+                  a quoted phrase of X, at least two of its key words (one, when X
+                  has only one; a key word also matches a longer or shorter form
+                  of five letters or more), or a date of X equal to the other's date
+                  together with one key word (a date alone matched half the notebook
+                  in the first real run)
 
-Content words are the words of the statement and the quote, lowercased,
-without accents, without the short list of empty words below (articles,
-prepositions, and on purpose the polarity words "sempre/nunca/always/never",
-so that "always X" and "never X" look alike), a final "s" taken off words
-longer than four letters.
+Content words are those of `lastro.pairs.text`. The key words of X are its
+content words minus the vocabulary of replacing itself (HINT_GENERIC_WORDS),
+numbers, and the words found in more than a tenth of the pool's claims (at
+least HINT_FREQUENT_MIN of them), such as the owner's name.
 
 Thresholds, chosen on the fictitious fixtures and to be checked on the first
 real run (they are constants, so the run can move them and say so):
@@ -32,6 +40,7 @@ real run (they are constants, so the run can move them and say so):
                              shared scope +0.1, plus the Jaccard); a pair stays when it is in
                              the best 5 of either claim
     STATUS_TOP_K = 10        per out-of-force claim, its 10 best in-force partners
+    HINT_TOP_K = 6           per claim that names what it replaces, its 6 best matches
 
 Never a candidate: two State claims (a newer state wins alone, plan 4.1:
 an old state is not a conflict), and two claims that are both out of force
@@ -50,7 +59,6 @@ counts in the Jaccard.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -59,62 +67,74 @@ from lastro.pairs import PairsError
 from lastro.pairs.claims import (
     LEVEL_RANK, OUT_OF_FORCE, READ_RANK, claim_view, read_verified, unify, write_json, write_jsonl,
 )
-from lastro.schema.contracts import normalize_text, pair_id, strip_markdown
+from lastro.pairs.text import STOPWORDS, content_words, jaccard, plain, quote_key  # noqa: F401 (used by callers)
+from lastro.schema.contracts import normalize_text, pair_id
 
 LEXICAL_MIN = 0.5
 SCOPE_LEXICAL_MIN = 0.25
 STATUS_LEXICAL_MIN = 0.25
 TOP_K = 5
 STATUS_TOP_K = 10
+HINT_TOP_K = 6
 SUBJECT_BONUS = 0.5
 SCOPE_BONUS = 0.1
 FREQUENT_WORD_SHARE = 0.02
 FREQUENT_WORD_MIN = 50
+HINT_FREQUENT_SHARE = 0.1
+HINT_FREQUENT_MIN = 5
+HINT_PREFIX_MIN = 5
 
-# Accents are taken off before this list is used.
-STOPWORDS = frozenset("""
-a o as os um uma uns umas de da do das dos em na no nas nos num numa por pelo pela pelos pelas para pra pro
-com sem e ou que se ser sao foi era esta este isso isto essa esse aquele aquela ao aos como mais mas muito ja
-so tambem quando onde seu sua seus suas ele ela eles elas lhe nao sim sempre nunca todo toda todos todas cada
-ate apos antes depois entre sobre ter tem vai vao fica ficam deve devem pode podem agente agentes regra
-the an of to in on at for with without and or is are be been was were it its this that these those by from as
-not no never always do does did only also any each every all their there than then into before after must
-should can may will agent agents rule
+# Where a text says what it replaces: the group is X. Matched on the text without accents, in lowercase.
+REPLACE_PATTERNS = (
+    re.compile(r"\bagora\b[^.;!?]*?,?\s+nao\s+(?:mais\s+)?(?:e\s+)?([^.;!?]+)"),
+    re.compile(
+        r"\b(?:substitui|substituiu|substituindo|substituira|atualiza|atualizou|revoga|revogou|anula|anulou|"
+        r"cancela|cancelou|no lugar d[aoe]s?|em vez d[aoe]s?|ao inves d[aoe]s?)\s+([^.;!?]+)"
+    ),
+    re.compile(r"\b(?:replaces?|replaced|supersedes?|superseded|updates?|revokes?|revoked|overrides?|instead of|no longer)\s+([^.;!?]+)"),
+)
+HINT_GENERIC_WORDS = frozenset("""
+regra padrao decisao nova novo antiga antigo anterior versao substitui substituida substituido removida removido
+revogada revogado suspensa suspenso atualizacao old new previous version decision pattern replaced removed revoked
+fazer faz feito hoje ainda primeiro primeira grande pequeno mandava mandar enviar usar passa passar manda
 """.split())
-
-_WORD = re.compile(r"[a-z0-9]+")
-_LEAD = re.compile(r"^\W+")
-_TRAIL = re.compile(r"\W+$")
-
-
-def plain(text: str) -> str:
-    """Lowercase, no accents, no emphasis markers."""
-    decomposed = unicodedata.normalize("NFKD", strip_markdown(text).casefold())
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+_QUOTED = re.compile(r"[\"'`]([^\"'`]{3,60})[\"'`]")
+_DATE_BR = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b")
+_DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 
 
-def content_words(text: str) -> frozenset[str]:
-    words = set()
-    for word in _WORD.findall(plain(text)):
-        if word in STOPWORDS or (len(word) < 3 and not word.isdigit()):
-            continue
-        if len(word) > 4 and word.endswith("s"):
-            word = word[:-1]
-        words.add(word)
-    return frozenset(words)
+def hint_texts(view: dict[str, Any]) -> list[str]:
+    """What a claim says it replaces: its supersedes_hint and every X of REPLACE_PATTERNS, plain."""
+    texts = [plain(normalize_text(view["supersedes_hint"]))] if view.get("supersedes_hint") else []
+    for text in (view["quote"], view["statement"]):
+        flat = plain(normalize_text(text))
+        for pattern in REPLACE_PATTERNS:
+            texts += [m.group(1).strip() for m in pattern.finditer(flat)]
+    return [t for t in dict.fromkeys(texts) if t]
 
 
-def quote_key(quote: str) -> str:
-    """What two quotes share when they are the same text: words in order, case, list marks and end punctuation aside."""
-    text = normalize_text(strip_markdown(quote)).casefold()
-    return _TRAIL.sub("", _LEAD.sub("", text))
+def hint_keys(texts: list[str], frequent: set[str]) -> tuple[set[str], set[str], set[tuple[str | None, int, int]]]:
+    """(quoted phrases, key words, dates) of what a claim says it replaces."""
+    phrases, words, dates = set(), set(), set()
+    for text in texts:
+        phrases.update(p.strip() for p in _QUOTED.findall(text) if p.strip())
+        words.update(w for w in content_words(text) if not w.isdigit() and w not in HINT_GENERIC_WORDS and w not in frequent)
+        for day, month, year in _DATE_BR.findall(text):
+            if 1 <= int(month) <= 12 and 1 <= int(day) <= 31:
+                dates.add((year or None, int(month), int(day)))
+        for year, month, day in _DATE_ISO.findall(text):
+            dates.add((year, int(month), int(day)))
+    return phrases, words, dates
 
 
-def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
-    if not a or not b:
-        return 0.0
-    shared = len(a & b)
-    return shared / (len(a) + len(b) - shared)
+def _word_hits(keys: set[str], words: frozenset[str]) -> int:
+    hits = 0
+    for key in keys:
+        if key in words or any(
+            min(len(key), len(w)) >= HINT_PREFIX_MIN and (w.startswith(key) or key.startswith(w)) for w in words
+        ):
+            hits += 1
+    return hits
 
 
 def scope_tokens(scope: dict[str, Any]) -> frozenset[str]:
@@ -126,12 +146,15 @@ def scope_tokens(scope: dict[str, Any]) -> frozenset[str]:
 
 
 class _Member:
-    __slots__ = ("view", "local", "words", "key", "scope", "out", "state")
+    __slots__ = ("view", "local", "words", "key", "scope", "out", "state", "flat", "hint_words")
 
     def __init__(self, view: dict[str, Any], local: bool) -> None:
         self.view = view
         self.local = local
         self.words = content_words(f"{view['statement']} {view['quote']}")
+        with_subject = f"{view['statement']} {view['quote']} {(view.get('subject') or '').replace('-', ' ')}"
+        self.flat = plain(normalize_text(with_subject))
+        self.hint_words = content_words(with_subject)
         self.key = quote_key(view["quote"])
         self.scope = scope_tokens(view["scope"])
         self.out = view["status"] in OUT_OF_FORCE
@@ -258,13 +281,49 @@ def _pool(local: list[dict[str, Any]], others: list[dict[str, Any]], notebook: s
         for neg, _, pair, jac in found[:STATUS_TOP_K]:
             status[pair] = (-neg, jac)
 
-    for pair in sorted(kept | set(status)):
+    # 4. a claim that names what it replaces, against the claims that mention it
+    df: Counter[str] = Counter(word for m in members for word in m.hint_words)
+    frequent = {w for w, count in df.items() if count > max(HINT_FREQUENT_MIN, HINT_FREQUENT_SHARE * n)}
+    hinted: dict[tuple[int, int], float] = {}
+    for i, m in enumerate(members):
+        texts = hint_texts(m.view)
+        if not texts:
+            continue
+        phrases, keys, dates = hint_keys(texts, frequent)
+        if not (phrases or keys or dates):
+            continue
+        stats["hinted_claims"] += 1
+        found_h = []
+        for j, other in enumerate(members):
+            if not judged_ok(i, j):
+                continue
+            said = sum(1 for p in phrases if p in other.flat)
+            hits = _word_hits(keys, other.hint_words)
+            date = other.view.get("date")
+            dated = bool(date) and any(
+                (year is None or date[:4] == year) and int(date[5:7]) == month and int(date[8:10]) == day
+                for year, month, day in dates
+            )
+            # a date alone matches half a notebook: it counts only next to a phrase or a key word
+            if not (said or (keys and hits >= min(2, len(keys))) or (dated and hits >= 1)):
+                continue
+            score = 3 * said + hits + 2 * dated + jaccard(m.words, other.words)
+            found_h.append((-score, other.view["id"], (min(i, j), max(i, j))))
+        found_h.sort()
+        stats["capped"] += max(0, len(found_h) - HINT_TOP_K)
+        for neg, _, pair in found_h[:HINT_TOP_K]:
+            hinted[pair] = max(hinted.get(pair, 0.0), -neg)
+
+    for pair in sorted(kept | set(status) | set(hinted)):
         i, j = pair
-        reasons, score, jac = info.get(pair, (set(), 0.0, 0.0))
+        reasons, score, jac = info.get(pair, (set(), 0.0, jaccard(members[i].words, members[j].words)))
         if pair in status:
             reasons = reasons | {"status"}
             score = max(score, status[pair][0])
             jac = status[pair][1]
+        if pair in hinted:
+            reasons = reasons | {"hint"}
+            score = max(score, hinted[pair])
         out.append(_record(members[i], members[j], notebook, reasons, score, jac, None))
         for reason in reasons:
             stats[reason] += 1
@@ -292,11 +351,12 @@ def find(unified: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
     found.sort(key=lambda r: r["pair_id"])
     summary = {
         "candidates": len(found), "copies": stats["copy"], "to_judge": stats["to_judge"],
-        "by_reason": {k: stats[k] for k in ("same_quote", "same_subject", "shared_scope", "lexical", "status")},
-        "by_notebook": per_notebook, "dropped_by_cap": stats["capped"],
+        "by_reason": {k: stats[k] for k in ("same_quote", "same_subject", "shared_scope", "lexical", "status", "hint")},
+        "by_notebook": per_notebook, "dropped_by_cap": stats["capped"], "claims_naming_what_they_replace": stats["hinted_claims"],
         "frequent_words_skipped": stats["frequent_words_skipped"],
         "thresholds": {"lexical_min": LEXICAL_MIN, "scope_lexical_min": SCOPE_LEXICAL_MIN,
-                       "status_lexical_min": STATUS_LEXICAL_MIN, "top_k": TOP_K, "status_top_k": STATUS_TOP_K},
+                       "status_lexical_min": STATUS_LEXICAL_MIN, "top_k": TOP_K, "status_top_k": STATUS_TOP_K,
+                       "hint_top_k": HINT_TOP_K},
     }
     summary["by_reason"]["same_quote"] = stats["copy"]
     return found, summary
@@ -305,7 +365,7 @@ def find(unified: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str,
 # --- the command ------------------------------------------------------------------------
 
 
-def _notebook_roots(workspace_file: str | Path) -> tuple[list[str], list[tuple[str, Path]]]:
+def _notebook_roots(workspace_file: str | Path) -> tuple[list[str], list[tuple[str, Path]], dict[str, Any]]:
     from lastro import inventory
     from lastro.schema.profile import ProfileError
 
@@ -315,7 +375,7 @@ def _notebook_roots(workspace_file: str | Path) -> tuple[list[str], list[tuple[s
         raise PairsError(f"{workspace_file}: {exc}") from exc
     names = [entry.name for entry in ws.all_notebooks()]
     roots = [(name, p.root) for name, p in profiles.items()] + [(m.name, m.path) for m in ws.agent_memory]
-    return names, roots
+    return names, roots, profiles
 
 
 def check_out(out: Path, roots: list[tuple[str, Path]]) -> None:
@@ -330,12 +390,13 @@ def check_out(out: Path, roots: list[tuple[str, Path]]) -> None:
 
 
 def run_pairs(verified: list[str | Path], inventory_file: str | Path, workspace_file: str | Path, out: str | Path) -> dict[str, Any]:
-    """Unify the claims, find the candidates, write the four files. Returns the summary."""
+    """Unify the claims, find the candidates and the stale seals, write the five files. Returns the summary."""
+    from lastro.pairs.seals import find_seals
     from lastro.verify import VerifyError
     from lastro.verify.ledger import load_inventory
 
     out = Path(out)
-    names, roots = _notebook_roots(workspace_file)
+    names, roots, profiles = _notebook_roots(workspace_file)
     check_out(out, roots)
     try:
         inventory = load_inventory(inventory_file)
@@ -344,10 +405,12 @@ def run_pairs(verified: list[str | Path], inventory_file: str | Path, workspace_
     entries, read_stats = read_verified(verified)
     unified, held, unify_stats = unify(entries, inventory, names)
     found, cand_stats = find(unified)
+    seals, seal_stats = find_seals(unified, inventory, profiles, Path(inventory_file).parent)
     out.mkdir(parents=True, exist_ok=True)
     write_jsonl(out / "claims.jsonl", unified)
     write_jsonl(out / "claims-held.jsonl", held)
     write_jsonl(out / "candidates.jsonl", found)
-    summary = {"read": read_stats, "claims": unify_stats, "candidates": cand_stats, "notebooks": names}
+    write_jsonl(out / "seals.jsonl", seals)
+    summary = {"read": read_stats, "claims": unify_stats, "candidates": cand_stats, "seals": seal_stats, "notebooks": names}
     write_json(out / "pairs-summary.json", summary)
     return summary

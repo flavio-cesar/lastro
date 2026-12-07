@@ -39,6 +39,12 @@ Written to the out folder:
 
 `--dry-run` writes the requests of the first level to requests/dry-run/ and
 says how many runs and how many tokens it would take. It calls nothing.
+
+`--reuse FILE` takes the final verdicts of an earlier pairs.jsonl for the pairs
+that stayed the same (same pair id, same a and b) and asks only the others.
+With `--dry-run` it also writes pairs.jsonl with what is already known (the
+copies and the reused verdicts) and pending.jsonl with the pairs still to
+judge, so the queue can be previewed without calling a model.
 """
 
 from __future__ import annotations
@@ -489,11 +495,35 @@ def plan_level(candidates: list[dict[str, Any]], level: str, out: Path, *, batch
 # --- the command ----------------------------------------------------------------------------------
 
 
+def copy_pair(candidate: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": "pair", "id": candidate["pair_id"], "a": candidate["a"]["id"], "b": candidate["b"]["id"], "verdict": "copy",
+        "winner": None, "confidence": "high", "why": "The same quote, word for word, in two files (found with no model).",
+        "judge": COPY_JUDGE, "level": "cheap",
+    }
+
+
+def reused_verdicts(path: str | Path, todo: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Valid verdicts of an earlier pairs.jsonl for the same pairs (same id, same a and b), never copies by quote."""
+    wanted = {c["pair_id"]: c for c in todo}
+    found: dict[str, dict[str, Any]] = {}
+    for _, record, problem in read_jsonl(Path(path)):
+        if problem or not isinstance(record, dict) or validate(record, "pair") or record["judge"] == COPY_JUDGE:
+            continue
+        candidate = wanted.get(record["id"])
+        if candidate and record["a"] == candidate["a"]["id"] and record["b"] == candidate["b"]["id"]:
+            found[record["id"]] = record
+    return found
+
+
 def run_judge(
     candidates_file: str | Path, level: str, out: str | Path, runner: Runner | None = None, *,
     dry_run: bool = False, batch_size: int = BATCH_SIZE, escalate: bool = True, timeout: float = TIMEOUT_S,
-    models: dict[str, str] = MODELS,
+    models: dict[str, str] = MODELS, reuse: str | Path | None = None,
 ) -> dict[str, Any]:
+    """Judge the candidates. `reuse`: an earlier pairs.jsonl whose final verdicts stand for the same pairs
+    (same pair id, same a and b); only the other pairs are asked. With `dry_run` and `reuse`, pairs.jsonl
+    holds what is already known (copies and reused verdicts) and pending.jsonl the pairs still to judge."""
     if level not in LEVELS:
         raise JudgeError(f"level must be one of {', '.join(LEVELS)}")
     if batch_size < 1:
@@ -502,24 +532,26 @@ def run_judge(
     out.mkdir(parents=True, exist_ok=True)
     candidates = load_candidates(candidates_file)
     copies = [c for c in candidates if c.get("verdict") == "copy"]
-    todo = [c for c in candidates if c.get("verdict") != "copy"]
+    todo_all = [c for c in candidates if c.get("verdict") != "copy"]
+    reused_final = reused_verdicts(reuse, todo_all) if reuse else {}
+    todo = [c for c in todo_all if c["pair_id"] not in reused_final]
+    known = {c["pair_id"]: copy_pair(c) for c in copies}
+    known.update(reused_final)
     if dry_run:
         plan = plan_level(todo, level, out, batch_size=batch_size, models=models)
         if level == "cheap" and escalate:
             plan["medium_after"] = f"decided after the cheap answers: at most {len(todo)} pairs go up to {models['medium']}"
-        summary = {"dry_run": True, "candidates": len(candidates), "copies_without_model": len(copies), **plan}
+        summary = {"dry_run": True, "candidates": len(candidates), "copies_without_model": len(copies),
+                   "reused": len(reused_final), "pending": len(todo), **plan}
+        if reuse:
+            write_jsonl(out / "pairs.jsonl", [known[key] for key in sorted(known)])
+            write_jsonl(out / "pending.jsonl", todo)
         write_json(out / "judge-plan.json", summary)
         return summary
 
     runner = runner or default_runner()
     by_id = {c["pair_id"]: c for c in todo}
-    final: dict[str, dict[str, Any]] = {}
-    for c in copies:
-        final[c["pair_id"]] = {
-            "kind": "pair", "id": c["pair_id"], "a": c["a"]["id"], "b": c["b"]["id"], "verdict": "copy", "winner": None,
-            "confidence": "high", "why": "The same quote, word for word, in two files (found with no model).",
-            "judge": COPY_JUDGE, "level": "cheap",
-        }
+    final: dict[str, dict[str, Any]] = dict(known)
     levels: dict[str, Any] = {}
     reused = _previous(out / f"judged-{level}.jsonl", set(by_id), level)
     results, unanswered, levels[level] = run_level(
@@ -551,7 +583,8 @@ def run_judge(
     write_jsonl(out / "pairs.jsonl", pairs)
     write_jsonl(out / "unanswered.jsonl", [by_id[pid] for pid in sorted(unanswered)])
     summary = {
-        "dry_run": False, "candidates": len(candidates), "copies_without_model": len(copies), "judged": len(todo),
+        "dry_run": False, "candidates": len(candidates), "copies_without_model": len(copies),
+        "reused_from_file": len(reused_final), "judged": len(todo),
         "pairs": len(pairs), "unanswered": len(unanswered), "medium_failed_kept_cheap": len(medium_missing),
         "levels": levels, "escalated": dict(sorted(escalation.items())),
         "verdicts": dict(sorted(Counter(p["verdict"] for p in pairs).items())),
