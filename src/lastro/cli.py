@@ -479,6 +479,81 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pairs(args: argparse.Namespace) -> int:
+    from lastro.pairs import PairsError
+    from lastro.pairs.candidates import run_pairs
+
+    try:
+        summary = run_pairs(args.verified, args.inventory, args.workspace, args.out)
+    except PairsError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if _emit(args, summary):
+        return 0
+    claims, found = summary["claims"], summary["candidates"]
+    print(f"claims: {summary['read']['valid']} readings ({summary['read']['refused']} refused) -> {claims['unified']} claims, "
+          f"{claims['found_by_more_than_one_platform']} found by more than one platform")
+    print("  by notebook: " + (", ".join(f"{k} {v}" for k, v in claims["by_route"].items()) or "none"))
+    print("  held apart:  " + (", ".join(f"{k} {v}" for k, v in claims["held_by_reason"].items()) or "none"))
+    print(f"candidates: {found['candidates']} ({found['copies']} copies with no model, {found['to_judge']} to judge, "
+          f"{found['dropped_by_cap']} dropped by the cap)")
+    print("  by reason:   " + ", ".join(f"{k} {v}" for k, v in found["by_reason"].items()))
+    print(f"written to {args.out}")
+    return 0
+
+
+def cmd_judge(args: argparse.Namespace) -> int:
+    from lastro.pairs import PairsError
+    from lastro.pairs.judge import run_judge
+
+    try:
+        summary = run_judge(args.candidates, args.level, args.out, dry_run=args.dry_run, batch_size=args.batch_size,
+                            escalate=not args.no_escalate, timeout=args.timeout)
+    except PairsError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if _emit(args, summary):
+        return 0
+    if summary["dry_run"]:
+        print(f"dry run, nothing called: {summary['pairs']} pairs to judge in {summary['runs']} runs of {summary['model']} "
+              f"({summary['copies_without_model']} copies need no model)")
+        print(f"  request tokens {summary['request_tokens']:,}; estimated input {summary['estimated_input_tokens']:,}, "
+              f"output {summary['estimated_output_tokens']:,} ({summary['how_estimated']})")
+        if summary.get("medium_after"):
+            print(f"  medium: {summary['medium_after']}")
+        print(f"  requests in {summary['requests']}")
+        return 0
+    for level, stats in summary["levels"].items():
+        print(f"{level:7} {stats['model']}: {stats['asked']} asked, {stats['answered']} answered, {stats['unanswered']} unanswered, "
+              f"{stats['runs']} runs, {stats.get('reused', 0)} reused; problems: "
+              + (", ".join(f"{k} {v}" for k, v in stats["problems"].items()) or "none"))
+    print("escalated: " + (", ".join(f"{k} {v}" for k, v in summary["escalated"].items()) or "none"))
+    print("verdicts:  " + ", ".join(f"{k} {v}" for k, v in summary["verdicts"].items()))
+    print(f"written to {args.out}")
+    return 0
+
+
+def cmd_resolve(args: argparse.Namespace) -> int:
+    from lastro.pairs import PairsError
+    from lastro.pairs.queue import run_resolve
+
+    try:
+        summary = run_resolve(args.pairs, args.claims, args.out, args.lang)
+    except PairsError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if _emit(args, summary):
+        return 0
+    print(f"queue: {summary['resolutions']} items, " + ", ".join(f"{k} {v}" for k, v in summary["by_priority"].items()))
+    print("  by rule:   " + ", ".join(f"{k} {v}" for k, v in summary["by_rule"].items()))
+    print("  by kind:   " + ", ".join(f"{k} {v}" for k, v in summary["by_kind"].items()))
+    print("  not queued: " + (", ".join(f"{k} {v}" for k, v in summary["not_queued"].items()) or "none"))
+    for item in summary["blocking"]:
+        print(f"  BLOCKING {item['id']} ({item['notebook']}): {item['proposal']}")
+    print(f"written to {args.out}")
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     from lastro import install
 
@@ -693,6 +768,27 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--outputs", required=True, metavar="DIR", help="the reader outputs: <platform>/<pack>/out-NNN.jsonl (one file per batch) or <platform>/<pack>.jsonl")
     verify.add_argument("--out", required=True, metavar="DIR", help="where the seven result files go")
     verify.add_argument("--profiles", nargs="+", metavar="FILE", help="a workspace file or notebook profiles, for the decision marks (without it, marks are skipped)")
+
+    pairs = with_json(add("pairs", cmd_pairs, "unify the verified claims of every platform and find the pairs that may conflict, inside each notebook and against the global one (no model)"))
+    pairs.add_argument("--verified", required=True, nargs="+", metavar="PATH", help="verified-claims.jsonl files, or folders that hold them")
+    pairs.add_argument("--inventory", required=True, metavar="FILE", help="the inventory (JSON Lines of source records)")
+    pairs.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file: which notebooks exist")
+    pairs.add_argument("--out", required=True, metavar="DIR", help="where claims.jsonl, claims-held.jsonl, candidates.jsonl and pairs-summary.json go")
+
+    judge = with_json(add("judge", cmd_judge, "judge the candidate pairs with an agent CLI: a cheap model, then a medium one for what is unsure or takes a rule out of force"))
+    judge.add_argument("--candidates", required=True, metavar="FILE", help="candidates.jsonl from `lastro pairs`")
+    judge.add_argument("--level", choices=("cheap", "medium"), default="cheap", help="the first judge (default cheap; medium judges everything with the medium model)")
+    judge.add_argument("--out", required=True, metavar="DIR", help="where pairs.jsonl, the requests, the answers and consumption.jsonl go")
+    judge.add_argument("--dry-run", action="store_true", help="write the requests and say how many runs and tokens they take; call nothing")
+    judge.add_argument("--batch-size", type=int, default=40, help="pairs per request (default 40)")
+    judge.add_argument("--no-escalate", action="store_true", help="with --level cheap: do not send anything up to the medium model")
+    judge.add_argument("--timeout", type=float, default=1800.0, help="seconds per CLI run (default 1800)")
+
+    resolve = with_json(add("resolve", cmd_resolve, "turn the judged pairs into the decision queue: priority, the precedence rule and a proposal (nothing changes in any notebook)"))
+    resolve.add_argument("--pairs", required=True, metavar="FILE", help="pairs.jsonl from `lastro judge`")
+    resolve.add_argument("--claims", required=True, metavar="FILE", help="claims.jsonl from `lastro pairs`")
+    resolve.add_argument("--out", required=True, metavar="DIR", help="where resolutions.jsonl and resolve-summary.json go")
+    resolve.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the proposals (default en)")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),
