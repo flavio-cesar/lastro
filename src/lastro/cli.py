@@ -301,11 +301,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_query(args: argparse.Namespace) -> int:
-    if not args.name:
-        for name in queries.names():
-            print(name)
-        return 0
+def _query_params(args: argparse.Namespace) -> dict[str, Any]:
     params: dict[str, Any] = {}
     for item in args.param or ():
         key, sep, value = item.partition("=")
@@ -315,6 +311,19 @@ def cmd_query(args: argparse.Namespace) -> int:
             params[key] = json.loads(value)
         except ValueError:
             params[key] = value
+    return params
+
+
+def cmd_query(args: argparse.Namespace) -> int:
+    if getattr(args, "query_vault", None):
+        args.vault = args.query_vault
+    if args.vault and (Path(args.vault) / ".lastro-vault").is_file():
+        return _query_notebook(args)
+    if not args.name:
+        for name in queries.names():
+            print(name)
+        return 0
+    params = _query_params(args)
     store = _store(args)
     rows = store.query(args.name, {**queries.defaults(args.name, store.today()), **params})
     if _emit(args, rows):
@@ -322,6 +331,68 @@ def cmd_query(args: argparse.Namespace) -> int:
     for row in rows:
         print(json.dumps(row, ensure_ascii=False, default=str))
     print(f"({len(rows)} rows)")
+    return 0
+
+
+def _query_notebook(args: argparse.Namespace) -> int:
+    """`lastro query --vault <notebook vault> <name>`: the v2 queries in queries/v2/."""
+    from lastro.graphload import queries as notebook_queries
+    from lastro.schema.vaultmark import NotAVault
+
+    if not args.name:
+        for name in notebook_queries.names():
+            print(name)
+        return 0
+    try:
+        rows = notebook_queries.run(args.vault, args.name, _query_params(args))
+    except (NotAVault, ValueError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if _emit(args, rows):
+        return 0
+    for row in rows:
+        print(json.dumps(row, ensure_ascii=False, default=str))
+    print(f"({len(rows)} rows)")
+    return 0
+
+
+def cmd_load_graph(args: argparse.Namespace) -> int:
+    from lastro.graphload import load
+    from lastro.graphload.inputs import LoadError
+    from lastro.schema.profile import ProfileError
+
+    models = {}
+    for item in args.reader_model or ():
+        platform, sep, model = item.partition("=")
+        if not sep or not platform or not model:
+            raise GuardError(f"--reader-model expects platform=model, got '{item}'")
+        models[platform] = model
+    try:
+        report = load.run(args.workspace, args.inventory, args.verified, args.out, args.pairs, args.resolutions,
+                          args.today, models)
+    except (LoadError, ProfileError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if not _emit(args, report):
+        print(load.short_text(report, args.out))
+    return 0 if report["ok"] else 1
+
+
+def cmd_export_graph(args: argparse.Namespace) -> int:
+    from lastro.graphload.export import export
+    from lastro.schema.vaultmark import NotAVault
+
+    vault = args.graph_vault or args.vault
+    if not vault:
+        raise GuardError("say which notebook vault to export: --vault <folder>")
+    try:
+        summary = export(vault, args.out)
+    except (NotAVault, ValueError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if not _emit(args, summary):
+        print(f"graph: {summary['nodes']} nodes, {summary['edges']} edges, {summary['references']} references in one group, "
+              f"{summary['queue']} queue items; wrote skeleton.json and details/ to {summary['out']}")
     return 0
 
 
@@ -760,9 +831,10 @@ def build_parser() -> argparse.ArgumentParser:
     importer.add_argument("source", metavar="FOLDER", help="a Claude Code memory folder (the one that holds MEMORY.md), or one note")
     importer.add_argument("--dry-run", action="store_true", help="say what would be imported and write nothing")
 
-    query = with_json(add("query", cmd_query, "run a named query from queries/ (no name: list them)"))
+    query = with_json(add("query", cmd_query, "run a named query from queries/ (no name: list them); on a notebook vault, from queries/v2/"))
     query.add_argument("name", nargs="?")
     query.add_argument("--param", action="append", metavar="KEY=VALUE", help="query parameter; the value is read as JSON when it parses")
+    query.add_argument("--vault", dest="query_vault", metavar="DIR", help="the vault to ask (a notebook vault runs the queries of queries/v2/)")
 
     doctor = with_json(add("doctor", cmd_doctor, "say what is wrong with the vault and how to fix it"))
     doctor.add_argument("--no-open", action="store_true", help="only read the files: do not open the store, change nothing")
@@ -824,6 +896,20 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--verified", metavar="DIR", help="with --retry: the folder `lastro verify` wrote (retry.json, retry-parts.json)")
     audit.add_argument("--packs", metavar="DIR", help="with --retry: the packs folder of the plan")
     audit.add_argument("--dry-run", action="store_true", help="print the table and write nothing")
+
+    load_graph = with_json(add("load-graph", cmd_load_graph, "load a checked round into the notebook vaults: one vault per notebook, one transaction each"))
+    load_graph.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file; every notebook that names a vault is loaded")
+    load_graph.add_argument("--inventory", required=True, metavar="DIR", help="the folder with inventory.jsonl and boot-chain.json")
+    load_graph.add_argument("--verified", required=True, metavar="DIR", help="the folder with verified-claims.jsonl and cards.jsonl")
+    load_graph.add_argument("--pairs", metavar="FILE", help="pairs.jsonl from the pair step (optional)")
+    load_graph.add_argument("--resolutions", metavar="FILE", help="resolutions.jsonl from the pair step (optional)")
+    load_graph.add_argument("--out", required=True, metavar="DIR", help="where routing-queue.jsonl and load-report.json go, outside every notebook and vault")
+    load_graph.add_argument("--today", metavar="YYYY-MM-DD", help="the date weights count from (default: today)")
+    load_graph.add_argument("--reader-model", action="append", metavar="PLATFORM=MODEL", help="who read for a platform, for extracted_by (default: the models table)")
+
+    export_graph = with_json(add("export-graph", cmd_export_graph, "write the graph-data files of one notebook vault for the graph page"))
+    export_graph.add_argument("--vault", dest="graph_vault", metavar="DIR", help="the notebook vault")
+    export_graph.add_argument("--out", required=True, metavar="DIR", help="where skeleton.json and details/ go")
 
     for name, func, text in (
         ("install", cmd_install, "wire an agent to Lastro inside one project folder (hooks, MCP entry, one short line)"),
