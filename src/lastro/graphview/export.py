@@ -1,8 +1,11 @@
 """`lastro graph`: write the graph page as a small folder that opens from disk.
 
-    index.html
-    assets/graph.js      the page: Canvas 2D, no library, no build, no network
-    assets/graph.css
+    index.html           with the brand icons it uses inline (a file:// page cannot read the sprite)
+    assets/graph.js      the page: Canvas 2D, no library, no network; the ES modules of
+                         assets/ joined into one classic script (bundle.py), so it
+                         opens from file:// where modules do not load
+    assets/graph.css     the brand tokens, the brand fonts as data URIs (file:// blocks
+                         font files) and the graph's own styles, in that order
     data/skeleton.js     window.LASTRO_GRAPH = {...graph-data contract v1...};
     data/detail-<group>.js
                          (window.LASTRO_DETAILS = window.LASTRO_DETAILS || {})["<group>"] = {...};
@@ -54,15 +57,20 @@ The file sits beside the contract and changes nothing in it.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
-import shutil
 from pathlib import Path
 from typing import Any
 
+from lastro.graphview.bundle import bundle
 from lastro.schema.contracts import DATE_RE, GRAPH_DATA_VERSION, PRIORITIES, validate_graph
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+BRAND = Path(__file__).resolve().parents[1] / "brand"
+PAGE_FONTS = ("atkinson-hyperlegible-next.woff2", "literata.woff2", "atkinson-hyperlegible-mono.woff2")
+ICON_LICENCE = ("<!-- Icons: lastro/brand/icons.svg. Lucide icons, ISC License, Copyright (c) 2026 Lucide Icons and"
+                " Contributors; i-lastro, i-conflict, i-option-a and i-option-b are drawn for Lastro. -->")
 GROUP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 DETAIL_KEYS = {"version", "group", "nodes", "queue", "members"}
 NODE_DETAIL_TEXT = ("statement", "quote", "source", "date", "decided_by", "weight_why")
@@ -268,6 +276,31 @@ def _prepare_out(out: Path) -> None:
         old.unlink()
 
 
+def page_css() -> str:
+    """The page's styles in one file: brand tokens, the fonts the graph uses inline, graph.css."""
+    fonts = (BRAND / "fonts" / "fonts.css").read_text(encoding="utf-8")
+    faces = []
+    for block in re.findall(r"@font-face\s*\{[^}]*\}", fonts):
+        found = re.search(r'url\("([^"]+)"\)', block)
+        if found and found.group(1) in PAGE_FONTS:
+            data = base64.b64encode((BRAND / "fonts" / found.group(1)).read_bytes()).decode("ascii")
+            faces.append(block.replace(found.group(0), f'url("data:font/woff2;base64,{data}")'))
+    return "\n".join([
+        (BRAND / "tokens.css").read_text(encoding="utf-8").strip(),
+        "/* Brand fonts (lastro/brand/fonts), SIL Open Font License 1.1, inline so the page works from disk. */",
+        *faces,
+        (ASSETS / "graph.css").read_text(encoding="utf-8"),
+    ])
+
+
+def page_icons(script: str) -> str:
+    """The symbols of the brand sprite the page script names, as a hidden inline sprite."""
+    sprite = (BRAND / "icons.svg").read_text(encoding="utf-8")
+    named = set(re.findall(r'"(i-[a-z0-9-]+)"', script))
+    symbols = [m.group(0) for m in re.finditer(r'<symbol id="([^"]+)".*?</symbol>', sprite, re.S) if m.group(1) in named]
+    return '<svg class="lt-sprite" aria-hidden="true" focusable="false">' + ICON_LICENCE + "".join(symbols) + "</svg>"
+
+
 def _write(path: Path, text: str) -> None:
     with path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
@@ -290,12 +323,15 @@ def write_graph(skeleton: Any, details: dict[str, Any] | None, out: Path, lang: 
 
     _prepare_out(out)
     written = []
+    script = bundle("page.js")
     html = (ASSETS / "index.html").read_text(encoding="utf-8").replace('<html lang="en">', f'<html lang="{"pt-BR" if lang == "pt" else "en"}">')
+    html = html.replace('<div class="host" id="lastro-graph">', page_icons(script) + '\n<div class="host" id="lastro-graph">')
     _write(out / "index.html", html)
     written.append(out / "index.html")
-    for name in ("graph.js", "graph.css"):
-        shutil.copyfile(ASSETS / name, out / "assets" / name)
-        written.append(out / "assets" / name)
+    _write(out / "assets" / "graph.js", script)
+    written.append(out / "assets" / "graph.js")
+    _write(out / "assets" / "graph.css", page_css())
+    written.append(out / "assets" / "graph.css")
     _write(out / "data" / "skeleton.js", skeleton_js(skeleton))
     written.append(out / "data" / "skeleton.js")
     _write(out / "data" / "sectors.js", _js_data("window.LASTRO_SECTORS = ", sector_names(skeleton, details, lang, names)))
