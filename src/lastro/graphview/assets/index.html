@@ -41,38 +41,38 @@
     <section aria-labelledby="h-ask">
       <h2 id="h-ask" data-t="ask"></h2>
       <div class="presets" id="presets"></div>
+      <p class="showing" id="showing" aria-live="polite"></p>
     </section>
     <section aria-labelledby="h-read">
       <h2 id="h-read" data-t="howToRead"></h2>
       <ul class="legend" id="legend"></ul>
     </section>
-    <section aria-labelledby="h-filter">
-      <div class="section-head">
-        <h2 id="h-filter" data-t="filter"></h2>
-        <button class="link" id="f-reset" type="button" data-t="reset"></button>
+    <details class="more" id="more">
+      <summary data-t="moreFilters"></summary>
+      <div class="filters">
+        <fieldset class="chips" id="f-kinds"><legend data-t="kind"></legend></fieldset>
+        <fieldset class="chips" id="f-modes"><legend data-t="readMode"></legend></fieldset>
+        <div class="field">
+          <label for="f-agent" data-t="agent"></label>
+          <div class="select"><select id="f-agent"></select></div>
+        </div>
+        <div class="field">
+          <label for="f-state" data-t="state"></label>
+          <div class="select"><select id="f-state"></select></div>
+        </div>
+        <div class="field">
+          <label for="f-weight"><span data-t="minWeight"></span> <output id="f-weight-out" for="f-weight">0</output></label>
+          <input id="f-weight" type="range" min="0" max="10" step="1" value="0">
+        </div>
+        <label class="switch"><input id="f-pending" type="checkbox"><span data-t="pendingOnly"></span></label>
+        <label class="switch"><input id="f-edges" type="checkbox"><span data-t="allLinks"></span></label>
       </div>
-      <p class="showing" id="showing" aria-live="polite"></p>
-      <fieldset class="chips" id="f-kinds"><legend data-t="kind"></legend></fieldset>
-      <fieldset class="chips" id="f-modes"><legend data-t="readMode"></legend></fieldset>
-      <div class="field">
-        <label for="f-agent" data-t="agent"></label>
-        <div class="select"><select id="f-agent"></select></div>
-      </div>
-      <div class="field">
-        <label for="f-state" data-t="state"></label>
-        <div class="select"><select id="f-state"></select></div>
-      </div>
-      <div class="field">
-        <label for="f-weight"><span data-t="minWeight"></span> <output id="f-weight-out" for="f-weight">0</output></label>
-        <input id="f-weight" type="range" min="0" max="10" step="1" value="0">
-      </div>
-      <label class="switch"><input id="f-pending" type="checkbox"><span data-t="pendingOnly"></span></label>
-      <label class="switch"><input id="f-edges" type="checkbox"><span data-t="allLinks"></span></label>
-    </section>
+    </details>
   </aside>
 
   <main class="stage" id="stage">
     <canvas id="map" tabindex="0" role="img"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
     <div class="tip" id="tip" hidden></div>
     <div class="zoom" role="group">
       <button class="icon" id="z-in" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only" data-t="zoomIn"></span></button>

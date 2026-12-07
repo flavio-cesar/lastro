@@ -30,7 +30,10 @@
       modes: { always: "Always read", on_task: "Read for a task", on_demand: "Only when asked", unreached: "No agent reaches it", none: "Not set" },
       states: { all: "Everything", holds: "Holds now", out: "No longer holds", conflict: "In conflict", stale: "Out of date", behind: "Left behind" },
       everyAgent: "Every agent",
-      legend: { center: "Closer to the centre: more authority. Each slice is one subject.", size: "Bigger: weighs more", ring: "Outline: always read",
+      moreFilters: "More filters",
+      parts: { notes: [" note", " notes"], conflicts: [" conflict", " conflicts"], waiting: [" waiting for you", " waiting for you"] },
+      legend: { lead: "Closer to the centre", leadRest: " = more authority. Laws sit in the middle, research at the edge, and each slice is one subject.",
+        size: "Bigger: weighs more", ring: "Outline: always read",
         conflict: "Red line: the two disagree", replaced: "Dashed line: replaced", faded: "Faded: no longer holds", pending: "Waits for your decision" },
       weightOf: function (n) { return "weight " + n; },
       whyWeighs: function (n) { return "Why it weighs " + n; },
@@ -74,7 +77,10 @@
       modes: { always: "Sempre lida", on_task: "Lida por tarefa", on_demand: "Só quando pedem", unreached: "Nenhum agente chega", none: "Sem modo" },
       states: { all: "Tudo", holds: "Vale agora", out: "Não vale mais", conflict: "Em conflito", stale: "Vencido", behind: "Ficou para trás" },
       everyAgent: "Todos os agentes",
-      legend: { center: "Mais perto do centro: manda mais. Cada fatia é um assunto.", size: "Maior: pesa mais", ring: "Contorno: sempre lida",
+      moreFilters: "Mais filtros",
+      parts: { notes: [" anotação", " anotações"], conflicts: [" conflito", " conflitos"], waiting: [" esperando você", " esperando você"] },
+      legend: { lead: "Mais perto do centro", leadRest: " = manda mais. As leis ficam no meio, as pesquisas na borda, e cada fatia é um assunto.",
+        size: "Maior: pesa mais", ring: "Contorno: sempre lida",
         conflict: "Linha vermelha: as duas discordam", replaced: "Linha tracejada: substituída", faded: "Apagada: não vale mais", pending: "Espera a sua decisão" },
       weightOf: function (n) { return "peso " + n; },
       whyWeighs: function (n) { return "Por que pesa " + n; },
@@ -132,6 +138,37 @@
   var DIM = 0.13;
   var BAND_PAD = 2; // how far a ring's band reaches past its nodes, in layout units
 
+  // --- motion ------------------------------------------------------------------
+  // Springs in closed form, so a value is a pure function of the time since its
+  // change: nothing drifts, nothing integrates node by node.
+  //   fast    k 400, critical: a state change (filter, highlight), 2% in 0.29 s
+  //   camera  k 170, d 26 (about critical): the eye travels, 2% in 0.45 s
+  //   wheel   k 320, d 30: follows the hand, almost no lag
+  //   pop     k 180, d 17: a node arriving, about 8% past its size, then still
+  // Order of reading, one thing at a time: the rings bloom from the centre out,
+  // then the conflict lines draw, then the names appear. On a click the camera
+  // moves first, the links grow out of the note, and each neighbour lights up
+  // when its link reaches it.
+  var W_FAST = 20;
+  var CAM = { focus: [170, 26], wheel: [320, 30] };
+  var POP = { w: Math.sqrt(180), z: 17 / (2 * Math.sqrt(180)) };
+  var ENTRY = { first: -0.06, ringStep: 0.075, sweep: 0.14, fade: 0.12, edgesAt: 0.78, edgesFor: 0.42, labelsAt: 1.05 };
+  function clock() { return performance.now() / 1000; }
+  function crit(from, to, tau, w) {
+    if (tau <= 0) return from;
+    var wt = w * tau;
+    return wt > 12 ? to : to + (from - to) * (1 + wt) * Math.exp(-wt);
+  }
+  function popSpring(tau) {
+    if (tau <= 0) return 0;
+    if (tau > 0.9) return 1;
+    var wd = POP.w * Math.sqrt(1 - POP.z * POP.z);
+    return 1 - Math.exp(-POP.z * POP.w * tau) * (Math.cos(wd * tau) + (POP.z * POP.w / wd) * Math.sin(wd * tau));
+  }
+  function bump(tau) { var wt = 12 * tau; return tau <= 0 || wt > 9 ? 0 : wt * Math.exp(1 - wt); } // peaks at 1 after 83 ms
+  function easeOut(p) { p = p < 0 ? 0 : p > 1 ? 1 : p; return 1 - Math.pow(1 - p, 3); }
+  function ramp(ts, from, length) { return ts <= from ? 0 : ts >= from + length ? 1 : (ts - from) / length; }
+
   function $(id) { return doc.getElementById(id); }
   function h(tag, attrs, kids) {
     var el = doc.createElement(tag);
@@ -177,6 +214,10 @@
   var nodes = [], edges = [], byId = new Map();
   var N = 0, E = 0;
   var X, Y, R, FL, STY, RING, FADED, VT, VC, ET, EC, HIDE, SX, SY, SR, AL, labelW, labelText;
+  // per node, for the springs: where a value started (V0, E0), when (VS, ESS),
+  // when the node entered the map (ENT), when it last pulsed (PING), its angle (ANG, 0..1 from the top)
+  var V0, VS, E0, ESS, ENT, PING, ANG;
+  var animUntil = 0, entranceEnd = 0, edgesIn = { at: 0, len: 0 }, labelsAt = 0, selT = -1, entryT0 = 0;
   var ES, EE, EST, adjStart, adjList;
   var styles = [], styleIndex = new Map();
   var maxSize = 1, grid = new Map(), CELL = 32;
@@ -197,13 +238,15 @@
   }
 
   function rebuild() {
-    var oldVC = VC, oldIndex = new Map();
+    var oldVC = VC, oldEC = EC, oldIndex = new Map();
     for (var o = 0; o < N; o++) oldIndex.set(nodes[o].id, o);
     N = nodes.length; E = edges.length;
     X = new Float32Array(N); Y = new Float32Array(N); R = new Float32Array(N); FL = new Uint8Array(N); STY = new Uint8Array(N);
     RING = new Uint8Array(N); FADED = new Uint8Array(N); VT = new Float32Array(N); VC = new Float32Array(N); ET = new Float32Array(N);
     EC = new Float32Array(N); HIDE = new Uint8Array(N); SX = new Float32Array(N); SY = new Float32Array(N); SR = new Float32Array(N);
     AL = new Float32Array(N); labelW = new Float32Array(N); labelText = new Array(N);
+    V0 = new Float32Array(N); VS = new Float64Array(N); E0 = new Float32Array(N); ESS = new Float64Array(N);
+    ENT = new Float64Array(N).fill(-1); PING = new Float64Array(N).fill(-1); ANG = new Float32Array(N);
     byId.clear(); groupNode.clear(); grid.clear(); maxSize = 1;
     for (var i = 0; i < N; i++) {
       var n = nodes[i];
@@ -217,8 +260,11 @@
       if (n.type === "Group") groupNode.set(n.group, i);
       if (R[i] > maxSize) maxSize = R[i];
       var prev = oldIndex.has(n.id) ? oldIndex.get(n.id) : -1;
-      VC[i] = prev >= 0 ? oldVC[prev] : (oldVC ? 0 : 1);
-      EC[i] = 1; ET[i] = 1; labelW[i] = -1;
+      VC[i] = VT[i] = V0[i] = prev >= 0 ? oldVC[prev] : (oldVC ? 0 : 1);
+      EC[i] = ET[i] = E0[i] = prev >= 0 ? oldEC[prev] : 1;
+      var turn = Math.atan2(X[i], -Y[i]) / (Math.PI * 2);
+      ANG[i] = turn < 0 ? turn + 1 : turn;
+      labelW[i] = -1;
       var text = String(n.label || n.id);
       labelText[i] = text.length > 36 ? text.slice(0, 34).trim() + "…" : text;
     }
@@ -303,11 +349,20 @@
   var cam = { x: 0, y: 0, k: 1 }, tgt = { x: 0, y: 0, k: 1 };
   var userMoved = false;
 
+  var camV = { x: 0, y: 0, z: 0 }, camSpring = CAM.focus;
   function fitK() { return Math.max(0.02, (Math.min(W, H) / 2 - 30) / (rFit + 40)); }
   function insetX() { return panelOpen() && W > 760 ? Math.min(420, W * 0.45) / 2 : 0; }
+  // on a phone the panel is a sheet from the bottom: aim at the part of the map above it
+  function sheetH() {
+    // its content arrives after the camera sets off, so count on its full height (64vh in the CSS)
+    return W > 760 || !panelOpen() ? 0 : H * 0.64 + 8;
+  }
+  // the map sits a little above the middle: the optical centre, not the geometric one
+  function opticalY(k) { return H * 0.025 / k; }
   function fit(instant) {
-    tgt.k = fitK(); tgt.x = insetX() / tgt.k; tgt.y = 0;
-    if (instant) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; }
+    tgt.k = fitK(); tgt.x = insetX() / tgt.k; tgt.y = opticalY(tgt.k);
+    camSpring = CAM.focus;
+    if (instant) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; camV.x = camV.y = camV.z = 0; }
     kick();
   }
   function zoomAt(sx, sy, factor) {
@@ -315,58 +370,82 @@
     var k = clamp(tgt.k * factor, base * 0.5, base * 60);
     var wx = (sx - W / 2) / tgt.k + tgt.x, wy = (sy - H / 2) / tgt.k + tgt.y;
     tgt.k = k; tgt.x = wx - (sx - W / 2) / k; tgt.y = wy - (sy - H / 2) / k;
+    camSpring = CAM.wheel;
     userMoved = true;
     kick();
   }
   function focusNode(i, minK) {
     var k = Math.max(tgt.k, minK || fitK() * 2.4);
     tgt.k = Math.min(k, fitK() * 60);
-    tgt.x = X[i] + insetX() / tgt.k; tgt.y = Y[i];
+    tgt.x = X[i] + insetX() / tgt.k; tgt.y = Y[i] + sheetH() / 2 / tgt.k;
+    camSpring = CAM.focus;
     userMoved = true;
     kick();
   }
+  function holdCamera() { tgt.x = cam.x; tgt.y = cam.y; tgt.k = cam.k; camV.x = camV.y = camV.z = 0; }
+  // a damped spring on x, y and the log of the zoom, in small fixed steps
   function stepCamera(dt) {
-    var a = 1 - Math.exp(-dt / 115);
-    cam.x += (tgt.x - cam.x) * a;
-    cam.y += (tgt.y - cam.y) * a;
-    cam.k = Math.exp(Math.log(cam.k) + (Math.log(tgt.k) - Math.log(cam.k)) * a);
-    var settled = Math.abs(tgt.x - cam.x) * cam.k < 0.05 && Math.abs(tgt.y - cam.y) * cam.k < 0.05 && Math.abs(tgt.k / cam.k - 1) < 1e-4;
-    if (settled) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; }
-    return !settled;
-  }
-
-  // --- fades: what the filters and the focus ask for, eased ------------------
-  var fading = true;
-  function stepFades(dt) {
-    if (!fading) return false;
-    var a = 1 - Math.exp(-dt / 110), moving = false;
-    for (var i = 0; i < N; i++) {
-      var dv = VT[i] - VC[i], de = ET[i] - EC[i];
-      if (dv > 0.004 || dv < -0.004) { VC[i] += dv * a; moving = true; } else VC[i] = VT[i];
-      if (de > 0.004 || de < -0.004) { EC[i] += de * a; moving = true; } else EC[i] = ET[i];
+    var k = camSpring[0], d = camSpring[1], steps = Math.ceil(dt / 8), h = dt / 1000 / steps;
+    var z = Math.log(cam.k), tz = Math.log(tgt.k);
+    for (var s = 0; s < steps; s++) {
+      camV.x += (-k * (cam.x - tgt.x) - d * camV.x) * h; cam.x += camV.x * h;
+      camV.y += (-k * (cam.y - tgt.y) - d * camV.y) * h; cam.y += camV.y * h;
+      camV.z += (-k * (z - tz) - d * camV.z) * h; z += camV.z * h;
     }
-    fading = moving;
-    return moving;
+    cam.k = Math.exp(z);
+    var px = Math.abs(tgt.x - cam.x) * cam.k + Math.abs(tgt.y - cam.y) * cam.k + Math.abs(tz - z) * 400;
+    var speed = (Math.abs(camV.x) + Math.abs(camV.y)) * cam.k + Math.abs(camV.z) * 400;
+    if (px < 0.08 && speed < 0.5) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; camV.x = camV.y = camV.z = 0; return false; }
+    return true;
   }
 
-  var raf = 0, lastT = 0, pulse = { i: -1, t: 0 };
-  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  function frame(now) {
+  // what the filters and the focus ask for, as springs from the moment of the change
+  function updateValues(ts) {
+    for (var i = 0; i < N; i++) {
+      VC[i] = crit(V0[i], VT[i], ts - VS[i], W_FAST);
+      EC[i] = crit(E0[i], ET[i], ts - ESS[i], W_FAST);
+    }
+  }
+  function schedule(until) { if (until > animUntil) animUntil = until; }
+
+  var raf = 0, lastT = 0, baseDirty = true, pulse = { i: -1, t: 0 }, frameMax = 0, entranceReported = false;
+  function kick() { baseDirty = true; if (!raf) raf = requestAnimationFrame(frame); }
+  function kickOverlay() { if (!raf) raf = requestAnimationFrame(frame); }
+  function frame() {
     raf = 0;
+    // one clock for everything: the springs were started with performance.now(),
+    // and some browsers (headless ones with virtual time) stamp frames on another base
+    var now = performance.now();
     var dt = lastT ? Math.min(64, now - lastT) : 16;
     lastT = now;
+    var ts = now / 1000;
     var moving = stepCamera(dt);
-    var changing = stepFades(dt);
-    draw(now);
-    if (moving || changing || (pulse.i >= 0 && now - pulse.t < 900)) kick(); else lastT = 0;
+    var animating = ts < animUntil;
+    if (moving || animating || baseDirty) {
+      var t0 = performance.now();
+      if (animating || baseDirty) updateValues(ts);
+      draw(now);
+      baseDirty = false;
+      frameMax = Math.max(frameMax, performance.now() - t0);
+    }
+    drawOverlay(now);
+    if (!entranceReported && ts > entranceEnd) {
+      entranceReported = true;
+      root.setAttribute("data-entrance-done-ms", String(Math.round(performance.now())));
+      root.setAttribute("data-frame-max-ms", frameMax.toFixed(1));
+    }
+    // a selected note keeps breathing on the top layer, which costs one circle a frame
+    if (moving || animating || selected >= 0 || !entranceReported) kick2(); else lastT = 0;
   }
+  function kick2() { if (!raf) raf = requestAnimationFrame(frame); }
 
+  var overlay = $("overlay"), octx = overlay.getContext("2d");
   function resize() {
     var rect = canvas.getBoundingClientRect();
     if (rect.width === W && rect.height === H) return;
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.max(1, rect.width); H = Math.max(1, rect.height);
-    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    canvas.width = overlay.width = Math.round(W * DPR); canvas.height = overlay.height = Math.round(H * DPR);
     if (!userMoved) fit(true);
     kick();
   }
@@ -394,18 +473,24 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = colors.surface;
     ctx.fillRect(0, 0, W, H);
+    var ts = now / 1000, entering = ts < entranceEnd;
 
-    // ring bands, slice borders and the ring names in the gaps
+    // ring bands (each blooms with its ring), slice borders and the ring names in the gaps
     ctx.fillStyle = colors.band;
     for (var r = 0; r < ringStats.length; r++) {
       var st = ringStats[r];
       if (!st) continue;
+      var bandIn = entering ? easeOut(ramp(ts, entryT0 + ENTRY.first + r * ENTRY.ringStep, 0.35)) : 1;
+      if (bandIn <= 0) continue;
+      var grow = 0.92 + 0.08 * bandIn;
+      ctx.globalAlpha = bandIn;
       ctx.beginPath();
-      ctx.arc(cx, cy, (st.hi + BAND_PAD) * k, 0, Math.PI * 2);
-      ctx.arc(cx, cy, Math.max(0, st.lo - BAND_PAD) * k, 0, Math.PI * 2, true);
+      ctx.arc(cx, cy, (st.hi + BAND_PAD) * k * grow, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(0, st.lo - BAND_PAD) * k * grow, 0, Math.PI * 2, true);
       ctx.fill();
     }
-    if (sectors.length > 1 && ringStats[0]) {
+    ctx.globalAlpha = entering ? ramp(ts, entryT0 + 0.5, 0.35) : 1;
+    if (sectors.length > 1 && ringStats[0] && ctx.globalAlpha > 0) {
       ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
       ctx.beginPath();
       var r0 = Math.max(0, ringStats[0].lo - BAND_PAD) * k, r1 = (rOuterNotes + 12) * k;
@@ -415,17 +500,20 @@
       });
       ctx.stroke();
     }
-    drawRingNames(cx, cy, k);
+    ctx.globalAlpha = 1;
+    drawRingNames(cx, cy, k, ts);
 
-    // edges, in buckets of state and opacity
+    // edges, in buckets of state and opacity; at the opening they draw in after the rings
     var focus = focusActive(), showAll = filters.allLinks;
+    var drawIn = ts < edgesIn.at + edgesIn.len ? easeOut(ramp(ts, edgesIn.at, edgesIn.len)) : 1;
     var counts = new Int32Array(4 * 6);
     for (var e = 0; e < E; e++) {
       edgeBucket[e] = -1;
       var s = ES[e];
-      if (s < 0) continue;
+      if (s < 0 || drawIn <= 0) continue;
       var t = EE[e], state = EST[e];
       if (state === 0 && !showAll) continue;
+      if (s === selected || t === selected) continue; // drawn on their own, growing out of the note
       var vis = Math.min(VC[s], VC[t]);
       if (vis < 0.02) continue;
       var emph = focus ? DIM + (1 - DIM) * Math.min(EC[s], EC[t]) : 1;
@@ -455,24 +543,28 @@
       ctx.beginPath();
       for (var j = starts[b], end = starts[b] + counts[b]; j < end; j++) {
         e = edgeOrder[j];
-        ctx.moveTo(cx + X[ES[e]] * k, cy + Y[ES[e]] * k);
-        ctx.lineTo(cx + X[EE[e]] * k, cy + Y[EE[e]] * k);
+        var ax = cx + X[ES[e]] * k, ay = cy + Y[ES[e]] * k;
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax + (cx + X[EE[e]] * k - ax) * drawIn, ay + (cy + Y[EE[e]] * k - ay) * drawIn);
       }
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // the links of the selected note, on top
+    // the links of the selected note grow out of it, one after the other
     if (selected >= 0) {
+      var sxs = cx + X[selected] * k, sys = cy + Y[selected] * k;
       for (j = adjStart[selected]; j < adjStart[selected + 1]; j++) {
         e = adjList[j];
         var other = ES[e] === selected ? EE[e] : ES[e];
         if (VC[other] < 0.3) continue;
+        var grown = easeOut(ramp(ts, linkStart(j - adjStart[selected]), 0.26));
+        if (grown <= 0) continue;
         var es2 = edgeStyle[EST[e]];
         ctx.strokeStyle = EST[e] === 0 ? colors.ink2 : es2[0];
         ctx.lineWidth = es2[1] + 0.4; ctx.setLineDash(es2[2] || []); ctx.globalAlpha = 0.9 * Math.min(VC[selected], VC[other]);
         ctx.beginPath();
-        ctx.moveTo(cx + X[ES[e]] * k, cy + Y[ES[e]] * k);
-        ctx.lineTo(cx + X[EE[e]] * k, cy + Y[EE[e]] * k);
+        ctx.moveTo(sxs, sys);
+        ctx.lineTo(sxs + (cx + X[other] * k - sxs) * grown, sys + (cy + Y[other] * k - sys) * grown);
         ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -480,14 +572,22 @@
 
     // nodes, in buckets of style and opacity
     var S = styles.length, ncounts = new Int32Array(S * LEVELS);
+    var pinging = ts < pingUntil;
     for (var i = 0; i < N; i++) {
       nodeBucket[i] = -1; AL[i] = 0;
       var v = VC[i];
       if (v < 0.01) continue;
-      var sx = cx + X[i] * k, sy = cy + Y[i] * k, sr = Math.max(R[i] * k, 1.6);
+      var grow = 1, arrive = 1;
+      if (entering && ENT[i] >= 0) {
+        var age = ts - ENT[i];
+        if (age <= 0) continue;
+        grow = popSpring(age); arrive = age < ENTRY.fade ? age / ENTRY.fade : 1;
+      }
+      if (pinging && PING[i] >= 0) grow *= 1 + 0.32 * bump(ts - PING[i]);
+      var sx = cx + X[i] * k, sy = cy + Y[i] * k, sr = Math.max(R[i] * k, 1.6) * grow;
       SX[i] = sx; SY[i] = sy; SR[i] = sr;
-      if (sx + sr < -4 || sx - sr > W + 4 || sy + sr < -4 || sy - sr > H + 4) continue;
-      var alpha = v * (FADED[i] ? 0.3 : 1) * (focus ? DIM + (1 - DIM) * EC[i] : 1);
+      if (sr < 0.3 || sx + sr < -4 || sx - sr > W + 4 || sy + sr < -4 || sy - sr > H + 4) continue;
+      var alpha = v * arrive * (FADED[i] ? 0.3 : 1) * (focus ? DIM + (1 - DIM) * EC[i] : 1);
       var lv = Math.round(alpha * 10);
       AL[i] = alpha;
       if (!lv) continue;
@@ -546,24 +646,37 @@
       }
       ctx.globalAlpha = 1;
     });
-    if (hovered >= 0 && AL[hovered] > 0.2) {
-      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.8;
-      ctx.beginPath(); ctx.arc(SX[hovered], SY[hovered], SR[hovered] + 3.5, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
+    // names come last, once the shapes have settled, so nothing jumps while the eye reads
+    var namesIn = ts < labelsAt + 0.25 ? ramp(ts, labelsAt, 0.25) : 1;
+    if (namesIn > 0) drawLabels(cx, cy, k, focus, namesIn);
+  }
+
+  // the top layer: hover ring, the selected note with its click pulse and a slow breath.
+  // It is redrawn alone every frame while a note is selected; the map below is not.
+  function drawOverlay(now) {
+    octx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    octx.clearRect(0, 0, W, H);
+    var ts = now / 1000;
+    octx.strokeStyle = colors.ink;
+    if (hovered >= 0 && hovered !== selected && nodeBucket[hovered] >= 0 && AL[hovered] > 0.2) {
+      octx.lineWidth = 1.6; octx.globalAlpha = 0.75;
+      octx.beginPath(); octx.arc(SX[hovered], SY[hovered], SR[hovered] + 3.5, 0, Math.PI * 2); octx.stroke();
     }
-    if (selected >= 0 && VC[selected] > 0.05) {
-      ctx.strokeStyle = colors.ink; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(SX[selected], SY[selected], SR[selected] + 4.5, 0, Math.PI * 2); ctx.stroke();
-      var p = pulse.i === selected ? (now - pulse.t) / 900 : 1;
+    if (selected >= 0 && nodeBucket[selected] >= 0 && VC[selected] > 0.05) {
+      var x = SX[selected], y = SY[selected], r = SR[selected];
+      octx.globalAlpha = 1; octx.lineWidth = 2.2;
+      octx.beginPath(); octx.arc(x, y, r + 4.5, 0, Math.PI * 2); octx.stroke();
+      var breath = 0.5 - 0.5 * Math.cos((ts - selT) * Math.PI * 2 / 2.8); // one breath every 2.8 s, starting still
+      octx.globalAlpha = 0.10 + 0.10 * breath; octx.lineWidth = 5;
+      octx.beginPath(); octx.arc(x, y, r + 9 + 2.5 * breath, 0, Math.PI * 2); octx.stroke();
+      var p = pulse.i === selected ? (now - pulse.t) / 700 : 1;
       if (p < 1) {
-        ctx.globalAlpha = 0.45 * (1 - p) * (1 - p);
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(SX[selected], SY[selected], SR[selected] + 5 + 26 * (1 - Math.pow(1 - p, 3)), 0, Math.PI * 2); ctx.stroke();
-        ctx.globalAlpha = 1;
+        octx.globalAlpha = 0.5 * (1 - p) * (1 - p); octx.lineWidth = 2;
+        octx.beginPath(); octx.arc(x, y, r + 5 + 30 * easeOut(p), 0, Math.PI * 2); octx.stroke();
       }
     }
-    ctx.globalAlpha = 1;
-    drawLabels(cx, cy, k, focus);
+    octx.globalAlpha = 1;
   }
 
   function arcText(text, cx, cy, radius, size) {
@@ -586,15 +699,17 @@
   }
 
   var ringBoxes = [];
-  function drawRingNames(cx, cy, k) {
+  function drawRingNames(cx, cy, k, ts) {
     ringBoxes.length = 0;
     ctx.fillStyle = colors.ink2; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    var prevHi = 0;
+    var prevHi = 0, quiet = focusActive() ? 0.45 : 1; // the context steps back while a note is in focus
     for (var r = 0; r < ringStats.length; r++) {
       var st = ringStats[r];
       if (!st) continue;
       var name = (T.rings[r] || "").toUpperCase();
+      ctx.globalAlpha = quiet * (ts < entranceEnd ? ramp(ts, entryT0 + ENTRY.first + r * ENTRY.ringStep + 0.18, 0.3) : 1);
       if (r === 0 && prevHi === 0) {
+        if (quiet < 1) { prevHi = st.hi; continue; } // the centre is left to the note in focus
         var room = Math.max(0, st.lo - BAND_PAD) * k;
         var fs = Math.min(12, room * 0.42);
         if (fs >= 7.5) {
@@ -609,6 +724,7 @@
       }
       prevHi = st.hi;
     }
+    ctx.globalAlpha = 1;
   }
 
   // Labels go only where they fit: never over another label, a node, a ring
@@ -635,9 +751,14 @@
       return true;
     });
   }
-  function drawLabels(cx, cy, k, focus) {
+  var labelled = new Int32Array(0), labelPass = 0;
+  function drawLabels(cx, cy, k, focus, namesIn) {
+    if (labelled.length !== N) labelled = new Int32Array(N);
     occRects.length = 0; occGrid.clear();
     occAdd(8, H - 132, 50, 124); // the zoom buttons
+    if (panelOpen() && W > 760) occAdd(W - Math.min(400, W - 24) - 24, 0, Math.min(400, W - 24) + 24, H); // under the side panel
+    var sheet = sheetH();
+    if (sheet) occAdd(0, H - sheet, W, sheet); // under the bottom sheet
     for (var rb = 0; rb < ringBoxes.length; rb += 4) occAdd(ringBoxes[rb], ringBoxes[rb + 1], ringBoxes[rb + 2], ringBoxes[rb + 3]);
     for (var d = 0; d < drawnCount; d++) {
       var dn = nodeOrder[d];
@@ -648,6 +769,7 @@
     // slice names, outside the notes
     if (sectors.length > 1) {
       ctx.font = "600 12.5px " + FONT; ctx.fillStyle = colors.ink2;
+      ctx.globalAlpha = namesIn * (focus ? 0.5 : 1);
       var rad = (rOuterNotes + 16) * k;
       sectors.forEach(function (s) {
         var text = s.name, w = ctx.measureText(text).width;
@@ -667,7 +789,9 @@
       var pri = function (n) { return nodes[n].type === "Agent" || nodes[n].type === "Group" ? 1000 : R[n]; };
       bySize.sort(function (a, b) { return pri(b) - pri(a) || (nodes[a].id < nodes[b].id ? -1 : 1); });
     }
-    ctx.font = "12px " + FONT;
+    // laws carry their names in a heavier weight: the hierarchy of the map, repeated in the type
+    var plain = "12px " + FONT, strong = "600 12px " + FONT, current = plain;
+    ctx.font = plain;
     ctx.textAlign = "left";
     var shown = 0, limit = 240;
     var first = [];
@@ -677,17 +801,22 @@
         var e = adjList[j]; first.push(ES[e] === selected ? EE[e] : ES[e]);
       }
     } else if (searchSet) first = searchList.slice(0, 40);
+    labelPass++;
     var tryLabel = function (n, force) {
+      if (labelled[n] === labelPass) return; // a neighbour linked twice is still named once
+      labelled[n] = labelPass;
       if (AL[n] < (force ? 0.2 : 0.62) || nodeBucket[n] < 0) return;
       var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : 4;
       if (SR[n] < minR) return;
+      var font = RING[n] === 0 || nodes[n].type === "Group" ? strong : plain;
+      if (font !== current) { ctx.font = font; current = font; }
       if (labelW[n] < 0) labelW[n] = ctx.measureText(labelText[n]).width;
       var w = labelW[n], hh = 15, gap = SR[n] + 5;
       var x = SX[n] + gap, y = SY[n] - hh / 2;
       var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && (n === selected || fits(lx - 2, y, w + 4, hh)); };
       if (!room(x)) { x = SX[n] - gap - w; if (!room(x)) return; }
       occAdd(x - 2, y, w + 4, hh);
-      ctx.globalAlpha = Math.min(1, AL[n] * 1.2);
+      ctx.globalAlpha = Math.min(1, AL[n] * 1.2) * namesIn;
       ctx.strokeStyle = colors.surface; ctx.lineWidth = 3.5; ctx.strokeText(labelText[n], x, SY[n]);
       ctx.fillStyle = colors.ink; ctx.fillText(labelText[n], x, SY[n]);
       shown++;
@@ -721,32 +850,54 @@
     return true;
   }
 
-  function applyFilters() {
-    var count = 0, total = 0;
+  // A filter answers in a wave from the centre out, the order the map is read in:
+  // what leaves goes at once, what arrives comes ring after ring (and, with
+  // `sweep`, round the ring from the top, as when a closed group opens).
+  function applyFilters(sweep) {
+    var count = 0, total = 0, ts = clock();
     for (var i = 0; i < N; i++) {
       var g = nodes[i].group;
       HIDE[i] = groupNode.has(g) && nodes[i].type !== "Group" && !openGroups.has(g) ? 1 : 0;
       var ok = !HIDE[i] && passes(i);
-      VT[i] = ok ? 1 : 0;
+      var target = ok ? 1 : 0;
+      if (target !== VT[i]) {
+        V0[i] = crit(V0[i], VT[i], ts - VS[i], W_FAST);
+        VT[i] = target;
+        VS[i] = ts + (target ? RING[i] * 0.035 + ANG[i] * (sweep || 0.06) : 0);
+        schedule(VS[i] + 0.62);
+      }
       if (!HIDE[i]) { total++; if (ok) count++; }
     }
     if (selected >= 0 && !VT[selected]) clearSelection();
     else setEmphasis();
     $("showing").textContent = T.showing(count, total);
     measureRings();
-    fading = true;
     kick();
   }
 
-  function setEmphasis() {
-    for (var i = 0; i < N; i++) ET[i] = focusActive() ? 0 : 1;
+  function setEmphasis(delays) {
+    var ts = clock(), focus = focusActive(), want = new Uint8Array(N);
     if (selected >= 0) {
-      ET[selected] = 1;
-      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) { var e = adjList[j]; ET[ES[e]] = 1; ET[EE[e]] = 1; }
-    } else if (searchSet) searchSet.forEach(function (i) { ET[i] = 1; });
-    fading = true;
+      want[selected] = 1;
+      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) { var e = adjList[j]; want[ES[e]] = 1; want[EE[e]] = 1; }
+    } else if (searchSet) searchSet.forEach(function (i) { want[i] = 1; });
+    for (var i = 0; i < N; i++) {
+      var target = !focus || want[i] ? 1 : 0;
+      var delay = delays && delays.has(i) ? delays.get(i) : 0;
+      if (target === ET[i] && !delay) continue;
+      // a neighbour starts dim and lights up when its link reaches it: cause, then reaction
+      E0[i] = delay ? 0 : crit(E0[i], ET[i], ts - ESS[i], W_FAST);
+      ET[i] = target;
+      ESS[i] = ts + delay;
+      schedule(ESS[i] + 0.62);
+    }
     kick();
   }
+
+  // when the link to the n-th neighbour starts growing, after the camera has set off
+  function linkStart(order) { return selT + 0.12 + Math.min(order, 10) * 0.035; }
+  var pingUntil = 0;
+  function ping(i, at) { PING[i] = at; if (at + 0.8 > pingUntil) pingUntil = at + 0.8; schedule(at + 0.8); }
 
   function setPreset(name) {
     activePreset = name;
@@ -816,8 +967,11 @@
     $("f-pending").addEventListener("change", readControls);
     filters.allLinks = false; // only the links that mean something, until asked: no hairball
     $("f-edges").checked = filters.allLinks;
-    $("f-edges").addEventListener("change", function () { filters.allLinks = $("f-edges").checked; kick(); });
-    $("f-reset").addEventListener("click", function () { setPreset("all"); });
+    $("f-edges").addEventListener("change", function () {
+      filters.allLinks = $("f-edges").checked;
+      if (filters.allLinks) { var ts = clock(); edgesIn = { at: ts, len: 0.35 }; schedule(ts + 0.4); } // the links draw in, not pop
+      kick();
+    });
   }
 
   function dot(cat, extra) {
@@ -854,11 +1008,12 @@
 
   function buildLegend() {
     var legend = $("legend");
+    // the one sentence that unlocks the map comes first, its key words in weight
+    legend.appendChild(h("li", { class: "lead" }, [h("b", { text: T.legend.lead }), T.legend.leadRest]));
     var kinds = h("li", { class: "kinds" });
     kinds.style.display = "grid";
     CATS.forEach(function (c) { if (catCounts[c]) kinds.appendChild(h("span", null, [dot(c), T.cat[c]])); });
     legend.appendChild(kinds);
-    legend.appendChild(h("li", { class: "note", text: T.legend.center }));
     var row = function (glyph, text) { legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, glyph), text])); };
     row([h("span", { class: "dot small", style: "background: var(--ink-3)" }), h("span", { class: "dot big", style: "background: var(--ink-3); margin-left: 3px" })], T.legend.size);
     row([h("span", { class: "dot ringed", style: "background: var(--ink-3)" })], T.legend.ring);
@@ -905,8 +1060,18 @@
     selected = i;
     hovered = -1;
     pulse = { i: i, t: performance.now() };
+    selT = clock();
     if (searchSet) { searchSet = null; searchList = []; }
-    setEmphasis();
+    // the sequence of a click: the note pulses and the camera sets off; each link
+    // grows out of the note; the neighbour at its end lights up and swells a little
+    var delays = new Map();
+    ping(i, selT);
+    for (var j = adjStart[i]; j < adjStart[i + 1]; j++) {
+      var e = adjList[j], other = ES[e] === i ? EE[e] : ES[e];
+      var reach = linkStart(j - adjStart[i]) + 0.2;
+      if (!delays.has(other)) { delays.set(other, reach - selT); ping(other, reach); }
+    }
+    setEmphasis(delays);
     fromQueue = !!opts.fromQueue;
     renderPanel(i);
     openPanel("panel");
@@ -1046,7 +1211,7 @@
         hovered = -1; searchSet = null; searchList = [];
       }
       openGroups.add(name);
-      applyFilters();
+      applyFilters(0.45); // the notes arrive round the outer ring, from the top
       renderPanel(selected);
       if (!userMoved || cam.k < fitK() * 1.2) fit();
     });
@@ -1218,6 +1383,7 @@
       var pts = Array.from(pointers.values());
       var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
       var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2, base = fitK();
+      camV.x = camV.y = camV.z = 0;
       cam.k = tgt.k = clamp(pinch.k * d / pinch.d, base * 0.5, base * 60);
       cam.x = tgt.x = pinch.wx - (mx - W / 2) / cam.k;
       cam.y = tgt.y = pinch.wy - (my - H / 2) / cam.k;
@@ -1229,13 +1395,13 @@
       drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy));
       if (drag.moved > 4) {
         canvas.classList.add("dragging");
-        cam.x = tgt.x = drag.cx - dx / cam.k; cam.y = tgt.y = drag.cy - dy / cam.k;
+        cam.x = tgt.x = drag.cx - dx / cam.k; cam.y = tgt.y = drag.cy - dy / cam.k; camV.x = camV.y = camV.z = 0;
         userMoved = true; hideTip(); kick();
       }
       return;
     }
     var hit = hitTest(p.x, p.y);
-    if (hit !== hovered) { hovered = hit; canvas.classList.toggle("over", hit >= 0); kick(); }
+    if (hit !== hovered) { hovered = hit; canvas.classList.toggle("over", hit >= 0); kickOverlay(); } // only the top layer
     if (hit >= 0) showTip(hit, p); else hideTip();
   });
   function endPointer(ev) {
@@ -1254,7 +1420,7 @@
   }
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
-  canvas.addEventListener("pointerleave", function () { if (!drag) { hovered = -1; hideTip(); kick(); } });
+  canvas.addEventListener("pointerleave", function () { if (!drag) { hovered = -1; hideTip(); kickOverlay(); } });
   canvas.addEventListener("wheel", function (ev) {
     ev.preventDefault();
     var p = point(ev), unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? H : 1;
@@ -1338,13 +1504,25 @@
   nodes = G.nodes.slice();
   edges = G.edges.slice();
   rebuild();
-  for (var i0 = 0; i0 < N; i0++) VC[i0] = HIDE[i0] ? 0 : 1;
+  for (var i0 = 0; i0 < N; i0++) { VT[i0] = V0[i0] = VC[i0] = HIDE[i0] ? 0 : 1; }
   openPanel(null);
   buildControls();
   buildLegend();
   applyFilters();
-  for (i0 = 0; i0 < N; i0++) VC[i0] = VT[i0];
-  fading = false;
+
+  // the opening: rings bloom from the centre out and round from the top, the
+  // conflict lines draw in once the rings stand, then the names. Frame 0 is
+  // never empty: the laws are already arriving.
+  entryT0 = clock();
+  var maxRing = 0;
+  for (i0 = 0; i0 < N; i0++) {
+    ENT[i0] = entryT0 + ENTRY.first + RING[i0] * ENTRY.ringStep + ANG[i0] * ENTRY.sweep;
+    if (!HIDE[i0] && RING[i0] > maxRing) maxRing = RING[i0];
+  }
+  entranceEnd = entryT0 + ENTRY.first + maxRing * ENTRY.ringStep + ENTRY.sweep + 0.62;
+  edgesIn = { at: entryT0 + ENTRY.edgesAt, len: ENTRY.edgesFor };
+  labelsAt = entryT0 + ENTRY.labelsAt;
+  schedule(Math.max(entranceEnd, labelsAt + 0.3));
 
   var conflicts = 0, waiting = 0, visible = 0;
   edges.forEach(function (e) { if (e.state === "conflict") conflicts++; });
@@ -1354,16 +1532,19 @@
   });
   $("notebook").textContent = G.notebook;
   doc.title = "Lastro · " + G.notebook;
+  // the numbers are the words that matter in the sentence: they carry the weight
+  var part = function (n, key) { return [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]; };
   var summary = $("summary");
-  summary.replaceChildren(h("b", { text: T.notes(visible) }));
-  if (conflicts) summary.append(" · ", h("span", { class: "warn", text: T.conflicts(conflicts) }));
-  if (waiting) summary.append(" · " + T.waiting(waiting));
+  summary.replaceChildren.apply(summary, part(visible, "notes"));
+  if (conflicts) summary.append(" · ", h("span", { class: "warn" }, part(conflicts, "conflicts")));
+  if (waiting) summary.append.apply(summary, [" · "].concat(part(waiting, "waiting")));
   $("queue-count").textContent = String(waiting || nodes.filter(function (n) { return n.type === "Resolution"; }).length);
   canvas.setAttribute("aria-label", T.canvasLabel(visible));
 
   resize();
-  cam.k = tgt.k * 0.93; // the map opens whole, then settles in with a short zoom
+  cam.k = tgt.k * 0.88; // the camera arrives with the rings and settles on its spring
   var t0 = performance.now();
+  updateValues(t0 / 1000);
   draw(t0);
   root.setAttribute("data-draw-ms", (performance.now() - t0).toFixed(1));
   root.setAttribute("data-first-draw-ms", String(Math.round(performance.now())));

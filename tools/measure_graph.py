@@ -3,6 +3,7 @@ size of the first load and memory of the tab. Also takes screenshots.
 
     python tools/measure_graph.py time   <folder>/index.html [--runs 3]
     python tools/measure_graph.py memory <folder>/index.html [--wait 6]
+    python tools/measure_graph.py live   <folder>/index.html [--wait 4]   real time: first frame, end of the opening, slowest frame, tab memory
     python tools/measure_graph.py shot   <folder>/index.html --out map.png [--hash node=r-001] [--size 1440,900] [--scheme light]
 
 The page writes, on its <html> element, `data-first-draw-ms` (performance.now()
@@ -100,6 +101,84 @@ def measure_memory(chrome: str, index: Path, wait: float, size: str) -> dict:
         shutil.rmtree(profile, ignore_errors=True)
 
 
+def _ws_call(url: str, message: dict) -> dict:
+    """One DevTools call over a bare WebSocket (stdlib only, 127.0.0.1)."""
+    import base64
+    import socket
+    import struct
+    from urllib.parse import urlparse
+
+    parts = urlparse(url)
+    sock = socket.create_connection((parts.hostname, parts.port), timeout=30)
+    key = base64.b64encode(os.urandom(16)).decode()
+    sock.sendall((f"GET {parts.path} HTTP/1.1\r\nHost: {parts.hostname}:{parts.port}\r\nUpgrade: websocket\r\n"
+                  f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+    head = b""
+    while b"\r\n\r\n" not in head:
+        head += sock.recv(1)
+    payload = json.dumps(message).encode()
+    mask = os.urandom(4)
+    size = len(payload)
+    frame = bytes([0x81]) + (bytes([0x80 | size]) if size < 126 else bytes([0x80 | 126]) + struct.pack(">H", size))
+    sock.sendall(frame + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+
+    def read(n: int) -> bytes:
+        data = b""
+        while len(data) < n:
+            data += sock.recv(n - len(data))
+        return data
+
+    while True:
+        first, second = read(2)
+        length = second & 0x7F
+        if length == 126:
+            length = struct.unpack(">H", read(2))[0]
+        elif length == 127:
+            length = struct.unpack(">Q", read(8))[0]
+        body = read(length)
+        if first & 0x0F == 1:
+            reply = json.loads(body)
+            if reply.get("id") == message["id"]:
+                sock.close()
+                return reply
+
+
+def measure_live(chrome: str, index: Path, wait: float, size: str) -> dict:
+    """Open the page for real (no virtual time), wait, then read what it reported and what the tab weighs."""
+    from urllib.request import urlopen
+
+    profile = tempfile.mkdtemp(prefix="lastro-chrome-")
+    browser = subprocess.Popen([chrome, *FLAGS, f"--user-data-dir={profile}", f"--window-size={size}", "--remote-debugging-port=0",
+                                "--remote-allow-origins=http://127.0.0.1", index.as_uri()],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        port_file = Path(profile) / "DevToolsActivePort"
+        for _ in range(100):
+            if port_file.is_file() and port_file.read_text().strip():
+                break
+            time.sleep(0.1)
+        port = port_file.read_text().split()[0]
+        time.sleep(wait)
+        pages = json.loads(urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10).read())
+        page = next(p for p in pages if p.get("type") == "page")
+        expression = ("JSON.stringify(Object.fromEntries([...document.documentElement.attributes]"
+                      ".filter(a => a.name.startsWith('data-')).map(a => [a.name.slice(5), a.value])))")
+        reply = _ws_call(page["webSocketDebuggerUrl"], {"id": 1, "method": "Runtime.evaluate", "params": {"expression": expression, "returnByValue": True}})
+        attrs = json.loads(reply["result"]["result"]["value"])
+        rows = _processes_with(profile)
+        renderers = [r for r in rows if "--type=renderer" in (r.get("CommandLine") or "")]
+        tab = max(renderers, key=lambda r: int(r["PrivatePageCount"] or 0)) if renderers else None
+        attrs["renderer_private_mb"] = round(int(tab["PrivatePageCount"]) / 1048576, 1) if tab else None
+        attrs["renderer_working_set_mb"] = round(int(tab["WorkingSetSize"]) / 1048576, 1) if tab else None
+        return attrs
+    finally:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(browser.pid)], capture_output=True)
+        browser.wait(timeout=30)
+        for row in _processes_with(profile):
+            subprocess.run(["taskkill", "/F", "/PID", str(row["ProcessId"])], capture_output=True)
+        shutil.rmtree(profile, ignore_errors=True)
+
+
 def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, budget: int, scheme: str) -> None:
     url = index.as_uri() + (f"#{hash_part}" if hash_part else "")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +192,7 @@ def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, b
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("what", choices=("time", "memory", "shot"))
+    parser.add_argument("what", choices=("time", "memory", "live", "shot"))
     parser.add_argument("index", type=Path)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--wait", type=float, default=6.0)
@@ -129,6 +208,8 @@ def main() -> int:
         print(json.dumps(measure_time(chrome, index, args.runs, args.size), indent=2))
     elif args.what == "memory":
         print(json.dumps(measure_memory(chrome, index, args.wait, args.size), indent=2))
+    elif args.what == "live":
+        print(json.dumps(measure_live(chrome, index, args.wait, args.size), indent=2))
     else:
         if not args.out:
             parser.error("shot needs --out")
