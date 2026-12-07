@@ -60,8 +60,14 @@ def fill_header(values: dict[str, object]) -> str:
     return text
 
 
-def header_values(pack_id: str, layer: str, reader_context: dict[str, str], output_path: str = "out.jsonl",
-                  batch_size: int = 10) -> dict[str, object]:
+# Measured in the pilot (2026-12-06): with one output file, a reader rewrites the
+# whole file at every batch (a Write replaces it), its output grows with each
+# batch and one reply hit the model's 128k output ceiling. One new file per batch.
+OUTPUT_FILES = "out-001.jsonl for the first batch, out-002.jsonl for the second, and so on"
+
+
+def header_values(pack_id: str, layer: str, reader_context: dict[str, str], output_path: str = OUTPUT_FILES,
+                  batch_size: int = 5) -> dict[str, object]:
     return {
         "pack_id": pack_id,
         "layer": layer,

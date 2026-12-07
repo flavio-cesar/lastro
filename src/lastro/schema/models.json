@@ -5,9 +5,9 @@
   "planning_max_output": 32000,
   "models": {
     "claude-haiku-5-5": {
-      "platform": "claude", "role": "reader", "window": 1000000, "max_output": null,
-      "source": "Anthropic pricing and models pages, read 2026-12-06", "confirmed": false,
-      "note": "Prompt price rises above 100k tokens."
+      "platform": "claude", "role": "reader", "window": 1000000, "max_output": 128000,
+      "source": "Anthropic pricing and models pages, read 2026-12-06; max_output seen in the pilot (one reply stopped at exactly 128000 output tokens)", "confirmed": false,
+      "note": "Prompt price rises above 100k tokens. A run reached 343k of context without compacting; the 1M window itself is not yet confirmed."
     },
     "claude-sonnet-5-5": {
       "platform": "claude", "role": "judge", "window": 1000000, "max_output": null,

@@ -44,8 +44,9 @@ TOOLS_PROMPT = (
 )
 READ_PROMPT = (
     "Leia o arquivo {pack} desta pasta e siga as instruções que estão no topo dele. "
-    "Escreva a saída no arquivo {output} desta pasta, em lotes, como as instruções pedem. "
-    "Não abra nenhum outro arquivo. Quando terminar, responda só FIM."
+    "Escreva a saída nesta pasta, um arquivo novo por lote (out-001.jsonl, out-002.jsonl, ...), "
+    "como as instruções pedem. Não abra nenhum outro arquivo. Quando terminar todos os arquivos "
+    "do pacote, responda só FIM."
 )
 
 

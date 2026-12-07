@@ -10,9 +10,12 @@ anything. You only read this pack. Do not open any other file, folder or tool.
 - Notebooks (one per project, plus "global" for rules that hold everywhere): {notebooks}.
 
 ## What to write
-Write JSON Lines to `{output_path}`: one JSON object per line, nothing else.
-Work in batches of {batch_size} files, in the order they appear. After the
-claims and cards of a batch, write one `batch_done` line, then go on.
+Write JSON Lines: one JSON object per line, nothing else. Work in batches of
+{batch_size} files, in the order they appear. Each batch goes to a NEW file:
+{output_path}. Never rewrite or add to a file you already wrote: the first
+batch goes to the first file, the second batch to the second file, and so on.
+Each batch file ends with one `batch_done` line. Leave out optional fields
+that would be empty or null.
 
 ### 1. A `claim` for every statement an agent must follow or know
 Categories:
@@ -66,7 +69,7 @@ Rules for a claim:
 `claims` is how many claim lines you wrote for this file. Every file in the
 pack gets exactly one card. {card_only_note}
 
-### 3. A `batch_done` line after every {batch_size} files
+### 3. A `batch_done` line at the end of every batch file
 ```
 {"kind":"batch_done","pack":"{pack_id}","sources":["<file id>","<file id>"]}
 ```
