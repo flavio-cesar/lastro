@@ -144,20 +144,20 @@
   var OUT_STATUS = { revoked: 1, superseded: 1, suspended: 1 };
   var PRIO_ORDER = { blocking: 0, important: 1, can_wait: 2 };
   var LEVELS = 11;
-  var DIM = 0.13;
-  var BAND_PAD = 2; // how far a ring's band reaches past its nodes, in layout units
+  var DIM = 0.09; // what is out of focus falls this far: the eye goes straight to what is lit
+  var BAND_PAD = 2;
 
   // --- depth ---------------------------------------------------------------------
-  // The map is a disc seen from a little above (TILT squeezes its height), lit by
-  // one soft light from above-left that pools on the laws. Three planes: what is
-  // in focus is sharp, bright and full size; the notes around it are the middle;
-  // files and agents sit back, smaller and hazier. Nodes stay round (they face the
-  // eye), wear a short contact shadow and a little volume. All of it is drawn with
-  // two small sprites, so it costs one drawImage per visible note; on a slow device
-  // (a frame over 24 ms while the map opens) or a very big map it falls back to flat.
-  var TILT = 0.86;
-  var RING_DEPTH = [1, 0.97, 0.93, 0.9, 0.86, 0.8, 0.84, 0.78, 0.7]; // size and light by distance from the centre
-  var RING_HAZE = [1, 0.96, 0.92, 0.88, 0.8, 0.58, 0.7, 0.62, 0.5];
+  // A calm field with light gathered at the centre, where the notebook sits as an
+  // orb. Communities around it; inside each, the heavy notes lead in size, light and
+  // label. Laws are seals (a core inside a fine ring), the rest are points. Files and
+  // agents sit back, smaller and hazier. Hubs wear a soft halo (a glow in the dark,
+  // a short shadow in the light). Two small sprites per theme do it, one drawImage
+  // per visible note; on a slow device or a giant map it falls back to flat.
+  var TILT = 1;
+  var RING_DEPTH = [1, 1, 1, 1, 1, 0.85, 1, 0.9, 0.7];
+  var RING_HAZE = [1, 1, 1, 1, 1, 0.55, 0.85, 0.7, 0.5];
+  var ORB = 46; // the notebook's orb, in layout units; the layout keeps 80 free round it for the orb and its name
   var rich = true;
 
   // --- motion ------------------------------------------------------------------
@@ -243,7 +243,7 @@
   var ES, EE, EST, adjStart, adjList;
   // ETY: what an edge is (EDGE_TYPE); EQ: for a pair line, the queue item it comes from.
   // NPR: what a note asks of the person (0 nothing, 1 waits, 2 important, 3 blocking); NPROB: it is in a disagreement
-  var ETY, EQ, NPR, NPROB, ALERTS = [];
+  var ETY, EQ, NPR, NPROB, ALERTS = [], HUB = new Uint8Array(0);
   var EDGE_TYPE = { LOADS: 1, PAIR: 2, CONFLICTS_WITH: 3, SUPERSEDES: 4, ABOUT: 5, MENTIONED_IN: 6 };
   var PRIO_RANK = { can_wait: 1, important: 2, blocking: 3 };
   function isContext(i) { var t = nodes[i].type; return t === "Source" || t === "Agent"; }
@@ -285,9 +285,46 @@
     return CAT_OF_TYPE[node.type] || "other";
   }
 
+  // A note takes the colour of its community (the five biggest subjects get the
+  // five hues, the rest share a quiet slate); its kind shows in its form: a law is
+  // a seal, the others are points. Files, agents and the queue keep their own tone.
+  var familyOf = {}, FAMILY_SLOTS = ["f-1", "f-2", "f-3", "f-4", "f-5"];
+  function assignFamilies(list) {
+    var counts = {};
+    list.forEach(function (n) { if (NOTE_CATS.indexOf(catOf(n)) >= 0) counts[n.sector] = (counts[n.sector] || 0) + 1; });
+    var ranked = Object.keys(counts).filter(function (s) { return s !== "other"; })
+      .sort(function (a, b) { return counts[b] - counts[a] || (a < b ? -1 : 1); });
+    familyOf = {};
+    ranked.forEach(function (s, k) { familyOf[s] = FAMILY_SLOTS[k] || "f-other"; });
+  }
+  // Hubs: the notes that carry a label card at rest. The heaviest of the whole
+  // notebook (about the square root of how many notes there are, 6 to 14) and the
+  // heaviest of each community, when it weighs enough to lead it.
+  function computeHubs() {
+    HUB = new Uint8Array(N);
+    var claims = [];
+    for (var i = 0; i < N; i++) {
+      if (NOTE_CATS.indexOf(catOf(nodes[i])) >= 0 && nodes[i].type !== "Group" && !FADED[i] && !HIDE[i]) claims.push(i);
+    }
+    claims.sort(function (a, b) { return (nodes[b].weight || 0) - (nodes[a].weight || 0) || (nodes[a].id < nodes[b].id ? -1 : 1); });
+    // the heaviest notes, at most two per community so every subject gets its voice,
+    // and each community's leader when it weighs enough
+    var cap = Math.max(5, Math.min(10, Math.round(Math.sqrt(claims.length) / 1.5))), per = {}, taken = 0;
+    claims.forEach(function (c) {
+      var s = nodes[c].sector, w = nodes[c].weight || 0;
+      if ((per[s] || 0) >= 2) return;
+      if (taken < cap || (!per[s] && w >= 7)) { HUB[c] = 1; per[s] = (per[s] || 0) + 1; taken++; }
+    });
+    bySize = null;
+  }
+  function colourKey(node) {
+    var c = catOf(node);
+    return NOTE_CATS.indexOf(c) >= 0 && node.type !== "Group" ? (familyOf[node.sector] || "f-other") : "c-" + c;
+  }
   function styleOf(node) {
-    var key = catOf(node) + "|" + (SHAPE_OF_TYPE[node.type] || 0);
-    if (!styleIndex.has(key)) { styleIndex.set(key, styles.length); styles.push({ cat: catOf(node), shape: SHAPE_OF_TYPE[node.type] || 0, color: "#999" }); }
+    var shape = node.type === "Rule" ? 5 : SHAPE_OF_TYPE[node.type] || 0;
+    var key = colourKey(node) + "|" + shape;
+    if (!styleIndex.has(key)) { styleIndex.set(key, styles.length); styles.push({ key: colourKey(node), shape: shape, color: "#999" }); }
     return styleIndex.get(key);
   }
 
@@ -358,53 +395,51 @@
     readColors();
   }
 
+  // The frame of the map is what is on it (the orb, the notes; files and agents
+  // only when shown, the queue never), and each community's centre and reach, for
+  // its name. "See everything" fills about 84% of the free area with that frame.
+  var box = { x0: -ORB, y0: -ORB, x1: ORB, y1: ORB * 1.7 };
   function measureRings() {
     ringStats = [];
     var sec = new Map();
-    rOuterNotes = 0; rFit = 1;
+    rOuterNotes = ORB; rFit = ORB;
+    box = { x0: -ORB, y0: -ORB, x1: ORB, y1: ORB * 1.7 };
     for (var i = 0; i < N; i++) {
-      // the map's frame is what is on it: queue items never, files and agents only when shown
       if (HIDE[i] || isQueue(i) || (isContext(i) && !filters.context)) continue;
-      var d = Math.hypot(X[i], Y[i]);
-      var st = ringStats[RING[i]] || (ringStats[RING[i]] = { lo: Infinity, hi: 0 });
-      st.lo = Math.min(st.lo, d - R[i]); st.hi = Math.max(st.hi, d + R[i]);
-      rFit = Math.max(rFit, d + R[i]);
-      var type = nodes[i].type;
-      if (RING[i] <= 5 && type !== "Agent" && type !== "Group") {
-        rOuterNotes = Math.max(rOuterNotes, d + R[i]);
-        var a = Math.atan2(X[i], -Y[i]);
-        if (a < 0) a += Math.PI * 2;
-        var s = sec.get(nodes[i].sector) || { name: nodes[i].sector, lo: Infinity, hi: -Infinity };
-        s.lo = Math.min(s.lo, a); s.hi = Math.max(s.hi, a);
-        sec.set(s.name, s);
-      }
+      var r = R[i];
+      box.x0 = Math.min(box.x0, X[i] - r); box.x1 = Math.max(box.x1, X[i] + r);
+      box.y0 = Math.min(box.y0, Y[i] - r); box.y1 = Math.max(box.y1, Y[i] + r);
+      rFit = Math.max(rFit, Math.hypot(X[i], Y[i]) + r);
+      if (nodes[i].type === "Agent") continue;
+      var s = sec.get(nodes[i].sector) || { name: nodes[i].sector, sx: 0, sy: 0, n: 0, members: [] };
+      s.sx += X[i]; s.sy += Y[i]; s.n++; s.members.push(i);
+      sec.set(s.name, s);
     }
-    sectors = Array.from(sec.values()).sort(function (p, q) { return p.lo - q.lo; });
-    var count = sectors.length;
-    for (var k = 0; k < count; k++) {
-      var cur = sectors[k], next = sectors[(k + 1) % count];
-      var end = k + 1 < count ? (cur.hi + next.lo) / 2 : ((cur.hi + next.lo + Math.PI * 2) / 2) % (Math.PI * 2);
-      cur.end = end; next.start = end;
-    }
-    sectors.forEach(function (s) {
-      var span = count > 1 ? (s.end - s.start + Math.PI * 2) % (Math.PI * 2) : Math.PI * 2;
-      s.mid = (count > 1 ? s.start + span / 2 : 0) % (Math.PI * 2);
+    rOuterNotes = rFit;
+    sectors = Array.from(sec.values()).map(function (s) {
+      var x = s.sx / s.n, y = s.sy / s.n, reach = 0;
+      s.members.forEach(function (i) { reach = Math.max(reach, Math.hypot(X[i] - x, Y[i] - y) + R[i]); });
+      return { name: s.name, x: x, y: y, r: reach, n: s.n, members: s.members };
     });
   }
 
   function readColors() {
     var cs = getComputedStyle(root);
     var get = function (name) { return cs.getPropertyValue(name).trim() || "#888"; };
-    styles.forEach(function (s) { s.color = get("--c-" + (s.cat === "other" ? "other" : s.cat)); });
+    styles.forEach(function (s) { s.color = get("--" + s.key); });
     colors = {
       surface: get("--surface"), band: get("--band"), bandLit: get("--band-lit"), line: get("--line"), ink: get("--ink"),
       ink2: get("--ink-2"), ink3: get("--ink-3"), edge: get("--edge"), conflict: get("--c-conflict"), pending: get("--c-resolution"),
-      reference: get("--c-reference"), pool: get("--light-pool"), vignette: get("--vignette"), page: get("--page")
+      reference: get("--c-reference"), pool: get("--light-pool"), vignette: get("--vignette"), page: get("--page"),
+      particle: get("--particle"), orbCore: get("--orb-core"), orbRim: get("--orb-rim"), panel: get("--panel-solid"), card: get("--card"), cardLine: get("--card-line")
     };
+    famColour = {};
+    FAMILY_SLOTS.concat(["f-other"]).forEach(function (key) { famColour[key] = get("--" + key); });
+    stage = null; // the still background is redrawn for the new theme
     dark = cs.getPropertyValue("color-scheme").trim() === "dark";
     makeSprites();
   }
-  var colors = {}, dark = false, sprites = {};
+  var colors = {}, dark = false, sprites = {}, famColour = {};
 
   // Two small pictures drawn once per theme and stamped under and over each note:
   // a soft contact shadow (the light comes from above, so it falls just below) and
@@ -430,26 +465,116 @@
     rim.addColorStop(0, "rgba(0,0,0,0)");
     rim.addColorStop(1, dark ? "rgba(0,0,0,0.32)" : "rgba(20,16,40,0.2)");
     g.fillStyle = rim; g.fillRect(0, 0, size, size);
-    sprites = { shadow: shadow, ball: ball };
+    var glow = doc.createElement("canvas"); glow.width = glow.height = size;
+    g = glow.getContext("2d");
+    var gl = g.createRadialGradient(half, half, 0, half, half, half);
+    gl.addColorStop(0, "rgba(255,255,255,0.55)"); gl.addColorStop(0.35, "rgba(255,255,255,0.18)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gl; g.fillRect(0, 0, size, size);
+    sprites = { shadow: shadow, ball: ball, glow: glow };
   }
 
-  // the stage: a pool of light on the laws, falling off to a quiet vignette at the edges
+  // the stage: a deep field (navy at night, warm paper by day), a soft pool of light
+  // around the orb, a dust of faint particles and a vignette. The still part is drawn
+  // once per size and theme into its own canvas, so a frame only stamps it.
+  var stage = null, stageKey = "";
+  function stagePlate() {
+    var key = W + "x" + H + ":" + DPR + ":" + dark + ":" + rich;
+    if (stage && stageKey === key) return stage;
+    stageKey = key;
+    stage = doc.createElement("canvas");
+    stage.width = Math.max(1, Math.round(W * DPR)); stage.height = Math.max(1, Math.round(H * DPR));
+    var g = stage.getContext("2d");
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var field = g.createLinearGradient(0, 0, 0, H);
+    field.addColorStop(0, colors.surface); field.addColorStop(1, colors.page);
+    g.fillStyle = field; g.fillRect(0, 0, W, H);
+    if (rich) {
+      // particles at fixed pseudo-random places: the same every time, never moving
+      var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      var count = Math.round(W * H / 5200);
+      g.fillStyle = colors.particle;
+      for (var p = 0; p < count; p++) {
+        var x = rnd() * W, y = rnd() * H, r = rnd() < 0.85 ? 0.6 : 1.1;
+        g.globalAlpha = 0.25 + rnd() * 0.75;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1;
+      var edge = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+      edge.addColorStop(0, "rgba(0,0,0,0)"); edge.addColorStop(1, colors.vignette);
+      g.fillStyle = edge; g.fillRect(0, 0, W, H);
+    }
+    return stage;
+  }
+  var pools = null, poolsKey = "";
+  function poolPlate() {
+    var key = dark + ":" + sectors.length + ":" + box.x0 + ":" + box.y1;
+    if (pools && poolsKey === key) return pools;
+    poolsKey = key;
+    var x0 = box.x0 - 40, y0 = box.y0 - 40, w = box.x1 - box.x0 + 80, h = box.y1 - box.y0 + 80;
+    var scale = Math.min(1, 900 / Math.max(w, h));
+    var canvas = doc.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+    var g = canvas.getContext("2d");
+    sectors.forEach(function (s) {
+      if (s.n < 3 || s.name === "agents") return;
+      var key2 = familyOf[s.name] || "f-other";
+      if (!dark && key2 === "f-other") return; // by day a grey pool reads as a stain
+      var sx = (s.x - x0) * scale, sy = (s.y - y0) * scale, sr = (s.r + 14) * scale;
+      var halo = g.createRadialGradient(sx, sy, 0, sx, sy, sr);
+      halo.addColorStop(0, famColour[key2]); halo.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = dark ? 0.1 : 0.05;
+      g.fillStyle = halo;
+      g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+    });
+    pools = { canvas: canvas, x0: x0, y0: y0, w: w, h: h };
+    return pools;
+  }
+  // the notebook, at the centre: a lit orb with a fine ring and a dotted orbit, its
+  // name under it. It is the anchor of the composition and the way back ("see all").
+  function drawOrb(cx, cy, k, ts, entering, focusing) {
+    var born = entering ? popSpring(ts - (entryT0 - 0.05)) : 1;
+    if (born <= 0) return;
+    var core = ORB * 0.4 * k * born, ring = ORB * 0.6 * k * born, orbit = ORB * 0.86 * k * born;
+    ctx.globalAlpha = focusing ? 0.35 : 1;
+    var halo = ctx.createRadialGradient(cx, cy, core * 0.5, cx, cy, ORB * 1.9 * k);
+    halo.addColorStop(0, colors.orbRim); halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha *= dark ? 0.32 : 0.22;
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, ORB * 1.9 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = focusing ? 0.35 : 1;
+    var body = ctx.createRadialGradient(cx - core * 0.35, cy - core * 0.4, core * 0.1, cx, cy, core);
+    body.addColorStop(0, colors.orbCore); body.addColorStop(1, colors.orbRim);
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.arc(cx, cy, core, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = colors.orbRim; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, ring, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha *= 0.7; ctx.lineWidth = 1.6; ctx.setLineDash([1.2, 5.5]); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(cx, cy, orbit, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = (focusing ? 0.35 : 1) * (entering ? ramp(ts, entryT0 + 0.3, 0.4) : 1);
+    if (core > 6) {
+      var y = cy + orbit + 15;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "650 13.5px " + FONT; ctx.fillStyle = colors.ink;
+      ctx.fillText(G.notebook, cx, y);
+      ctx.font = "11.5px " + FONT; ctx.fillStyle = colors.ink2;
+      var sub = T.notes(noteCount());
+      ctx.fillText(sub, cx, y + 16);
+      var w = Math.max(ctx.measureText(sub).width, 80);
+      ringBoxes.push(cx - w / 2 - 6, y - 10, w + 12, 36);
+    }
+    ctx.globalAlpha = 1;
+  }
   function paintBackground(cx, cy, k) {
-    ctx.fillStyle = colors.page;
-    ctx.fillRect(0, 0, W, H);
-    var reach = Math.max(80, rFit * k * 1.25);
-    var pool = ctx.createRadialGradient(cx - reach * 0.12, cy - reach * 0.18, 0, cx, cy, reach);
+    ctx.drawImage(stagePlate(), 0, 0, W, H);
+    var reach = Math.max(160, rFit * k * (dark ? 1.1 : 1.5));
+    var pool = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
     pool.addColorStop(0, colors.pool);
-    pool.addColorStop(0.6, colors.surface);
-    pool.addColorStop(1, colors.page);
+    pool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = dark ? 0.75 : 0.5;
     ctx.fillStyle = pool;
     ctx.fillRect(0, 0, W, H);
-    if (!rich) return;
-    var edge = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.62);
-    edge.addColorStop(0, "rgba(0,0,0,0)");
-    edge.addColorStop(1, colors.vignette);
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
   }
 
   // --- camera ----------------------------------------------------------------
@@ -458,7 +583,12 @@
   var userMoved = false;
 
   var camV = { x: 0, y: 0, z: 0 }, camSpring = CAM.focus;
-  function fitK() { return Math.max(0.02, Math.min((W / 2 - 30) / (rFit + 40), (H / 2 - 30) / ((rFit + 40) * TILT))); }
+  function fitK() {
+    var bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
+    var freeW = W - (panelOpen() && W > 760 ? Math.min(420, W * 0.45) : 0);
+    var freeH = H - sheetH(); // on a phone, the part above the bottom sheet
+    return Math.max(0.02, Math.min(freeW * 0.84 / bw, freeH * 0.84 / bh));
+  }
   function insetX() { return panelOpen() && W > 760 ? Math.min(420, W * 0.45) / 2 : 0; }
   // on a phone the panel is a sheet from the bottom: aim at the part of the map above it
   function sheetH() {
@@ -468,7 +598,7 @@
   // the map sits a little above the middle: the optical centre, not the geometric one
   function opticalY(k) { return H * 0.025 / (k * TILT); }
   function fit(instant) {
-    tgt.k = fitK(); tgt.x = insetX() / tgt.k; tgt.y = opticalY(tgt.k);
+    tgt.k = fitK(); tgt.x = (box.x0 + box.x1) / 2 + insetX() / tgt.k; tgt.y = (box.y0 + box.y1) / 2 + opticalY(tgt.k) + sheetH() / 2 / tgt.k;
     camSpring = CAM.focus;
     if (instant) { cam.x = tgt.x; cam.y = tgt.y; cam.k = tgt.k; camV.x = camV.y = camV.z = 0; }
     kick();
@@ -483,7 +613,7 @@
     kick();
   }
   function focusNode(i, minK) {
-    var k = Math.max(tgt.k, minK || fitK() * 2.4);
+    var k = Math.max(tgt.k, minK || fitK() * 1.8);
     tgt.k = Math.min(k, fitK() * 60);
     tgt.x = X[i] + insetX() / tgt.k; tgt.y = Y[i] + sheetH() / 2 / (tgt.k * TILT);
     camSpring = CAM.focus;
@@ -549,7 +679,7 @@
       root.setAttribute("data-frame-max-ms", frameMax.toFixed(1));
     }
     // the top layer keeps breathing (the note in focus, the alerts): one circle each per frame
-    if (moving || drifting || animating || selected >= 0 || alertsOnScreen || !entranceReported) kick2(); else lastT = 0;
+    if (moving || drifting || animating || selected >= 0 || hoverI >= 0 || alertsOnScreen || !entranceReported) kick2(); else lastT = 0;
   }
   var slowFrames = 0, alertsOnScreen = 0;
   // parallax: while the hand drags, far rings trail a few pixels behind, then settle back
@@ -581,10 +711,32 @@
     if (!edgeOrder || edgeOrder.length !== E) { edgeOrder = new Int32Array(E); edgeBucket = new Int32Array(E); }
   }
 
+  // edges are gentle curves: a quadratic whose control point sits off the middle by
+  // 16% of the length, always to the same side, so parallel links fan instead of stacking.
+  // `t` below 1 draws only the first part (the link growing out of its note).
+  function bend(ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    return [(ax + bx) / 2 - dy * 0.16, (ay + by) / 2 + dx * 0.16];
+  }
+  function curveTo(ax, ay, bx, by, t) {
+    var c = bend(ax, ay, bx, by);
+    if (t >= 1) { ctx.quadraticCurveTo(c[0], c[1], bx, by); return; }
+    var q0x = ax + (c[0] - ax) * t, q0y = ay + (c[1] - ay) * t;
+    var q1x = c[0] + (bx - c[0]) * t, q1y = c[1] + (by - c[1]) * t;
+    ctx.quadraticCurveTo(q0x, q0y, q0x + (q1x - q0x) * t, q0y + (q1y - q0y) * t);
+  }
+  function curvePoint(ax, ay, bx, by, t) {
+    var c = bend(ax, ay, bx, by), u = 1 - t;
+    return [u * u * ax + 2 * u * t * c[0] + t * t * bx, u * u * ay + 2 * u * t * c[1] + t * t * by];
+  }
+  function round(i) { var s = styles[STY[i]].shape; return s === 0 || s === 5; }
+  function edgeTone(i) { return styles[STY[i]] ? styles[STY[i]].color : colors.edge; }
+
   function shapePath(shape, x, y, r) {
     if (r < 1.2) { ctx.rect(x - 1, y - 1, 2, 2); return; }
     if (shape === 1) { var q = r * 0.86; ctx.rect(x - q, y - q, q * 2, q * 2); }
     else if (shape === 2) { var d = r * 1.18; ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); }
+    else if (shape === 5) { var c5 = r * 0.6; ctx.moveTo(x + c5, y); ctx.arc(x, y, c5, 0, Math.PI * 2); } // a law: the core of its seal
     else if (shape === 3) { var s = r * 0.9; if (ctx.roundRect) ctx.roundRect(x - s, y - s, s * 2, s * 2, s * 0.32); else ctx.rect(x - s, y - s, s * 2, s * 2); }
     else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
   }
@@ -605,41 +757,25 @@
     // rings trail behind the near ones
     var px = para.x, py = para.y;
     for (var i = 0; i < N; i++) {
-      var lag = RING[i] * 0.11;
+      var lag = Math.min(1.4, Math.hypot(X[i], Y[i]) / Math.max(1, rFit)) * 0.9; // the farther from the orb, the more it trails
       SX[i] = cx + X[i] * k + px * lag;
       SY[i] = cy + Y[i] * ky + py * lag;
     }
 
-    // ring bands: each blooms with its ring, lit from above (lighter at the top)
-    var band = ctx.createLinearGradient(0, cy - rFit * ky, 0, cy + rFit * ky);
-    band.addColorStop(0, colors.bandLit); band.addColorStop(1, colors.band);
-    ctx.fillStyle = band;
-    for (var r = 0; r < ringStats.length; r++) {
-      var st = ringStats[r];
-      if (!st) continue;
-      var bandIn = entering ? easeOut(ramp(ts, entryT0 + ENTRY.first + Math.min(r, 6) * ENTRY.ringStep, 0.35)) : 1;
-      if (bandIn <= 0) continue;
-      var grow = 0.92 + 0.08 * bandIn, bx = cx + px * r * 0.11, by = cy + py * r * 0.11;
-      var outer = (st.hi + BAND_PAD) * grow, inner = Math.max(0, st.lo - BAND_PAD) * grow;
-      ctx.globalAlpha = bandIn * (r >= 5 ? 0.7 : 1);
-      ctx.beginPath();
-      ctx.ellipse(bx, by, outer * k, outer * ky, 0, 0, Math.PI * 2);
-      ctx.ellipse(bx, by, inner * k, inner * ky, 0, 0, Math.PI * 2, true);
-      ctx.fill();
+    // each community sits on a faint pool of its own colour: a shape, not a grid.
+    // The pools are painted once (per theme and filter) into a canvas in map units and
+    // only stamped here, so moving the camera costs one drawImage
+    var focusing = focusActive();
+    if (rich) {
+      var plate = poolPlate();
+      if (plate) {
+        ctx.globalAlpha = (entering ? ramp(ts, entryT0 + 0.25, 0.6) : 1) * (focusing ? 0.4 : 1);
+        ctx.drawImage(plate.canvas, cx + plate.x0 * k, cy + plate.y0 * ky, plate.w * k, plate.h * ky);
+        ctx.globalAlpha = 1;
+      }
     }
-    ctx.globalAlpha = (entering ? ramp(ts, entryT0 + 0.5, 0.35) : 1) * (focusActive() ? 0.5 : 1);
-    if (sectors.length > 1 && ringStats[0] && ctx.globalAlpha > 0) {
-      ctx.strokeStyle = colors.line; ctx.lineWidth = 1;
-      ctx.beginPath();
-      var r0 = Math.max(0, ringStats[0].lo - BAND_PAD), r1 = rOuterNotes + 12;
-      sectors.forEach(function (s) {
-        var sn = Math.sin(s.start), cs = -Math.cos(s.start);
-        ctx.moveTo(cx + sn * r0 * k, cy + cs * r0 * ky); ctx.lineTo(cx + sn * r1 * k, cy + cs * r1 * ky);
-      });
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
     ringBoxes.length = 0;
+    drawOrb(cx, cy, k, ts, entering, focusing);
 
     // edges, in buckets of state and opacity; drawn only for the question asked
     var focus = focusActive(), showAll = filters.allLinks, FI = focusIndex();
@@ -687,7 +823,7 @@
         e = edgeOrder[j];
         var ax = SX[ES[e]], ay = SY[ES[e]];
         ctx.moveTo(ax, ay);
-        ctx.lineTo(ax + (SX[EE[e]] - ax) * drawIn, ay + (SY[EE[e]] - ay) * drawIn);
+        curveTo(ax, ay, SX[EE[e]], SY[EE[e]], drawIn);
       }
       ctx.stroke();
     }
@@ -701,13 +837,14 @@
         if (VC[other] < 0.3) continue;
         var grown = easeOut(ramp(ts, linkStart(j - adjStart[FI]), 0.26));
         if (grown <= 0) continue;
-        var si = edgeStyleOf(e), es2 = edgeStyle[si];
-        ctx.strokeStyle = si === 0 ? colors.ink2 : es2[0];
-        ctx.lineWidth = es2[1] + 0.4; ctx.setLineDash(es2[2] || []); ctx.globalAlpha = 0.9 * Math.min(VC[FI], VC[other]);
-        ctx.beginPath();
-        ctx.moveTo(sxs, sys);
-        ctx.lineTo(sxs + (SX[other] - sxs) * grown, sys + (SY[other] - sys) * grown);
-        ctx.stroke();
+        var si = edgeStyleOf(e), es2 = edgeStyle[si], tone = si === 0 ? edgeTone(other) : es2[0];
+        var lit = 0.95 * Math.min(VC[FI], VC[other]);
+        // a luminous line: a wide faint stroke under a fine bright one, curving gently
+        ctx.strokeStyle = tone; ctx.setLineDash(es2[2] || []);
+        ctx.lineWidth = es2[1] + 4; ctx.globalAlpha = lit * (dark ? 0.16 : 0.1);
+        ctx.beginPath(); ctx.moveTo(sxs, sys); curveTo(sxs, sys, SX[other], SY[other], grown); ctx.stroke();
+        ctx.lineWidth = es2[1] + 0.3; ctx.globalAlpha = lit;
+        ctx.beginPath(); ctx.moveTo(sxs, sys); curveTo(sxs, sys, SX[other], SY[other], grown); ctx.stroke();
       }
       ctx.setLineDash([]);
     }
@@ -719,7 +856,7 @@
       nodeBucket[i] = -1; AL[i] = 0;
       var v = VC[i];
       if (v < 0.01) continue;
-      grow = 1;
+      var grow = 1;
       var arrive = 1, ring = RING[i];
       if (entering && ENT[i] >= 0) {
         var age = ts - ENT[i];
@@ -746,12 +883,25 @@
     var nput = nstarts.slice();
     for (i = 0; i < N; i++) if (nodeBucket[i] >= 0) nodeOrder[nput[nodeBucket[i]]++] = i;
     drawnCount = acc;
+    // light: the hubs (and, in focus, the note and its neighbours) wear a soft halo of
+    // their own colour; at night it glows, by day it is a faint warm shade
+    var haloOn = function (i) { return HUB[i] ? !focus || EC[i] > 0.5 : focus && EC[i] > 0.6 && FI >= 0; };
+    for (j = 0; j < acc; j++) {
+      i = nodeOrder[j];
+      if (AL[i] < 0.3 || !haloOn(i)) continue;
+      var hr = SR[i] * (i === FI ? 4 : 3.1);
+      var hg = ctx.createRadialGradient(SX[i], SY[i], SR[i] * 0.4, SX[i], SY[i], hr);
+      hg.addColorStop(0, styles[STY[i]].color); hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = AL[i] * (dark ? 0.42 : 0.2);
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], hr, 0, Math.PI * 2); ctx.fill();
+    }
     // a short contact shadow under each round note that is big enough to have one
     if (rich) {
       for (j = 0; j < acc; j++) {
         i = nodeOrder[j];
         var rr = SR[i];
-        if (rr < 3 || AL[i] < 0.35 || styles[STY[i]].shape) continue;
+        if (rr < 3 || AL[i] < 0.35 || !round(i)) continue;
         ctx.globalAlpha = AL[i];
         ctx.drawImage(sprites.shadow, SX[i] - rr * 1.25, SY[i] - rr * 0.95 + rr * 0.45, rr * 2.5, rr * 2.3);
       }
@@ -767,20 +917,34 @@
       }
       ctx.fill();
     }
+    // the ring of each law's seal, in its colour: one stroke per colour and opacity
+    for (b = 0; b < S * LEVELS; b++) {
+      if (!ncounts[b] || styles[Math.floor(b / LEVELS)].shape !== 5) continue;
+      ctx.strokeStyle = styles[Math.floor(b / LEVELS)].color; ctx.globalAlpha = Math.min(1, (b % LEVELS) / 10 * 1.1);
+      ctx.lineWidth = Math.max(1, k * 1.1);
+      ctx.beginPath();
+      for (j = nstarts[b], end = nstarts[b] + ncounts[b]; j < end; j++) {
+        i = nodeOrder[j];
+        if (SR[i] < 2.4) continue;
+        ctx.moveTo(SX[i] + SR[i] * 0.92, SY[i]); ctx.arc(SX[i], SY[i], SR[i] * 0.92, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+    }
     // volume: the same light from above-left on every round note
     if (rich) {
       for (j = 0; j < acc; j++) {
         i = nodeOrder[j];
         rr = SR[i];
-        if (rr < 3.2 || AL[i] < 0.35 || styles[STY[i]].shape) continue;
+        if (rr < 3.2 || AL[i] < 0.35 || !round(i)) continue;
         ctx.globalAlpha = AL[i];
-        ctx.drawImage(sprites.ball, SX[i] - rr, SY[i] - rr, rr * 2, rr * 2);
+        var br = styles[STY[i]].shape === 5 ? rr * 0.6 : rr;
+        ctx.drawImage(sprites.ball, SX[i] - br, SY[i] - br, br * 2, br * 2);
       }
     }
     ctx.globalAlpha = 1;
     // marks on top: always-read outline, alert ring, open-group dash
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.3;
+    ctx.strokeStyle = colors.ink2; ctx.lineWidth = 1; ctx.globalAlpha = 0.75;
     ctx.beginPath();
     for (j = 0; j < acc; j++) {
       i = nodeOrder[j];
@@ -845,6 +1009,26 @@
         octx.beginPath(); octx.arc(SX[n], SY[n], base + 9 * easeOut(phase), 0, Math.PI * 2); octx.stroke();
       }
     }
+    // flow: once a link of the note in focus has grown, two small lights travel along
+    // it, away from the note, so the eye reads where it leads (slow, never busy)
+    var FI = focusIndex();
+    if (FI >= 0 && nodeBucket[FI] >= 0) {
+      for (var fj = adjStart[FI]; fj < adjStart[FI + 1]; fj++) {
+        var fe = adjList[fj], to = ES[fe] === FI ? EE[fe] : ES[fe];
+        if (VC[to] < 0.3 || isQueue(to)) continue;
+        var since = ts - linkStart(fj - adjStart[FI]) - 0.26;
+        if (since <= 0) continue;
+        octx.fillStyle = edgeStyleOf(fe) === 0 ? edgeTone(to) : (edgeStyleOf(fe) === 4 || edgeStyleOf(fe) === 1 ? colors.conflict : colors.pending);
+        for (var dot2 = 0; dot2 < 2; dot2++) {
+          var u = (since * 0.42 + dot2 * 0.5 + fj * 0.071) % 1;
+          var pt = curvePoint(SX[FI], SY[FI], SX[to], SY[to], u);
+          var fade = Math.sin(u * Math.PI);
+          octx.globalAlpha = 0.25 * fade; octx.beginPath(); octx.arc(pt[0], pt[1], 5, 0, Math.PI * 2); octx.fill();
+          octx.globalAlpha = 0.95 * fade; octx.beginPath(); octx.arc(pt[0], pt[1], 1.9, 0, Math.PI * 2); octx.fill();
+        }
+      }
+      octx.globalAlpha = 1;
+    }
     octx.strokeStyle = colors.ink;
     if (hovered >= 0 && hovered !== selected && nodeBucket[hovered] >= 0 && AL[hovered] > 0.2) {
       octx.lineWidth = 1.6; octx.globalAlpha = 0.75;
@@ -899,78 +1083,111 @@
     if (labelled.length !== N) labelled = new Int32Array(N);
     occRects.length = 0; occGrid.clear();
     occAdd(8, H - 132, 50, 124); // the zoom buttons
+    var key = $("key");
+    if (key && key.offsetWidth) occAdd(W - key.offsetWidth - 20, H - key.offsetHeight - 20, key.offsetWidth + 20, key.offsetHeight + 20);
     if (panelOpen() && W > 760) occAdd(W - Math.min(400, W - 24) - 24, 0, Math.min(400, W - 24) + 24, H); // under the side panel
     var sheet = sheetH();
     if (sheet) occAdd(0, H - sheet, W, sheet); // under the bottom sheet
     for (var rb = 0; rb < ringBoxes.length; rb += 4) occAdd(ringBoxes[rb], ringBoxes[rb + 1], ringBoxes[rb + 2], ringBoxes[rb + 3]);
-    for (var d = 0; d < drawnCount; d++) {
-      var dn = nodeOrder[d];
-      if (AL[dn] > 0.25) occAdd(SX[dn] - SR[dn] - 1, SY[dn] - SR[dn] - 1, SR[dn] * 2 + 2, SR[dn] * 2 + 2);
-    }
+    var orbR = ORB * 0.86 * k; occAdd(cx - orbR, cy - orbR, orbR * 2, orbR * 2); // labels keep off the orb
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    // slice names, outside the notes
-    if (sectors.length > 1) {
-      ctx.font = "600 12.5px " + FONT; ctx.fillStyle = colors.ink2;
-      ctx.globalAlpha = namesIn * (focus ? 0.5 : 1);
-      var rad = (rOuterNotes + 16) * k;
-      sectors.forEach(function (s) {
-        var text = sectorName(s.name), w = ctx.measureText(text).width;
-        var sx = cx + Math.sin(s.mid) * rad, sy = cy - Math.cos(s.mid) * rad * TILT;
-        var side = Math.sin(s.mid), x = side > 0.2 ? sx : side < -0.2 ? sx - w : sx - w / 2;
-        var y = Math.cos(s.mid) > 0.6 ? sy - 9 : Math.cos(s.mid) < -0.6 ? sy + 9 : sy;
-        if (x < 4 || x + w > W - 4 || y < 8 || y > H - 8 || !fits(x - 3, y - 9, w + 6, 18)) return;
-        occAdd(x - 3, y - 9, w + 6, 18);
-        ctx.textAlign = "left";
-        ctx.strokeStyle = colors.surface; ctx.lineWidth = 4; ctx.strokeText(text, x, y);
-        ctx.fillText(text, x, y);
-      });
-    }
+    var FI = focusIndex();
+    // labels by importance: the note in focus and its neighbours (as cards), the hubs
+    // (as cards), then, only as the eye comes closer, plain names of what fits
+    var first = [];
+    if (FI >= 0) {
+      first.push(FI);
+      for (var j = adjStart[FI]; j < adjStart[FI + 1]; j++) { var e = adjList[j]; first.push(ES[e] === FI ? EE[e] : ES[e]); }
+    } else if (searchSet) first = searchList.slice(0, 30);
     if (!bySize) {
       bySize = new Int32Array(N);
       for (var i = 0; i < N; i++) bySize[i] = i;
-      var pri = function (n) { return nodes[n].type === "Agent" || nodes[n].type === "Group" ? 1000 : R[n]; };
+      var pri = function (n) { return (HUB[n] ? 1000 : 0) + (nodes[n].type === "Agent" || nodes[n].type === "Group" ? 500 : 0) + R[n]; };
       bySize.sort(function (a, b) { return pri(b) - pri(a) || (nodes[a].id < nodes[b].id ? -1 : 1); });
     }
-    // laws carry their names in a heavier weight: the hierarchy of the map, repeated in the type
-    var plain = "12px " + FONT, strong = "600 12px " + FONT, current = plain;
-    ctx.font = plain;
-    ctx.textAlign = "left";
-    var shown = 0, limit = 240;
-    var first = [];
-    if (selected >= 0) {
-      first.push(selected);
-      for (var j = adjStart[selected]; j < adjStart[selected + 1]; j++) {
-        var e = adjList[j]; first.push(ES[e] === selected ? EE[e] : ES[e]);
-      }
-    } else if (searchSet) first = searchList.slice(0, 40);
     labelPass++;
+    var shown = 0, limit = 160;
     var tryLabel = function (n, force) {
       if (labelled[n] === labelPass) return; // a neighbour linked twice is still named once
       labelled[n] = labelPass;
-      if (AL[n] < (force ? 0.2 : 0.62) || nodeBucket[n] < 0) return;
-      // at the opening only the laws are named; the rest get their names as the eye comes closer
-      var minR = force || nodes[n].type === "Agent" || nodes[n].type === "Group" ? 0 : RING[n] === 0 ? 4.5 : 8;
+      if (AL[n] < (force ? 0.2 : 0.55) || nodeBucket[n] < 0 || isQueue(n)) return;
+      var card = force || HUB[n] || nodes[n].type === "Group";
+      // a plain name only once the eye has come closer (zoomed in) and the note is big on the screen
+      var minR = card ? 0 : cam.k > fitK() * 1.5 ? 9 : 1e9;
       if (SR[n] < minR) return;
-      var font = RING[n] === 0 || nodes[n].type === "Group" ? strong : plain;
-      if (font !== current) { ctx.font = font; current = font; }
+      var alpha = Math.min(1, AL[n] * 1.15) * namesIn * (card ? 1 : Math.min(1, 0.3 + (SR[n] - minR) / 4));
+      if (card) { if (drawCard(n, alpha)) shown++; return; }
+      ctx.font = "12px " + FONT; ctx.textAlign = "left";
       if (labelW[n] < 0) labelW[n] = ctx.measureText(labelText[n]).width;
-      var w = labelW[n], hh = 15, gap = SR[n] + 5;
-      var x = SX[n] + gap, y = SY[n] - hh / 2;
-      var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && (n === selected || fits(lx - 2, y, w + 4, hh)); };
+      var w = labelW[n], hh = 15, gap = SR[n] + 5, x = SX[n] + gap, y = SY[n] - hh / 2;
+      var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && fits(lx - 2, y, w + 4, hh); };
       if (!room(x)) { x = SX[n] - gap - w; if (!room(x)) return; }
       occAdd(x - 2, y, w + 4, hh);
-      // a name fades in as its note grows on the screen, so zooming never drops a block of text at once
-      ctx.globalAlpha = Math.min(1, AL[n] * 1.2) * namesIn * (force ? 1 : Math.min(1, 0.35 + (SR[n] - minR) / 3));
+      ctx.globalAlpha = alpha;
       ctx.strokeStyle = colors.surface; ctx.lineWidth = 3.5; ctx.strokeText(labelText[n], x, SY[n]);
       ctx.fillStyle = colors.ink; ctx.fillText(labelText[n], x, SY[n]);
       shown++;
     };
+    // cards first (the note in focus, its neighbours, the hubs): they may sit over the
+    // points of a community, with their own ground, but never over another card
     for (j = 0; j < first.length && shown < limit; j++) tryLabel(first[j], true);
-    if (!focus || shown < 8) {
-      for (j = 0; j < N && shown < limit; j++) tryLabel(bySize[j], false);
+    for (j = 0; j < N && shown < limit; j++) if (HUB[bySize[j]] || nodes[bySize[j]].type === "Group") tryLabel(bySize[j], false);
+    // then the notes themselves become obstacles, and plain names go only where they fit
+    var closer = cam.k > fitK() * 1.5; // plain names exist only once the eye has come closer
+    for (var d = 0; closer && d < drawnCount; d++) {
+      var dn = nodeOrder[d];
+      if (AL[dn] > 0.25) occAdd(SX[dn] - SR[dn] - 1, SY[dn] - SR[dn] - 1, SR[dn] * 2 + 2, SR[dn] * 2 + 2);
     }
+    for (j = 0; closer && j < N && shown < limit; j++) tryLabel(bySize[j], false);
+    // community names last, at the outer edge of each, where nothing else sits
+    ctx.font = "600 12.5px " + FONT; ctx.textAlign = "center";
+    sectors.forEach(function (s) {
+      if (s.n < 3 || s.name === "agents") return;
+      if (!s.members.some(function (m) { return VT[m] > 0.5; })) return; // a community the question left empty goes unnamed
+      var text = sectorName(s.name), w = ctx.measureText(text).width;
+      var len = Math.hypot(s.x, s.y) || 1, ux = s.x / len, uy = s.y / len;
+      var x = cx + (s.x + ux * (s.r + 10)) * k, y = cy + (s.y + uy * (s.r + 10)) * k + (uy > 0 ? 8 : -8);
+      if (x - w / 2 < 4 || x + w / 2 > W - 4 || y < 10 || y > H - 10 || !fits(x - w / 2 - 4, y - 9, w + 8, 18)) return;
+      occAdd(x - w / 2 - 4, y - 9, w + 8, 18);
+      ctx.globalAlpha = namesIn * (focus ? 0.45 : 0.9);
+      ctx.fillStyle = famColour[familyOf[s.name] || "f-other"] || colors.ink2;
+      ctx.fillText(text, x, y);
+    });
     ctx.globalAlpha = 1;
+  }
+
+  // A label card: the note's title and one supporting line (its kind and weight, or
+  // what it waits for), on a small panel beside it. Cards never cover one another.
+  function drawCard(n, alpha) {
+    var title = labelText[n], node = nodes[n];
+    var sub = (T.cat[catOf(node)] || node.type) + (node.weight != null && node.type !== "Group" && node.type !== "Agent" ? " · " + T.weightOf(node.weight) : "");
+    if (NPR[n] >= 2) sub = T.prio[NPR[n] === 3 ? "blocking" : "important"] + " · " + sub;
+    ctx.font = "600 12px " + FONT;
+    var tw = ctx.measureText(title).width;
+    ctx.font = "11px " + FONT;
+    var sw = ctx.measureText(sub).width;
+    var w = Math.max(tw, sw) + 18, hh = 36, gap = SR[n] + 8;
+    var x = SX[n] + gap, y = SY[n] - hh / 2;
+    var room = function (lx) { return lx >= 4 && lx + w <= W - 4 && y >= 4 && y + hh <= H - 4 && fits(lx, y, w, hh); };
+    if (!room(x)) { x = SX[n] - gap - w; if (!room(x)) return false; }
+    occAdd(x, y, w, hh);
+    ctx.globalAlpha = alpha * 0.92;
+    ctx.fillStyle = colors.card;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, hh, 7); else ctx.rect(x, y, w, hh);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = NPR[n] >= 2 ? (NPR[n] === 3 ? colors.conflict : colors.pending) : colors.cardLine;
+    ctx.lineWidth = 1; ctx.stroke();
+    // a fine stem of the note's colour on the card's near edge ties it to its note
+    ctx.fillStyle = styles[STY[n]].color;
+    ctx.fillRect(x < SX[n] ? x + w - 2.5 : x, y + 7, 2.5, hh - 14);
+    ctx.textAlign = "left";
+    ctx.font = "600 12px " + FONT; ctx.fillStyle = colors.ink; ctx.fillText(title, x + 10, y + 13);
+    ctx.font = "11px " + FONT; ctx.fillStyle = NPR[n] >= 2 ? (NPR[n] === 3 ? colors.conflict : colors.pending) : colors.ink2;
+    ctx.fillText(sub, x + 10, y + 26);
+    return true;
   }
 
   // --- filters ---------------------------------------------------------------
@@ -1159,9 +1376,19 @@
     });
   }
 
+  // a kind, as a neutral glyph (colour belongs to communities): a law is a seal,
+  // the other notes are points of decreasing weight; files, agents and the queue keep their tone
   function dot(cat, extra) {
+    if (NOTE_CATS.indexOf(cat) >= 0) return h("span", { class: "dot kind-" + cat + (extra ? " " + extra : ""), "aria-hidden": "true" });
     var shape = cat === "source" ? " square" : cat === "resolution" ? " diamond" : cat === "agent" ? " square" : "";
     return h("span", { class: "dot" + shape + (extra ? " " + extra : ""), style: "background: var(--c-" + cat + ")", "aria-hidden": "true" });
+  }
+  // one note: its community's colour, and the seal if it is a law
+  function noteDot(i, extra) {
+    var n = nodes[i];
+    if (NOTE_CATS.indexOf(catOf(n)) < 0 || n.type === "Group") return dot(catOf(n), extra);
+    return h("span", { class: "dot" + (n.type === "Rule" ? " seal" : "") + (extra ? " " + extra : ""),
+      style: "--dc: var(--" + colourKey(n) + ")", "aria-hidden": "true" });
   }
 
   function readControls() {
@@ -1194,46 +1421,45 @@
     doc.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-preset") === activePreset ? "true" : "false"); });
   }
 
-  // the map key, in the map's own corner: the three things to read in three seconds
-  // (what is law, what weighs, what needs you). The full legend stays in the column.
+  var KEYTXT = {
+    en: { law: "Law", rest: "Decision, state, memory", weigh: "Bigger and brighter: weighs more", colour: "Each colour is one subject",
+      lead: "Around the notebook", leadRest: ", one community per subject; the heavy notes lead each one." },
+    pt: { law: "Lei", rest: "Decisão, estado, memória", weigh: "Maior e mais clara: pesa mais", colour: "Cada cor é um assunto",
+      lead: "Em volta do caderno", leadRest: ", uma comunidade por assunto; as notas mais pesadas lideram cada uma." }
+  }[LANG];
+  // the map key, in the map's own corner: what is law, what weighs, what needs you
   function buildKey() {
     var key = $("key");
-    var steps = h("div", { class: "key-steps" });
-    NOTE_CATS.forEach(function (c, k) {
-      if (!catCounts[c]) return;
-      if (steps.childNodes.length) steps.appendChild(h("span", { class: "arrow", text: "\u203a" }));
-      steps.appendChild(h("span", { class: "step" + (k === 0 ? " first" : "") }, [dot(c, k === 0 ? "big" : ""), T.cat[c]]));
-    });
-    var rows = [h("p", { class: "key-title" }, [h("b", { text: T.legend.lead }), T.legend.leadRest]), steps,
-      h("p", null, [h("span", { class: "dot small", style: "background: var(--ink-3)" }), h("span", { class: "dot big", style: "background: var(--ink-3)" }), " " + T.legend.size])];
+    var rows = [
+      h("p", null, [h("span", { class: "dot seal", style: "--dc: var(--ink-2)" }), KEYTXT.law,
+        h("span", { class: "dot", style: "--dc: var(--ink-2); margin-left: 10px" }), KEYTXT.rest]),
+      h("p", null, [h("span", { class: "dot small", style: "--dc: var(--ink-3)" }), h("span", { class: "dot big", style: "--dc: var(--ink-2)" }), KEYTXT.weigh]),
+      h("p", null, [h("span", { class: "dot", style: "--dc: var(--f-1)" }), h("span", { class: "dot", style: "--dc: var(--f-2)" }),
+        h("span", { class: "dot", style: "--dc: var(--f-3)" }), KEYTXT.colour])
+    ];
     if (nodes.some(function (n) { return n.type === "Resolution"; })) {
-      rows.push(h("p", null, [h("span", { class: "dot alert blocking" }), " " + T.prio.blocking, h("span", { class: "dot alert important", style: "margin-left: 10px" }), " " + T.prio.important]));
+      rows.push(h("p", null, [h("span", { class: "dot alert blocking" }), T.prio.blocking, h("span", { class: "dot alert important", style: "margin-left: 10px" }), T.prio.important]));
     }
     key.replaceChildren.apply(key, rows);
   }
   function buildLegend() {
     var legend = $("legend");
-    // the one sentence that unlocks the map comes first, its key words in weight
-    legend.appendChild(h("li", { class: "lead" }, [h("b", { text: T.legend.lead }), T.legend.leadRest]));
-    // the rings, read from the centre out, as one line: the map writes no ring names of its own
-    var order = h("li", { class: "order" }, [h("span", { class: "order-label", text: T.legend.order })]);
-    var steps = h("span", { class: "steps" });
-    NOTE_CATS.forEach(function (c, k) {
-      if (!catCounts[c]) return;
-      if (steps.childNodes.length) steps.appendChild(h("span", { class: "arrow", "aria-hidden": "true", text: "\u203a" }));
-      steps.appendChild(h("span", { class: "step" + (k === 0 ? " first" : "") }, [dot(c, k === 0 ? "big" : ""), T.cat[c]]));
-    });
-    order.appendChild(steps);
-    legend.appendChild(order);
-    legend.appendChild(h("li", { class: "note", text: T.legend.each }));
+    legend.appendChild(h("li", { class: "lead" }, [h("b", { text: KEYTXT.lead }), KEYTXT.leadRest]));
     var row = function (glyph, text) { legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, glyph), text])); };
-    row([h("span", { class: "dot small", style: "background: var(--ink-3)" }), h("span", { class: "dot big", style: "background: var(--ink-3); margin-left: 3px" })], T.legend.size);
+    row([h("span", { class: "dot seal", style: "--dc: var(--ink-2)" })], KEYTXT.law);
+    row([h("span", { class: "dot", style: "--dc: var(--ink-2)" })], KEYTXT.rest);
+    row([h("span", { class: "dot small", style: "--dc: var(--ink-3)" }), h("span", { class: "dot big", style: "--dc: var(--ink-2); margin-left: 3px" })], KEYTXT.weigh);
+    // the communities that have their own colour, biggest first
+    Object.keys(familyOf).sort(function (a, b) { return familyOf[a] < familyOf[b] ? -1 : 1; }).forEach(function (s) {
+      if (familyOf[s] === "f-other") return;
+      row([h("span", { class: "dot", style: "--dc: var(--" + familyOf[s] + ")" })], sectorName(s));
+    });
     if (nodes.some(function (n) { return n.type === "Resolution"; })) {
       row([h("span", { class: "dot alert blocking" })], T.legend.blocking);
       row([h("span", { class: "dot alert important" })], T.legend.important);
     }
-    row([h("span", { class: "dot ringed", style: "background: var(--ink-3)" })], T.legend.ring);
-    row([h("span", { class: "dot faded", style: "background: var(--ink-2)" })], T.legend.faded);
+    row([h("span", { class: "dot ringed", style: "--dc: var(--ink-3)" })], T.legend.ring);
+    row([h("span", { class: "dot faded", style: "--dc: var(--ink-2)" })], T.legend.faded);
     legend.appendChild(h("li", { class: "note", text: T.legend.context }));
   }
 
@@ -1318,14 +1544,14 @@
   function nodeButton(j, rel, relClass) {
     var n = nodes[j];
     return h("li", null, [h("button", { type: "button", on: { click: function () { select(j, { keyboard: true, fromQueue: fromQueue }); } } }, [
-      dot(catOf(n), FADED[j] ? "faded" : ""), h("span", { class: "txt", text: n.label }), rel ? h("span", { class: "rel" + (relClass ? " " + relClass : ""), text: rel }) : null
+      noteDot(j, FADED[j] ? "faded" : ""), h("span", { class: "txt", text: humanLabel(n) }), rel ? h("span", { class: "rel" + (relClass ? " " + relClass : ""), text: rel }) : null
     ])]);
   }
 
   function renderPanel(i) {
     var n = nodes[i];
     var kind = $("p-kind");
-    kind.replaceChildren(dot(catOf(n), FADED[i] ? "faded" : ""), statusText(n));
+    kind.replaceChildren(noteDot(i, FADED[i] ? "faded" : ""), statusText(n));
     $("p-title").textContent = humanLabel(n);
     var body = $("p-body");
     body.replaceChildren();
@@ -1440,6 +1666,7 @@
         selected = byId.get(keepId);
         hovered = -1; searchSet = null; searchList = [];
         applyQueue(); // the rings and the alert list follow the new indices
+        computeHubs();
       }
       openGroups.add(name);
       applyFilters(0.45); // the notes arrive round the outer ring, from the top
@@ -1556,7 +1783,7 @@
       var n = nodes[x.i];
       list.appendChild(h("li", { role: "option", id: "q-opt-" + k, "aria-selected": "false",
         on: { mousedown: function (ev) { ev.preventDefault(); pickSearch(x.i); } } },
-        [dot(catOf(n)), h("span", { class: "txt", text: n.label }), h("span", { class: "meta", text: T.cat[catOf(n)] })]));
+        [noteDot(x.i), h("span", { class: "txt", text: humanLabel(n) }), h("span", { class: "meta", text: T.cat[catOf(n)] })]));
     });
     list.hidden = false;
     $("q").setAttribute("aria-expanded", "true");
@@ -1646,7 +1873,10 @@
       drag = null;
       if (wasDrag && wasDrag.moved <= 4 && ev.type === "pointerup") {
         var hit = hitTest(p.x, p.y);
-        if (hit >= 0) select(hit, { focus: true }); else { clearSelection(); if ($("queue").hasAttribute("data-open")) openPanel(null); }
+        var onOrb = Math.hypot(p.x - (W / 2 - cam.x * cam.k), p.y - (H / 2 - cam.y * cam.k)) < ORB * 0.9 * cam.k;
+        if (hit >= 0) select(hit, { focus: true });
+        else if (onOrb) setPreset("all"); // the notebook itself: back to everything
+        else { clearSelection(); if ($("queue").hasAttribute("data-open")) openPanel(null); }
         $("side").removeAttribute("data-open");
       }
     }
@@ -1792,7 +2022,7 @@
         mouseleave: function () { hoverIntent(-1); },
         focus: function () { if (VT[i] && !isQueue(i)) hoverIntent(i); },
         blur: function () { hoverIntent(-1); }
-      } }, [dot(catOf(n), FADED[i] ? "faded" : ""), h("span", { class: "txt", text: humanLabel(n) }), mark])]);
+      } }, [noteDot(i, FADED[i] ? "faded" : ""), h("span", { class: "txt", text: humanLabel(n) }), mark])]);
   }
   function openFromTree(i) {
     if (isQueue(i)) { // a queue item lives on its notes: go to the first one
@@ -1862,11 +2092,12 @@
       if (NPR[i] === 3) blocking++;
     });
     // the numbers are the words that matter in the sentence: they carry the weight
-    var part = function (n, key) { return [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]; };
+    var part = function (n, key) { return h("span", null, [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]); };
+    var dotSep = function () { return h("span", { class: "sep", "aria-hidden": "true", text: "·" }); };
     var summary = $("summary");
-    summary.replaceChildren.apply(summary, part(noteCount(), "notes"));
-    if (waiting) summary.append.apply(summary, [" \u00b7 "].concat(part(waiting, "waiting")));
-    if (blocking) summary.append(" \u00b7 ", h("span", { class: "warn" }, part(blocking, "blocking")));
+    summary.replaceChildren(part(noteCount(), "notes"));
+    if (waiting) summary.append(dotSep(), part(waiting, "waiting"));
+    if (blocking) summary.append(h("span", { class: "warn" }, [h("b", { text: String(blocking) }), T.parts.blocking[blocking === 1 ? 0 : 1]]));
     $("queue-count").textContent = String(waiting);
   }
 
@@ -1889,7 +2120,9 @@
       }
     });
   })();
+  assignFamilies(nodes);
   rebuild();
+  computeHubs();
   rich = N <= 4000; // a giant map starts flat: one fill per note, no sprites
   root.setAttribute("data-quality", rich ? "rich" : "flat");
   for (var i0 = 0; i0 < N; i0++) { VT[i0] = V0[i0] = VC[i0] = HIDE[i0] ? 0 : 1; }
@@ -1908,12 +2141,13 @@
   // the names. No line is drawn until a question asks for one. Frame 0 is
   // never empty: the laws are already arriving.
   entryT0 = clock();
-  var maxRing = 0;
+
   for (i0 = 0; i0 < N; i0++) {
-    ENT[i0] = entryT0 + ENTRY.first + Math.min(RING[i0], 6) * ENTRY.ringStep + ANG[i0] * ENTRY.sweep;
-    if (VT[i0] && RING[i0] > maxRing) maxRing = Math.min(RING[i0], 6);
+    // the map opens from the notebook outwards: the orb, then each note by its distance from it
+    var reachOf = Math.hypot(X[i0], Y[i0]) / Math.max(1, rFit);
+    ENT[i0] = entryT0 + 0.08 + Math.min(1, reachOf) * 0.7 + ANG[i0] * 0.06;
   }
-  entranceEnd = entryT0 + ENTRY.first + maxRing * ENTRY.ringStep + ENTRY.sweep + 0.62;
+  entranceEnd = entryT0 + 0.08 + 0.7 + 0.06 + 0.62;
   edgesIn = { at: entryT0 + ENTRY.edgesAt, len: ENTRY.edgesFor };
   labelsAt = entryT0 + Math.min(ENTRY.labelsAt, entranceEnd - entryT0 - 0.2);
   schedule(Math.max(entranceEnd, labelsAt + 0.3));
