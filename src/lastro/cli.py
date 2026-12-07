@@ -659,6 +659,8 @@ def cmd_audit(args: argparse.Namespace) -> int:
         return 1
     seconds = time.monotonic() - started
     print(f"{len(packs)} packs in {seconds:.1f} s; " + ("dry run, nothing written" if args.dry_run else f"written to {out}"))
+    return 0
+
 
 def cmd_pairs(args: argparse.Namespace) -> int:
     from lastro.pairs import PairsError
