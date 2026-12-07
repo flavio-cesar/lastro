@@ -322,6 +322,35 @@ PRECEDENCE_RULES = (
     "owner_decides",                   # 6. two laws, or a tie: no proposal, the person decides
     "copy",                            # not a conflict: the same claim in two places
 )
+# The answers a person can give an item (`lastro decide --approve`, `--invert`...), named as the
+# decisions log names them. An item may carry its own `options`: the buttons the app shows, each a
+# label the agent wrote for this case ("the new one wins", "a different scope") and the answer it gives.
+OPTION_EFFECTS = ("approve", "invert", "keep_both", "defer", "edit", "refuse")
+OPTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+MAX_OPTION_LABEL = 60
+MAX_OPTIONS = 6
+
+
+def _options(value: Any) -> str | None:
+    if not isinstance(value, list) or not 1 <= len(value) <= MAX_OPTIONS:
+        return f"must be a list of 1 to {MAX_OPTIONS} options"
+    seen = set()
+    for index, option in enumerate(value):
+        if not isinstance(option, dict) or set(option) != {"id", "label", "effect"}:
+            return f"[{index}] must be an object with id, label and effect"
+        if not isinstance(option["id"], str) or not OPTION_ID_RE.match(option["id"]):
+            return f"[{index}].id must be a short lowercase slug"
+        if option["id"] in seen:
+            return f"[{index}].id {option['id']!r} is repeated"
+        seen.add(option["id"])
+        label = option["label"]
+        if not isinstance(label, str) or not label.strip() or len(label) > MAX_OPTION_LABEL:
+            return f"[{index}].label must be text of 1 to {MAX_OPTION_LABEL} characters"
+        if option["effect"] not in OPTION_EFFECTS:
+            return f"[{index}].effect must be one of {', '.join(OPTION_EFFECTS)}"
+    return None
+
+
 RESOLUTION_SPEC: Spec = {
     "kind": (True, _const("resolution")),
     "id": (True, _text()),
@@ -338,6 +367,7 @@ RESOLUTION_SPEC: Spec = {
     "decided_by": (False, _nullable(_text(80))),
     "decided_on": (False, _regex(DATE_RE, "an ISO date or null", nullable=True)),
     "reason": (False, _nullable(_text(MAX_WHY_CHARS))),
+    "options": (False, _options),
 }
 
 CONSUMPTION_SPEC: Spec = {

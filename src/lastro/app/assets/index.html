@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Lastro</title>
+<link rel="icon" href="/brand/logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/brand/fonts/fonts.css">
+<link rel="stylesheet" href="/brand/tokens.css">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/screens.css">
+<script type="module" src="/assets/main.js"></script>
+</head>
+<body>
+<div class="shell" id="shell" data-booting>
+  <header class="top">
+    <a class="brand" href="#/decisoes" aria-label="Lastro">
+      <img class="logo logo-light" src="/brand/logo/lastro-logo.svg" alt="" width="92" height="20">
+      <img class="logo logo-dark" src="/brand/logo/lastro-logo-dark.svg" alt="" width="92" height="20">
+      <span class="brand-tag" id="brand-tag" hidden></span>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Lastro">
+      <a class="tab" href="#/decisoes" data-route="decisoes">
+        <svg class="ic" aria-hidden="true"><use href="/brand/icons.svg#i-decisions"></use></svg>
+        <span class="tab-label" data-t="decisions"></span>
+        <span class="badge" id="badge" hidden></span>
+      </a>
+      <a class="tab" href="#/leitor" data-route="leitor">
+        <svg class="ic" aria-hidden="true"><use href="/brand/icons.svg#i-reader"></use></svg>
+        <span class="tab-label" data-t="reader"></span>
+      </a>
+      <a class="tab" href="#/mapa" data-route="mapa">
+        <svg class="ic" aria-hidden="true"><use href="/brand/icons.svg#i-map"></use></svg>
+        <span class="tab-label" data-t="map"></span>
+      </a>
+    </nav>
+    <div class="top-end">
+      <span class="ro" id="ro" hidden>
+        <svg class="ic" aria-hidden="true"><use href="/assets/icons-extra.svg#i-lock"></use></svg>
+        <span data-t="readOnly"></span>
+      </span>
+      <button class="ib" id="theme" type="button">
+        <svg class="ic" aria-hidden="true"><use href="/brand/icons.svg#i-theme-dark"></use></svg>
+      </button>
+    </div>
+  </header>
+  <nav class="trail" id="trail" aria-label="trail"></nav>
+  <main class="view" id="view"></main>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+</body>
+</html>

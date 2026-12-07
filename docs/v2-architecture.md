@@ -160,7 +160,7 @@ One program owns each vault and closes it after every operation, because a secon
 - **A layout with meaning, without physics.** Rings by hierarchy (laws in the centre, then decisions, states, memories, open questions, files, agents, and research at the edge), sectors by subject, order by weight. The same input draws the same map, so today's page can be compared with last week's.
 - **Small at the start.** The files that set rules, grouped by kind. Research shows as one block that opens on demand. Details load on click.
 - **Reading it.** Colour is the kind of note, size is the weight, an outline means always read, a red line means two notes disagree, a dashed one means replaced, faded means it no longer holds, a yellow diamond waits for a decision.
-- **The queue is read-only.** Each item carries the proposal and the sentence to give the agent.
+- **The queue is read-only on the page.** Answers are given in `lastro app` (below) or with `lastro decide`.
 
 The page writes its own timings on the `<html>` element, and `tools/measure_graph.py` reads them in a headless Chrome with a throwaway profile.
 
@@ -187,9 +187,21 @@ Three counts have to close: notes at the source equal lines in the ledger; every
 - **`sweep`**: an incremental pass by hash at the start of a session, which says how many files changed and how many touch a claim in force.
 - **The MCP server** (`lastro agent-serve`) offers `brief`, `check`, `capture`, `audit_review` and `timeline` to the three agents, and the v2 hook runs `brief` when a session starts and `check-action` before a shell command.
 
+## 10. The app
+
+`lastro app` serves three screens from `src/lastro/app/` on 127.0.0.1, with the standard library only: Decisions (the queue as cards),
+Reader (the notes, rendered, with what Lastro knows about each line) and Map (the graph page above, framed). They link to each other
+by address: `#/decisoes?i=<item>`, `#/leitor?f=<notebook>/<path>&l=<line>`, `#/mapa?nb=<notebook>&n=<node>`.
+
+- **One log.** An answer goes through `lastro.decide.record.decide`, the code of `lastro decide`: the `Resolution` node and the decisions log beside the vault. There is no second format.
+- **Options.** A queue item may carry `options` (`resolution.options` in the contract): a label per answer, written for the case, each mapped to one answer of `decide`. Without them, each kind of item has its own defaults. An answer `decide` would refuse is never offered.
+- **The boundary.** A file is named as the graph names it (`<notebook>/<path>`). No `..`, no absolute path, nothing a link takes out of its notebook, nothing a profile excludes. Only notebook files are written (never an agent's own memory), only from the sha256 the screen read, after a copy of the old bytes beside the vaults.
+- **The guard.** The host must be 127.0.0.1 or localhost; every API call carries a session token that only the opening address holds; a foreign `Origin` or a cross-site request is refused. `--read-only` decides nothing and writes nothing.
+- **The front.** ES modules with no build and no network; Markdown is rendered by a small parser that only creates nodes, so a `<script>` in a note shows as text. Colours, fonts and icons come from `src/lastro/brand/`.
+
 ## What this version does not do
 
 - It does not apply a decision. The queue proposes, and writing an approved item back to its file is the next step.
-- The page shows one notebook at a time and records nothing.
+- The map shows one notebook at a time.
 - It never compares one notebook with another. Only the global rules cross.
 - It reads Markdown. The binary summaries some agents keep are listed as a limit, not read.

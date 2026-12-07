@@ -158,6 +158,21 @@ def run(graph_out: str | Path | None = None, keep: bool = False, say: Callable[[
     return 1 if checks.failed else 0
 
 
+def prepare(workdir: Path, lang: str = "en") -> Path:
+    """Run the whole flow quietly in `workdir` (a fresh folder) and return the copy's workspace file.
+
+    `lastro app --demo` opens what this leaves: the notebook copy with its two
+    loaded vaults, and `run/` with the inventory, the claims and the queue that
+    `lastro apply` reads. Raises DemoFailure when a check fails.
+    """
+    checks = Checks(lambda _text: None)
+    with example.estimated_tokens():
+        _walk(example.require(), workdir, workdir / "page", lang, checks, lambda _text: None)
+    if checks.failed:
+        raise DemoFailure("; ".join(checks.failed))
+    return workdir / example.NAME / "workspace.yaml"
+
+
 def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, say: Callable[[str], None]) -> None:
     from lastro import inventory
     from lastro.graphload import load

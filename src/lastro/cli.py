@@ -1115,6 +1115,10 @@ def build_parser() -> argparse.ArgumentParser:
     from lastro.decide import cli as decide_cli  # v2 decisions: decide, apply
 
     decide_cli.register(add, with_json)
+
+    from lastro.app import server as app_server  # v2 app: decisions, reader and map in the browser
+
+    app_server.register(add)
     return parser
 
 

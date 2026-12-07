@@ -53,7 +53,7 @@ BLOCKED: open blocking item `r-2a398ee42475` (superseded_cited) touches this act
   - `harvest-board-deploy-1a35bb` (active): harvest-board deploys go only through the CI pipeline, never from a laptop. (studio/constitution.md:17)
 ```
 
-The queue proposes and never writes. Lastro does not edit a notebook file: in this version the queue is read-only, and each item carries the sentence to hand to your agent.
+The queue proposes and never writes by itself. You answer each item in `lastro app` (or with `lastro decide`), and `lastro apply` shows the change in the file as a diff before it writes anything.
 
 ## How it uses Relate
 
@@ -131,6 +131,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -e .
 .venv\Scripts\python -m lastro demo-v2
 .venv\Scripts\python -m lastro bench --outputs examples/notebook-demo/recorded/outputs
+.venv\Scripts\python -m lastro app --demo
 ```
 
 Linux and macOS:
@@ -140,11 +141,13 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 .venv/bin/python -m lastro demo-v2
 .venv/bin/python -m lastro bench --outputs examples/notebook-demo/recorded/outputs
+.venv/bin/python -m lastro app --demo
 ```
 
 1. **`demo-v2`** runs the whole flow on a temporary copy of the invented notebook, with recorded answers in place of a model. It takes about 3.5 seconds and prints 30 numbered checks, each with what it proves: the rules only Claude Code ever reads (its memory and `CLAUDE.md`), the files nobody reaches, the invented quote the checker throws away, the queue with the replaced deploy rule and the revoked rule as blocking, and the answers of the queries above. `--keep` keeps the vaults and every step's files, and `--lang pt` writes the queue, the reasons behind each weight and the page in Portuguese.
 2. **Open the graph page.** The demo ends with the path of an `index.html`. Open it in a browser. Laws sit in the centre and research at the edge; colour is the kind of note, size is the weight, an outline means always read, a red line means two notes disagree, a dashed one means replaced, and the yellow diamonds wait for a decision. Click a node for its quote, file, line, weight and history, or open the queue.
 3. **`bench`** measures a reader against the frozen gold of the invented notebook: 80 claims and 18 labelled pairs, locked by sha256. On the recorded answers it reports coverage 77 of 80, 1 invented quote in 79, and passes the floor. To measure your own model, give it the packs in `examples/notebook-demo/packs/` and point `--outputs` at what it wrote ([how](examples/notebook-demo/README.md#the-bench)).
+4. **`app --demo`** opens the invented notebook in your browser, on a local server bound to 127.0.0.1 (Ctrl+C closes it). Three screens that link to each other: **Decisions**, one card per item with the two sentences, the file and line of each and the answers ("the new one wins", "different scope"...), a field for your view and a few seconds to undo; **Reader**, the notes rendered, the line an item points at lit up, an edit checked as a diff before it is written, and beside it what Lastro knows about each line and which agent reads the file; and **Map**, the graph page, where a click opens the note beside the map. An answer goes to the same decisions log `lastro decide` writes, so `lastro apply` and your agents see it on their next round. On your own notes: `lastro app --workspace <workspace.yaml>`, with `--read-only` to only look and `--lang pt` for Portuguese.
 
 ### On your own notebooks
 
@@ -238,8 +241,8 @@ For any other model: `lastro bench` runs the invented notebook's gold on it and 
 - **The full reading had not run when this was written.** The reader numbers come from two pilots on the same 27 files, not from the whole corpus.
 - **The gold has not been reviewed by its owner yet.** The second of two passes, by another model family, matched 169 of the first pass's 170 claims and gave the same verdict on 80 of 92 pairs; the 12 pairs where they differ and 17 that only the owner can settle are waiting for him.
 - **Coverage below 85%.** The best reader found 80% of the gold's claims. A second reader and the retry packs close part of the gap; a claim no reader writes is not in the graph.
-- **Lastro proposes; it does not apply.** The queue is read-only in this version. Approving an item and writing it back to the file is the next step.
-- **One notebook per page.** The exported page shows one vault at a time and cannot record a decision.
+- **Answers are written by `apply`, one item at a time.** `lastro app` records the answer and can edit a note (only from the bytes you read, with a copy kept first); turning an approved item into a text change stays with `lastro apply`.
+- **One notebook per map.** The map shows one vault at a time; `lastro app` switches between them.
 - **Platform barriers.** Antigravity has no flag to start without its global instruction file and MCP tools, so its base is the largest. Codex needs its Windows sandbox setting passed by hand when the user configuration is ignored.
 - **One Relate process per vault, and the engine is pinned** to `relate-db==1.4.0`.
 

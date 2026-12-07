@@ -1,0 +1,82 @@
+// The words of the screens, in English and Portuguese. Short on purpose: icons carry the rest.
+
+const STRINGS = {
+  en: {
+    decisions: "Decisions", reader: "Reader", map: "Map", readOnly: "Read only", theme: "Light or dark", demo: "Invented notebook",
+    waiting: (n) => (n === 1 ? "1 waits for you" : `${n} wait for you`), blocking: (n) => `${n} blocking`,
+    nothing: "Nothing waits for you", nothingHint: "Every item is decided. Your agents read the answers on their next round.",
+    all: "All", prio: { blocking: "Blocking", important: "Important", can_wait: "Can wait" },
+    groups: { blocking: "Blocking", important: "Important", can_wait: "Can wait" },
+    showGroup: (n) => `Show ${n}`, hideGroup: "Hide",
+    filters: { blocking: "Blocking", conflict: "Conflict", replaced: "Replaced", duplicate: "Repeated", memory: "Memory" },
+    kinds: { conflict: "Conflict", superseded_cited: "Replaced", stale_copy: "Old copy", newer_memory: "Newer memory", duplicate: "Repeated", undated: "Undated" },
+    keeps: "stays", openFile: "Open in the file", later: "Later", opinion: "Your view (optional)",
+    editText: "The text that should be in the file", confirmEdit: "Record", cancel: "Cancel",
+    proposal: "Lastro's proposal", decided: (label) => `Decided: ${label}`, deferred: "Left for later", undo: "Undo",
+    failed: "Not recorded", retry: "Try again", line: "line", copies: (n) => `${n} copies`,
+    side: { always: "read always", on_task: "read for a task", on_demand: "only linked", unreached: "nobody reads" },
+    cat: { rule: "Rule", decision: "Decision", state: "State", memory: "Memory", source: "File", agent: "Agent", reference: "Research" },
+    status: { active: "in force", superseded: "replaced", archived: "archived", draft: "draft", under_review: "under review" },
+    // reader
+    searchNotes: "Search notes", noFile: "Pick a note", noFileHint: "Or start where something waits for you:",
+    read: "Read", edit: "Edit", save: "Save", review: "Check the change", write: "Write to the file", back: "Back to editing",
+    saved: "Saved", unchanged: "Nothing changed", changed: (n) => (n === 1 ? "1 line changed" : `${n} lines changed`),
+    conflictDisk: "The file changed on disk. Open it again and redo the edit.", reload: "Open again",
+    notWritable: "Lastro does not write here", frontmatter: "Properties",
+    knows: "What Lastro knows", readers: "Who reads it", nobodyReads: "No agent loads this file", noFacts: "No rule, decision or memory read on these lines",
+    decide: "Decide", seeOnMap: "See on the map", files: "Notes", facts: "Facts", leave: "Leave without saving?",
+    memoryRoot: "agent memory", notebookRoot: "notebook", loading: "Loading", empty: "Empty",
+    // map
+    holds: "What holds", agents: "What each agent reads", conflicts: "Where notes disagree", more: "More",
+    everything: "Everything", heaviest: "Which law weighs most", behind: "What was left behind", pending: "What waits for me",
+    openReader: "Open in the reader", close: "Close", weight: "weight", noSource: "This node has no file of its own",
+    // errors
+    offline: "The local server is not answering. Is `lastro app` still running?", errorTitle: "Something failed",
+  },
+  pt: {
+    decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
+    waiting: (n) => (n === 1 ? "1 espera você" : `${n} esperam você`), blocking: (n) => (n === 1 ? "1 bloqueante" : `${n} bloqueantes`),
+    nothing: "Nada espera você", nothingHint: "Tudo decidido. Seus agentes leem as respostas na próxima rodada.",
+    all: "Todas", prio: { blocking: "Bloqueante", important: "Importante", can_wait: "Pode esperar" },
+    groups: { blocking: "Bloqueantes", important: "Importantes", can_wait: "Podem esperar" },
+    showGroup: (n) => `Mostrar ${n}`, hideGroup: "Esconder",
+    filters: { blocking: "Bloqueantes", conflict: "Conflito", replaced: "Substituída", duplicate: "Repetida", memory: "Memória" },
+    kinds: { conflict: "Conflito", superseded_cited: "Substituída", stale_copy: "Cópia antiga", newer_memory: "Memória mais nova", duplicate: "Repetida", undated: "Sem data" },
+    keeps: "fica", openFile: "Abrir no arquivo", later: "Depois", opinion: "Sua opinião (opcional)",
+    editText: "O texto que deve ficar no arquivo", confirmEdit: "Gravar", cancel: "Cancelar",
+    proposal: "Proposta do Lastro", decided: (label) => `Decidido: ${label}`, deferred: "Ficou para depois", undo: "Desfazer",
+    failed: "Não foi gravado", retry: "Tentar de novo", line: "linha", copies: (n) => `${n} cópias`,
+    side: { always: "lida sempre", on_task: "lida por tarefa", on_demand: "só por link", unreached: "ninguém lê" },
+    cat: { rule: "Regra", decision: "Decisão", state: "Estado", memory: "Memória", source: "Arquivo", agent: "Agente", reference: "Pesquisa" },
+    status: { active: "em vigor", superseded: "substituída", archived: "arquivada", draft: "rascunho", under_review: "em revisão" },
+    searchNotes: "Buscar notas", noFile: "Escolha uma nota", noFileHint: "Ou comece onde algo espera você:",
+    read: "Ler", edit: "Editar", save: "Salvar", review: "Conferir a mudança", write: "Gravar no arquivo", back: "Voltar a editar",
+    saved: "Salvo", unchanged: "Nada mudou", changed: (n) => (n === 1 ? "1 linha mudou" : `${n} linhas mudaram`),
+    conflictDisk: "O arquivo mudou no disco. Abra de novo e refaça a edição.", reload: "Abrir de novo",
+    notWritable: "O Lastro não grava aqui", frontmatter: "Propriedades",
+    knows: "O que o Lastro sabe", readers: "Quem lê", nobodyReads: "Nenhum agente carrega este arquivo", noFacts: "Nenhuma regra, decisão ou memória lida nestas linhas",
+    decide: "Decidir", seeOnMap: "Ver no mapa", files: "Notas", facts: "Fatos", leave: "Sair sem salvar?",
+    memoryRoot: "memória de agente", notebookRoot: "caderno", loading: "Carregando", empty: "Vazio",
+    holds: "O que vale", agents: "O que cada agente lê", conflicts: "Onde há conflito", more: "Mais",
+    everything: "Tudo", heaviest: "Qual lei pesa mais", behind: "O que ficou para trás", pending: "O que espera por mim",
+    openReader: "Abrir no leitor", close: "Fechar", weight: "peso", noSource: "Este ponto não tem arquivo próprio",
+    offline: "O servidor local não responde. O `lastro app` ainda está aberto?", errorTitle: "Algo falhou",
+  },
+};
+
+let lang = "en";
+
+export function setLang(value) {
+  lang = value === "pt" ? "pt" : "en";
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+}
+
+export function getLang() {
+  return lang;
+}
+
+export function t(key, ...args) {
+  const value = key.split(".").reduce((obj, part) => (obj ? obj[part] : undefined), STRINGS[lang]);
+  if (typeof value === "function") return value(...args);
+  return value === undefined ? key.split(".").pop() : value;
+}
