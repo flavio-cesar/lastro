@@ -4,6 +4,7 @@ size of the first load and memory of the tab. Also takes screenshots.
     python tools/measure_graph.py time   <folder>/index.html [--runs 3]
     python tools/measure_graph.py memory <folder>/index.html [--wait 6]
     python tools/measure_graph.py live   <folder>/index.html [--wait 4]   real time: first frame, end of the opening, slowest frame, tab memory
+    python tools/measure_graph.py overflow <folder>/index.html [--sizes 1280x720,390x844]   does the page scroll? (exit 1 if it does)
     python tools/measure_graph.py shot   <folder>/index.html --out map.png [--hash node=r-001] [--size 1440,900] [--scheme light]
 
 The page writes, on its <html> element, `data-first-draw-ms` (performance.now()
@@ -179,6 +180,91 @@ def measure_live(chrome: str, index: Path, wait: float, size: str) -> dict:
         shutil.rmtree(profile, ignore_errors=True)
 
 
+class _Session:
+    """A DevTools session kept open (emulation lasts only as long as its session)."""
+
+    def __init__(self, ws_url: str):
+        import base64
+        import socket
+        from urllib.parse import urlparse
+
+        parts = urlparse(ws_url)
+        self.sock = socket.create_connection((parts.hostname, parts.port), timeout=60)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET {parts.path} HTTP/1.1\r\nHost: {parts.hostname}:{parts.port}\r\nUpgrade: websocket\r\n"
+                           f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.sock.recv(1)
+        self.counter = 0
+
+    def _read(self, n: int) -> bytes:
+        data = b""
+        while len(data) < n:
+            data += self.sock.recv(n - len(data))
+        return data
+
+    def call(self, method: str, params: dict | None = None) -> dict:
+        import struct
+
+        self.counter += 1
+        payload = json.dumps({"id": self.counter, "method": method, "params": params or {}}).encode()
+        mask, size = os.urandom(4), len(payload)
+        head = bytes([0x81, 0x80 | size]) if size < 126 else bytes([0x81, 0x80 | 126]) + struct.pack(">H", size)
+        self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+        while True:
+            first, second = self._read(2)
+            length = second & 0x7F
+            if length == 126:
+                length = struct.unpack(">H", self._read(2))[0]
+            elif length == 127:
+                length = struct.unpack(">Q", self._read(8))[0]
+            body = self._read(length)
+            if first & 0x0F == 1:
+                reply = json.loads(body)
+                if reply.get("id") == self.counter:
+                    return reply
+
+
+def measure_overflow(chrome: str, index: Path, sizes: list[str], wait: float) -> list[dict]:
+    """Does the page scroll? For each screen size (emulated, phones included), both themes."""
+    from urllib.request import urlopen
+
+    profile = tempfile.mkdtemp(prefix="lastro-chrome-")
+    browser = subprocess.Popen([chrome, *FLAGS, f"--user-data-dir={profile}", "--remote-debugging-port=0",
+                                "--remote-allow-origins=http://127.0.0.1", "about:blank"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    results = []
+    try:
+        port_file = Path(profile) / "DevToolsActivePort"
+        for _ in range(100):
+            if port_file.is_file() and port_file.read_text().strip():
+                break
+            time.sleep(0.1)
+        port = port_file.read_text().split()[0]
+        page = next(p for p in json.loads(urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10).read()) if p.get("type") == "page")
+        session = _Session(page["webSocketDebuggerUrl"])
+        expression = ("JSON.stringify([document.documentElement.scrollWidth, document.documentElement.clientWidth,"
+                      " document.documentElement.scrollHeight, document.documentElement.clientHeight])")
+        for size in sizes:
+            width, height = (int(v) for v in size.lower().split("x"))
+            for scheme in ("dark", "light"):
+                session.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height,
+                                                                     "deviceScaleFactor": 2 if width < 760 else 1, "mobile": width < 760})
+                session.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": scheme}]})
+                session.call("Page.navigate", {"url": index.as_uri()})
+                time.sleep(wait)
+                reply = session.call("Runtime.evaluate", {"expression": expression, "returnByValue": True})
+                sw, cw, sh, ch = json.loads(reply["result"]["result"]["value"])
+                results.append({"size": size, "scheme": scheme, "scroll_width": sw, "client_width": cw,
+                                "scroll_height": sh, "client_height": ch, "scrolls": sw > cw or sh > ch})
+        return results
+    finally:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(browser.pid)], capture_output=True)
+        browser.wait(timeout=30)
+        shutil.rmtree(profile, ignore_errors=True)
+
+
 def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, budget: int, scheme: str) -> None:
     url = index.as_uri() + (f"#{hash_part}" if hash_part else "")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -192,7 +278,8 @@ def screenshot(chrome: str, index: Path, out: Path, hash_part: str, size: str, b
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("what", choices=("time", "memory", "live", "shot"))
+    parser.add_argument("what", choices=("time", "memory", "live", "shot", "overflow"))
+    parser.add_argument("--sizes", default="1280x720,1920x1080,2560x1440,390x844", help="overflow: screen sizes to check")
     parser.add_argument("index", type=Path)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--wait", type=float, default=6.0)
@@ -208,6 +295,11 @@ def main() -> int:
         print(json.dumps(measure_time(chrome, index, args.runs, args.size), indent=2))
     elif args.what == "memory":
         print(json.dumps(measure_memory(chrome, index, args.wait, args.size), indent=2))
+    elif args.what == "overflow":
+        rows = measure_overflow(chrome, index, args.sizes.split(","), min(args.wait, 3.0))
+        for row in rows:
+            print(f"{row['size']:>10} {row['scheme']:5}  width {row['scroll_width']}/{row['client_width']}  height {row['scroll_height']}/{row['client_height']}  {'SCROLLS' if row['scrolls'] else 'no scroll'}")
+        return 1 if any(r["scrolls"] for r in rows) else 0
     elif args.what == "live":
         print(json.dumps(measure_live(chrome, index, args.wait, args.size), indent=2))
     else:

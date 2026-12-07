@@ -56,44 +56,60 @@ def test_no_two_nodes_overlap(demo) -> None:
             assert gap > 0, f"{a['id']} and {b['id']} overlap by {-gap:.2f}"
 
 
-def test_rings_follow_the_hierarchy(demo) -> None:
-    spans: dict[int, list[float]] = {}
+def communities(demo) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for n in everything(demo):
+        if n["type"] != "Resolution":
+            groups.setdefault(n["sector"], []).append(n)
+    return groups
+
+
+def test_kinds_keep_their_ring_and_the_orb_stays_free(demo) -> None:
+    from lastro.graphview.layout import ORB
+
     for n in everything(demo):
         assert n["ring"] == RING_OF_TYPE[n["type"]]
-        spans.setdefault(n["ring"], []).append(math.hypot(n["x"], n["y"]))
-    rings = sorted(spans)
-    assert rings == [0, 1, 2, 3, 5, 6, 7, 8]  # laws, decisions, states, memories, files, agents, research, queue
-    for inner, outer in zip(rings, rings[1:]):
-        assert max(spans[inner]) < min(spans[outer]), f"ring {inner} reaches into ring {outer}"
+        if n["type"] != "Resolution":
+            assert math.hypot(n["x"], n["y"]) - n["size"] >= ORB, f"{n['id']} sits on the notebook's orb"
 
 
-def test_heavier_notes_sit_closer_to_the_centre_inside_a_slice(demo) -> None:
-    rows: dict[tuple[int, str], list[tuple[int, float]]] = {}
-    for n in everything(demo):
-        if n["type"] in ("Agent", "Group"):
-            continue
-        rows.setdefault((n["ring"], n["sector"]), []).append((n["weight"] or 0, math.hypot(n["x"], n["y"])))
+def test_the_heaviest_note_of_a_subject_is_its_core(demo) -> None:
     checked = 0
-    for (ring, sector), items in rows.items():
-        items.sort(key=lambda item: -item[0])
-        for (w1, r1), (w2, r2) in zip(items, items[1:]):
-            if w1 > w2:
-                # same row, or a row nearer the centre (positions are rounded to 0.01)
-                assert r1 <= r2 + 0.05, f"ring {ring}, {sector}: weight {w1} sits outside weight {w2}"
-                checked += 1
-    assert checked > 20
+    for name, members in communities(demo).items():
+        notes = [n for n in members if n["type"] in ("Rule", "Decision", "State", "Memory", "Reference")]
+        if len(notes) < 4:
+            continue
+        cx = sum(n["x"] for n in members) / len(members)
+        cy = sum(n["y"] for n in members) / len(members)
+        heaviest = max(notes, key=lambda n: (n["weight"] or 0, n["id"] < "~"))
+        lightest = min(notes, key=lambda n: (n["weight"] or 0))
+        if (heaviest["weight"] or 0) > (lightest["weight"] or 0):
+            assert math.hypot(heaviest["x"] - cx, heaviest["y"] - cy) < math.hypot(lightest["x"] - cx, lightest["y"] - cy), name
+            checked += 1
+    assert checked >= 4
 
 
-def test_each_subject_keeps_its_own_slice(demo) -> None:
-    angles: dict[str, list[float]] = {}
-    for n in demo[0]["nodes"]:
-        if n["ring"] <= 5 and n["type"] not in ("Agent", "Group"):
-            angles.setdefault(n["sector"], []).append(math.atan2(n["x"], -n["y"]) % (2 * math.pi))
-    spans = sorted((min(a), max(a), name) for name, a in angles.items())
-    assert spans[0][2] == "global"  # global starts at the top
-    for (_, end, name), (start, _, other) in zip(spans, spans[1:]):
-        assert end < start, f"{name} and {other} share an angle"
+def test_each_subject_is_one_community_that_does_not_mix_with_another(demo) -> None:
+    hulls = {}
+    for name, members in communities(demo).items():
+        cx = sum(n["x"] for n in members) / len(members)
+        cy = sum(n["y"] for n in members) / len(members)
+        hulls[name] = (cx, cy, max(math.hypot(n["x"] - cx, n["y"] - cy) + n["size"] for n in members))
+    for name, members in communities(demo).items():
+        for n in members:
+            own = math.hypot(n["x"] - hulls[name][0], n["y"] - hulls[name][1])
+            for other, (ox, oy, _) in hulls.items():
+                if other != name:
+                    assert own <= math.hypot(n["x"] - ox, n["y"] - oy) + 1e-6, f"{n['id']} sits closer to {other} than to {name}"
 
+
+def test_the_layout_is_not_a_grid(demo) -> None:
+    # a grid shows as many notes sharing the same x (or y) to the hundredth; an organic packing does not
+    nodes = [n for n in everything(demo) if n["type"] != "Resolution"]
+    xs = {}
+    for n in nodes:
+        xs[n["x"]] = xs.get(n["x"], 0) + 1
+    assert max(xs.values()) <= 3
 
 def test_layout_refuses_a_node_it_cannot_place() -> None:
     with pytest.raises(ValueError, match="no ring"):
@@ -289,3 +305,17 @@ def test_the_page_has_focus_on_hover_a_tree_a_key_and_a_flat_fallback(demo, tmp_
     assert "function humanLabel(n)" in script
     # depth is drawn with two sprites and falls back to the flat map on a slow device or a giant map
     assert "makeSprites" in script and 'setAttribute("data-quality", "flat")' in script and "rich = N <= 4000" in script
+
+
+def test_the_page_never_scrolls_only_its_panels_do(demo, tmp_path: Path) -> None:
+    # the measured check runs in a browser (tools/measure_graph.py overflow); this keeps the rules in place
+    write_graph(*demo, tmp_path / "page")
+    style = (tmp_path / "page" / "assets" / "graph.css").read_text(encoding="utf-8")
+    html = (tmp_path / "page" / "index.html").read_text(encoding="utf-8")
+    assert "html, body { margin: 0; height: 100%; overflow: hidden;" in style
+    app = re.search(r"^\.app \{([^}]*)\}", style, re.M).group(1)
+    assert "position: relative" in app and "overflow: hidden" in app and "100dvh" in app
+    for panel in (r"^\.side \{([^}]*)\}", r"^\.panel \{([^}]*)\}"):
+        assert "overflow: auto" in re.search(panel, style, re.M).group(1)
+    assert "100vw" not in style  # a width tied to the window is how a page grows a sideways scroll
+    assert "data-lastro-graph" in html  # the graph is one block: it can sit inside a larger page

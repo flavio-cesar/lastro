@@ -1,22 +1,24 @@
 """Where every node of the graph page sits. A pure function, no physics.
 
-The drawing means something: how far a node is from the centre says what kind
-of note it is, the slice of the circle says what it is about, and inside one
-slice the heavier notes sit closer to the centre.
+The map is a set of communities around the notebook. The page draws the
+notebook itself as an orb in the centre; around it, one community per subject
+(the node's `sector`). Inside a community the notes grow out from a core:
 
-    ring    by type: laws in the centre, then decisions, states, memories,
-            source files, the agents and research at the edge; open questions
-            (queue items) sit outside everything: the page marks them on the notes
-            they are about and does not draw them
-    sector  one slice per subject (the node's `sector`), in alphabetical order
-            from the top, clockwise; "global" comes first; a slice's angle is
-            proportional to how many notes of rings 0 to 5 it holds
-    order   inside a ring and a slice: heaviest first, then by id, filling arcs
-            from the inside out; a row that is not full is centred in its slice
+    core     the heaviest note of the subject sits in the middle of its community
+    spiral   the others follow by weight on a golden-angle spiral, each pushed out
+             just far enough not to touch any note already placed, so the shape is
+             round and organic and never a grid; lighter notes end up on the rim
+    context  source files come after the notes of their subject, on the outside
+             of the community (the page hides them until asked)
+    ring     still the node's kind (`RING_OF_TYPE`): the page uses it for its
+             filters and its timing, not for distance
+    around   communities sit round the orb in sector order ("global" first, then
+             alphabetical, clockwise from the top), as close as they can without
+             overlapping; queue items sit outside everything (the page marks them
+             on their notes and does not draw them)
 
 Same nodes in, same numbers out, whatever their order. Nothing overlaps: every
-node of a ring gets the slot of the ring's largest node, rows of one ring are a
-slot apart, rings are a gap apart, and a node never crosses its slice border.
+note is placed only where it clears every other one by `GAP`.
 """
 
 from __future__ import annotations
@@ -24,118 +26,93 @@ from __future__ import annotations
 import math
 from typing import Any
 
-# Distance from the centre, by node type. Agents and research live outside the
-# notes they read or summarise.
 RING_OF_TYPE = {
     "Rule": 0,
     "Decision": 1,
     "State": 2,
     "Memory": 3,
-    "Resolution": 8,
     "Source": 5,
     "Agent": 6,
     "Reference": 7,
     "Group": 7,
+    "Resolution": 8,
 }
-RING_NAMES = ("laws", "decisions", "states", "memories", "", "sources", "agents", "research", "queue")
-SECTOR_RINGS = range(0, 6)  # the rings that decide how wide each slice is
+CLAIM_TYPES = ("Rule", "Decision", "State", "Memory", "Reference", "Group")
 
-GAP = 3.0  # space between two nodes, in layout units
-RING_GAP = 18.0  # empty band between two rings, so each ring reads as one band
-LABEL_GAP = 46.0  # extra band before the agents ring: where the page writes the slice names
-START_RADIUS = 30.0  # the empty disc in the centre
-SECTOR_PAD = math.radians(1.6)  # empty angle between two slices
-MIN_SECTOR_SHARE = 0.025  # no slice narrower than this fraction of the circle
+GAP = 2.6  # clear space between two notes, in layout units
+ORB = 80.0  # radius kept free in the centre: the notebook's orb (46) and its name under it
+COMMUNITY_GAP = 26.0  # clear space between two communities
+GOLDEN = math.pi * (3 - math.sqrt(5))
 
 
 def node_size(node: dict[str, Any]) -> float:
-    """Radius of a node in layout units, from its type and weight."""
+    """Radius of a node: the weight decides it, steeply, so the heavy notes lead."""
     kind = node["type"]
-    weight = node.get("weight") or 0
+    weight = max(0, min(node.get("weight") or 0, 12))
     if kind == "Agent":
-        return 13.0
+        return 10.0
     if kind == "Group":
-        return round(min(30.0, 9.0 + 2.4 * math.log2(1 + max(weight, 0))), 2)
+        return round(min(26.0, 8.0 + 2.2 * math.log2(1 + max(node.get("weight") or 0, 0))), 2)
     if kind == "Resolution":
-        return 6.0
+        return 4.0
     if kind == "Source":
-        return round(3.5 + 0.35 * min(max(weight, 0), 10), 2)
-    return round(3.0 + 0.8 * min(max(weight, 0), 12), 2)
+        return round(2.4 + 0.22 * min(weight, 10), 2)
+    return round(2.0 + 12.0 * (min(weight, 10) / 10) ** 1.6, 2)
 
 
 def _sector_order(names: set[str]) -> list[str]:
     return sorted(names, key=lambda name: (name != "global", name))
 
 
-def _sector_wedges(nodes: list[dict[str, Any]], rings: list[int]) -> dict[str, tuple[float, float]]:
-    """Start and end angle of each slice, clockwise from the top."""
-    counts: dict[str, int] = {}
-    for node, ring in zip(nodes, rings):
-        if ring in SECTOR_RINGS:
-            counts[node["sector"]] = counts.get(node["sector"], 0) + 1
-    for node in nodes:  # a subject seen only at the edge still gets a slice; agents and groups use none
-        if node["type"] not in ("Agent", "Group"):
-            counts.setdefault(node["sector"], 0)
-    total = sum(counts.values()) or 1
-    names = _sector_order(set(counts))
-    shares = {name: max(counts[name] / total, MIN_SECTOR_SHARE) for name in names}
-    scale = 2 * math.pi / sum(shares.values())
-    wedges, start = {}, 0.0
-    for name in names:
-        end = start + shares[name] * scale
-        wedges[name] = (start, end)
-        start = end
-    return wedges
+class _Grid:
+    """A spatial hash: which placed circles could touch a new one."""
+
+    def __init__(self, cell: float):
+        self.cell = cell
+        self.cells: dict[tuple[int, int], list[tuple[float, float, float]]] = {}
+
+    def clear(self, x: float, y: float, r: float, reach: float) -> bool:
+        c = self.cell
+        span = int(math.ceil((r + reach + GAP) / c))
+        cx, cy = int(math.floor(x / c)), int(math.floor(y / c))
+        for i in range(cx - span, cx + span + 1):
+            for j in range(cy - span, cy + span + 1):
+                for ox, oy, orr in self.cells.get((i, j), ()):
+                    if (ox - x) ** 2 + (oy - y) ** 2 < (orr + r + GAP) ** 2:
+                        return False
+        return True
+
+    def add(self, x: float, y: float, r: float) -> None:
+        self.cells.setdefault((int(math.floor(x / self.cell)), int(math.floor(y / self.cell))), []).append((x, y, r))
 
 
-def _even_track(
-    members: list[int], radius: float, slot: float, angles: dict[int, tuple[float, float]], offset: float = 0.0
-) -> float:
-    """Spread a few nodes evenly round one circle, starting `offset` after the top. Returns the radius used."""
-    count = len(members)
-    if count > 1:
-        radius = max(radius, slot / (2 * math.sin(math.pi / count)))
-    for index, member in enumerate(members):
-        angles[member] = (radius, offset + 2 * math.pi * index / count)
-    return radius
-
-
-def _fill_ring(
-    members: list[int],
-    nodes: list[dict[str, Any]],
-    inner: float,
-    slot: float,
-    wedges: dict[str, tuple[float, float]],
-    angles: dict[int, tuple[float, float]],
-) -> float:
-    """Place a ring's nodes slice by slice, row by row. Returns the radius of the last row."""
-    waiting: dict[str, list[int]] = {}
-    for member in members:
-        waiting.setdefault(nodes[member]["sector"], []).append(member)
-    for queue in waiting.values():
-        queue.sort(key=lambda m: (-(nodes[m].get("weight") or 0), nodes[m]["id"]))
-    row, radius = 0, inner
-    while any(waiting.values()):
-        radius = inner + slot / 2 + row * slot
-        half = math.asin(min(1.0, slot / (2 * radius)))  # half the angle one node takes
-        step = 2 * half
-        for name in _sector_order(set(waiting)):
-            queue = waiting[name]
-            if not queue:
-                continue
-            start, end = wedges[name]
-            low, high = start + SECTOR_PAD / 2 + half, end - SECTOR_PAD / 2 - half
-            if high < low:
-                continue  # too narrow this close to the centre: try the next row
-            capacity = int((high - low) / step + 1e-9) + 1
-            taken, waiting[name] = queue[:capacity], queue[capacity:]
-            first = low if len(taken) == capacity else (low + high) / 2 - step * (len(taken) - 1) / 2
-            for index, member in enumerate(taken):
-                angles[member] = (radius, first + index * step)
-        row += 1
-        if row > 100_000:
-            raise RuntimeError("layout did not converge")
-    return radius
+def _community(members: list[int], nodes: list[dict[str, Any]], sizes: list[float]) -> tuple[dict[int, tuple[float, float]], float]:
+    """Pack one community round its heaviest note. Returns local positions and the radius."""
+    claims = [m for m in members if nodes[m]["type"] in CLAIM_TYPES]
+    others = [m for m in members if nodes[m]["type"] not in CLAIM_TYPES]
+    key = lambda m: (-(nodes[m].get("weight") or 0), nodes[m]["id"])  # noqa: E731
+    order = sorted(claims, key=key) + sorted(others, key=key)
+    biggest = max(sizes[m] for m in order)
+    grid = _Grid(max(8.0, 2 * biggest + GAP))
+    placed: dict[int, tuple[float, float]] = {}
+    radius, reach, area = 0.0, 0.0, 0.0
+    step = 0.9  # how far a note is pushed out each time it would touch another
+    for index, member in enumerate(order):
+        r = sizes[member]
+        angle = index * GOLDEN
+        # start where a disc holding everything placed so far would end, packed tight; then edge out
+        dist = 0.0 if index == 0 else max(0.0, math.sqrt(area / (math.pi * 0.72)) - r)
+        while True:
+            x, y = dist * math.cos(angle), dist * math.sin(angle)
+            if grid.clear(x, y, r, reach):
+                break
+            dist += step
+        grid.add(x, y, r)
+        area += math.pi * (r + GAP / 2) ** 2
+        reach = max(reach, r)
+        placed[member] = (x, y)
+        radius = max(radius, math.hypot(x, y) + r)
+    return placed, radius
 
 
 def layout(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -150,40 +127,53 @@ def layout(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
             raise ValueError(f"node {node.get('id')!r}: type {node.get('type')!r} has no ring")
         if not isinstance(node.get("sector"), str) or not node["sector"].strip():
             raise ValueError(f"node {node.get('id')!r}: sector is missing")
-    rings = [RING_OF_TYPE[node["type"]] for node in nodes]
     sizes = [node_size(node) for node in nodes]
-    wedges = _sector_wedges(nodes, rings)
-    angles: dict[int, tuple[float, float]] = {}
-
-    outer = START_RADIUS
-    for ring in sorted(set(rings)):
-        members = [i for i, r in enumerate(rings) if r == ring]
-        members.sort(key=lambda i: nodes[i]["id"])
-        slot = 2 * max(sizes[i] for i in members) + GAP
-        if ring == RING_OF_TYPE["Agent"]:
-            outer += LABEL_GAP
-            # half a step off the top, so no agent sits right under a research group
-            last = _even_track(members, outer + slot / 2, slot, angles, offset=math.pi / len(members))
+    groups: dict[str, list[int]] = {}
+    queue: list[int] = []
+    for index, node in enumerate(nodes):
+        if node["type"] == "Resolution":
+            queue.append(index)
         else:
-            groups = [i for i in members if nodes[i]["type"] == "Group"]
-            notes = [i for i in members if nodes[i]["type"] != "Group"]
-            last = outer
-            if groups:
-                group_slot = 2 * max(sizes[i] for i in groups) + GAP
-                last = _even_track(groups, outer + group_slot / 2, group_slot, angles)
-                outer = last + group_slot / 2
-                slot = 2 * max([sizes[i] for i in notes] or [0.0]) + GAP
-            if notes:
-                last = _fill_ring(notes, nodes, outer, slot, wedges, angles)
-        outer = last + slot / 2 + RING_GAP
+            groups.setdefault(node["sector"], []).append(index)
+
+    packs = {name: _community(members, nodes, sizes) for name, members in groups.items()}
+    names = _sector_order(set(packs))
+    centres: dict[str, tuple[float, float]] = {}
+    total = sum(2 * packs[n][1] + COMMUNITY_GAP for n in names) or 1.0
+    start = 0.0
+    for name in names:
+        r = packs[name][1]
+        share = (2 * r + COMMUNITY_GAP) / total * 2 * math.pi
+        angle = start + share / 2  # clockwise from the top
+        start += share
+        dist = ORB + COMMUNITY_GAP + r
+        ux, uy = math.sin(angle), -math.cos(angle)
+        # out along its own direction until it clears every community already set
+        while any(math.hypot(ux * dist - ox, uy * dist - oy) < r + packs[other][1] + COMMUNITY_GAP
+                  for other, (ox, oy) in centres.items()):
+            dist += 2.0
+        centres[name] = (ux * dist, uy * dist)
+
+    positions: dict[int, tuple[float, float]] = {}
+    outer = ORB
+    for name in names:
+        ox, oy = centres[name]
+        for member, (x, y) in packs[name][0].items():
+            positions[member] = (ox + x, oy + y)
+        outer = max(outer, math.hypot(ox, oy) + packs[name][1])
+    queue.sort(key=lambda i: nodes[i]["id"])
+    ring_r = max(outer + 40.0, len(queue) * (2 * 4.0 + GAP) / (2 * math.pi))
+    for k, member in enumerate(queue):
+        angle = 2 * math.pi * k / max(1, len(queue))
+        positions[member] = (ring_r * math.sin(angle), -ring_r * math.cos(angle))
 
     placed = []
     for index, node in enumerate(nodes):
-        radius, angle = angles[index]
+        x, y = positions[index]
         copy = dict(node)
-        copy["x"] = round(radius * math.sin(angle), 2) + 0.0
-        copy["y"] = round(-radius * math.cos(angle), 2) + 0.0
-        copy["ring"] = rings[index]
+        copy["x"] = round(x, 2) + 0.0
+        copy["y"] = round(y, 2) + 0.0
+        copy["ring"] = RING_OF_TYPE[node["type"]]
         copy["size"] = sizes[index]
         placed.append(copy)
     return placed
