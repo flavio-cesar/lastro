@@ -18,7 +18,7 @@ from lastro.schema import contracts as c
 from lastro.verify import VerifyError
 from lastro.verify.ledger import load_manifests
 from lastro.verify.marks import MarkSet, load_profiles, uncovered
-from lastro.verify.outputs import read_output
+from lastro.verify.outputs import batch_files, read_output
 from lastro.verify.quotes import SourceText, check_quote
 
 # --- a notebook file, numbered by hand -------------------------------------------
@@ -239,7 +239,8 @@ def test_the_output_validator_sorts_lines_and_says_why(tmp_path: Path) -> None:
     ])
     out = read_output(path, "P1")
     assert out.lines == 8 and out.valid == 2
-    assert [n for n, _ in out.claims] == [1] and [n for n, _ in out.batches] == [7] and out.cards == []
+    assert [n for _, n, _ in out.claims] == [1] and [n for _, n, _ in out.batches] == [7] and out.cards == []
+    assert {name for name, _, _ in out.claims} == {"P1.jsonl"} and {i["file"] for i in out.invalid} == {"P1.jsonl"}
     reasons = {item["line"]: (item["reason"], item["detail"]) for item in out.invalid}
     assert set(reasons) == {2, 3, 4, 6, 8, 9}
     assert reasons[2][0] == "not_json"
@@ -429,6 +430,96 @@ def test_a_wrong_manifest_stops_the_run_with_its_name(round_files: dict[str, Pat
         load_manifests(round_files["packs"])
     assert run_cli(round_files) == 1
     assert "bad.json" in capsys.readouterr().err
+
+
+# --- one file per batch ---------------------------------------------------------------------
+
+def to_batches(paths: dict[str, Path], platform: str, pack: str, files: dict[str, list[Any]]) -> Path:
+    """Replace a pack's single output file with a folder of batch files."""
+    (paths["outputs"] / platform / f"{pack}.jsonl").unlink()
+    folder = paths["outputs"] / platform / pack
+    for name, lines in files.items():
+        write_jsonl(folder / name, lines)
+    return folder
+
+
+def claude_lines(paths: dict[str, Path]) -> list[str]:
+    return (paths["outputs"] / "claude" / "T1-claude-01.jsonl").read_text(encoding="utf-8").splitlines()
+
+
+def load(out: Path, name: str) -> Any:
+    text = (out / name).read_text(encoding="utf-8")
+    return json.loads(text) if name.endswith(".json") else [json.loads(line) for line in text.splitlines()]
+
+
+def test_a_folder_of_three_batches_reads_as_the_single_file_did(round_files: dict[str, Path]) -> None:
+    assert run_cli(round_files) == 0
+    out = round_files["out"]
+    before = (read_ledger(out), [v["claim_id"] for v in load(out, "verified-claims.jsonl")], load(out, "retry.json"))
+    lines = claude_lines(round_files)  # 3 claims, 2 cards, 1 batch_done
+    folder = to_batches(round_files, "claude", "T1-claude-01", {
+        "out-001.jsonl": lines[0:2], "out-002.jsonl": lines[2:4], "out-003.jsonl": lines[4:6],
+    })
+    assert run_cli(round_files) == 0
+    after = (read_ledger(out), [v["claim_id"] for v in load(out, "verified-claims.jsonl")], load(out, "retry.json"))
+    assert after == before
+    pack = load(out, "verify-summary.json")["by_pack"]["T1-claude-01"]
+    assert (pack["output"], pack["output_files"], pack["missing_batch_files"], pack["batch_done"]) == (str(folder), 3, [], 1)
+    invented = next(r for r in load(out, "rejected.jsonl") if r["reason"] == "invented")
+    assert (invented["file"], invented["line"]) == ("out-002.jsonl", 1)
+
+
+def test_a_batch_file_missing_in_the_middle_is_reported_and_the_rest_is_read(round_files: dict[str, Path]) -> None:
+    lines = claude_lines(round_files)
+    to_batches(round_files, "claude", "T1-claude-01", {"out-001.jsonl": lines[0:3], "out-003.jsonl": lines[3:6]})
+    assert run_cli(round_files) == 0
+    summary = load(round_files["out"], "verify-summary.json")
+    pack = summary["by_pack"]["T1-claude-01"]
+    assert pack["missing_batch_files"] == ["out-002.jsonl"] and pack["output_files"] == 2
+    assert summary["platforms"]["claude"]["missing_batch_files"] == 1
+    assert any("out-002.jsonl" in w for w in summary["warnings"])
+    ledger = read_ledger(round_files["out"])
+    assert ledger[("s-a", "claude")]["status"] == "carded" and ledger[("s-f", "claude")]["status"] == "carded"  # out-003 was read
+
+
+def test_a_file_in_the_folder_that_is_not_a_batch_file_is_ignored_with_a_warning(round_files: dict[str, Path]) -> None:
+    lines = claude_lines(round_files)
+    folder = to_batches(round_files, "claude", "T1-claude-01", {"out-001.jsonl": lines})
+    stray = [card("s-b", pack="T1-claude-01")]  # if it were read, s-b would come back carded
+    write_jsonl(folder / "out-2.jsonl", stray)
+    write_jsonl(folder / "notas.jsonl", stray)
+    assert run_cli(round_files) == 0
+    summary = load(round_files["out"], "verify-summary.json")
+    assert read_ledger(round_files["out"])[("s-b", "claude")]["status"] == "missing"
+    assert summary["by_pack"]["T1-claude-01"]["output_files"] == 1
+    ignored = [w for w in summary["warnings"] if "not an out-NNN.jsonl batch file" in w]
+    assert len(ignored) == 2 and any("out-2.jsonl" in w for w in ignored) and any("notas.jsonl" in w for w in ignored)
+    assert not any("belongs to no pack manifest" in w for w in summary["warnings"])
+
+
+def test_a_record_repeated_in_two_batches_counts_once(round_files: dict[str, Path]) -> None:
+    rule = claim("s-a", "NUNCA publicar sem revisão.", 5, pack="T1-claude-01")
+    done = {"kind": "batch_done", "pack": "T1-claude-01", "sources": ["s-a"]}
+    to_batches(round_files, "claude", "T1-claude-01", {
+        "out-001.jsonl": [rule, card("s-a", pack="T1-claude-01"), done],
+        "out-002.jsonl": [rule, card("s-a", pack="T1-claude-01", summary="Regras do caderno, relidas."), done],
+    })
+    assert run_cli(round_files) == 0
+    out = round_files["out"]
+    verified = [v for v in load(out, "verified-claims.jsonl") if v["pack"] == "T1-claude-01"]
+    cards = [x for x in load(out, "cards.jsonl") if x["pack"] == "T1-claude-01"]
+    assert len(verified) == 1 and len(cards) == 1 and cards[0]["card"]["summary"] == "Regras do caderno, relidas."
+    pack = load(out, "verify-summary.json")["by_pack"]["T1-claude-01"]
+    assert (pack["duplicates"], pack["batch_done"], pack["output_files"]) == (2, 2, 2)
+    assert read_ledger(out)[("s-a", "claude")]["claims"] == "1"
+
+
+def test_batch_files_are_read_in_numeric_order_and_the_gaps_named(tmp_path: Path) -> None:
+    for name in ("out-010.jsonl", "out-002.jsonl", "out-001.jsonl"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    found = batch_files(tmp_path)
+    assert [p.name for p in found.files] == ["out-001.jsonl", "out-002.jsonl", "out-010.jsonl"]
+    assert found.missing_batch_files == [f"out-{n:03d}.jsonl" for n in range(3, 10)]
 
 
 # --- uncovered marks ------------------------------------------------------------------------

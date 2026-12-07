@@ -446,7 +446,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
         print(
             f"{platform:12} packs {t['packs']} ({t['packs_pending']} without output)  lines {t['lines']}  "
             f"invalid {t['invalid']}  claims {t['claims']}  invented {t['invented']} ({pct})  "
-            f"line fix {t['line_mismatch']}  cards missing {t['cards_missing']}"
+            f"line fix {t['line_mismatch']}  cards missing {t['cards_missing']}  batch_done {t['batch_done']}"
+            + (f"  BATCH FILES MISSING {t['missing_batch_files']}" if t["missing_batch_files"] else "")
         )
     print("ledger: " + ", ".join(f"{status} {n}" for status, n in summary["ledger"].items()))
     print("retry: " + (", ".join(f"{p} {n}" for p, n in summary["retry"].items()) or "nothing"))
@@ -661,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify = with_json(add("verify", cmd_verify, "check what the readers wrote: quotes, format, the reading ledger and the retry list"))
     verify.add_argument("--inventory", required=True, metavar="FILE", help="the inventory (JSON Lines of source records)")
     verify.add_argument("--packs", required=True, metavar="DIR", help="the pack manifests, one <id>.json per pack")
-    verify.add_argument("--outputs", required=True, metavar="DIR", help="the reader outputs, <platform>/<pack>.jsonl")
+    verify.add_argument("--outputs", required=True, metavar="DIR", help="the reader outputs: <platform>/<pack>/out-NNN.jsonl (one file per batch) or <platform>/<pack>.jsonl")
     verify.add_argument("--out", required=True, metavar="DIR", help="where the seven result files go")
     verify.add_argument("--profiles", nargs="+", metavar="FILE", help="a workspace file or notebook profiles, for the decision marks (without it, marks are skipped)")
 

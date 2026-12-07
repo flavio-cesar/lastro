@@ -1,13 +1,15 @@
 """A whole round, checked: what `lastro verify` runs.
 
 Reads the inventory, the pack manifests (format in `ledger.py`) and the reader
-outputs, checks every claim against its source file, and writes to one folder:
+outputs (one folder of out-NNN.jsonl batch files per pack, or one file: see
+`outputs.py`), checks every claim against its source file, and writes to one
+folder:
 
     verified-claims.jsonl  per claim that passed:
                            {"claim": {...}, "claim_id": "c-...", "line_fix": [a, b] | null,
                             "platform": "...", "pack": "..."}
-    rejected.jsonl         every refused line or claim: platform, pack, line, reason, detail,
-                           and the record (or the raw text when it did not parse)
+    rejected.jsonl         every refused line or claim: platform, pack, file, line, reason,
+                           detail, and the record (or the raw text when it did not parse)
     cards.jsonl            per valid card: {"card": {...}, "platform": "...", "pack": "..."}
     ledger.csv             the reading ledger
     retry.json             per platform, the sources to read again
@@ -22,8 +24,10 @@ in the file, see `quotes.py`).
 
 `claim_id` is computed on the quote as matched, without pack line numbers: use
 the field, do not recompute it from the raw quote. A claim (same claim_id) or a
-card (same source) repeated in one pack, as a resumed reader writes it, is kept
-once, the last one, and counted in `duplicates`.
+card (same source) repeated in one pack, in one batch file or across two (a
+resumed reader writes it again), is kept once, the last one, and counted in
+`duplicates`. Per pack the summary also gives `batch_done` (how many came),
+`output_files` (how many were read) and `missing_batch_files`.
 """
 
 from __future__ import annotations
@@ -39,10 +43,13 @@ from lastro.schema.profile import Profile
 from lastro.verify import VerifyError
 from lastro.verify.ledger import PackResult, build_ledger, load_inventory, load_manifests, retry_list, write_ledger
 from lastro.verify.marks import load_profiles, mark_sets, uncovered
-from lastro.verify.outputs import read_output
+from lastro.verify.outputs import OutputFiles, candidate_paths, locate_output, read_output
 from lastro.verify.quotes import SourceText, check_quote
 
-COUNTS = ("lines", "valid", "invalid", "claims", "quotes_ok", "invented", "line_mismatch", "source_problems", "duplicates", "cards")
+COUNTS = (
+    "lines", "valid", "invalid", "claims", "quotes_ok", "invented", "line_mismatch", "source_problems",
+    "duplicates", "cards", "batch_done", "output_files",
+)
 
 
 class Sources:
@@ -77,13 +84,6 @@ class Sources:
         return SourceText(data.decode("utf-8-sig", errors="replace"))
 
 
-def find_output(outputs: Path, manifest: dict[str, Any]) -> Path | None:
-    for candidate in (outputs / manifest["platform"] / f"{manifest['id']}.jsonl", outputs / f"{manifest['id']}.jsonl"):
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def _pct(part: int, whole: int) -> float | None:
     return round(100 * part / whole, 2) if whole else None
 
@@ -99,37 +99,37 @@ def _write_json(path: Path, data: Any) -> None:
 
 
 def _check_pack(
-    manifest: dict[str, Any], output: Path, sources: Sources, stats: dict[str, Any],
+    manifest: dict[str, Any], output: OutputFiles, sources: Sources, stats: dict[str, Any],
     verified: list[dict[str, Any]], rejected: list[dict[str, Any]], cards_out: list[dict[str, Any]],
 ) -> tuple[PackResult, list[tuple[str, tuple[int, int]]]]:
     """One pack's output: fills the lists and the stats, returns what the ledger and the marks need."""
-    read = read_output(output, manifest["id"])
+    read = read_output(output.files, manifest["id"])
     where = {"platform": manifest["platform"], "pack": manifest["id"]}
     in_pack = set(manifest["sources"])
     foreign = 0
 
-    def refuse(number: int, reason: str, detail: str, record: dict[str, Any]) -> None:
-        rejected.append({**where, "line": number, "reason": reason, "detail": detail, "record": record})
+    def refuse(name: str, number: int, reason: str, detail: str, record: dict[str, Any]) -> None:
+        rejected.append({**where, "file": name, "line": number, "reason": reason, "detail": detail, "record": record})
 
     for item in read.invalid:
         body = {"record": item["record"]} if "record" in item else {"text": item["text"]}
-        rejected.append({**where, "line": item["line"], "reason": item["reason"], "detail": item["detail"], **body})
+        rejected.append({**where, "file": item["file"], "line": item["line"], "reason": item["reason"], "detail": item["detail"], **body})
 
     kept: dict[str, tuple[dict[str, Any], tuple[int, int]]] = {}
-    for number, claim in read.claims:
+    for name, number, claim in read.claims:
         if claim["source"] not in in_pack:
-            refuse(number, "source_not_in_pack", f"{claim['source']} is not a source of pack {manifest['id']}", claim)
+            refuse(name, number, "source_not_in_pack", f"{claim['source']} is not a source of pack {manifest['id']}", claim)
             foreign += 1
             continue
         stats["claims"] += 1
         text = sources.get(claim["source"])
         if not isinstance(text, SourceText):
-            refuse(number, text[0], text[1], claim)
+            refuse(name, number, text[0], text[1], claim)
             stats["source_problems"] += 1
             continue
         check = check_quote(claim, text)
         if not check.ok:
-            refuse(number, "invented", check.reason or "the quote is not in the source", claim)
+            refuse(name, number, "invented", check.reason or "the quote is not in the source", claim)
             stats["invented"] += 1
             continue
         stats["quotes_ok"] += 1
@@ -142,23 +142,26 @@ def _check_pack(
         kept[cid] = ({"claim": claim, "claim_id": cid, "line_fix": fix, **where}, check.lines or (claim["line_start"], claim["line_end"]))
 
     cards: dict[str, dict[str, Any]] = {}
-    for number, card in read.cards:
+    for name, number, card in read.cards:
         if card["source"] not in in_pack:
-            refuse(number, "source_not_in_pack", f"{card['source']} is not a source of pack {manifest['id']}", card)
+            refuse(name, number, "source_not_in_pack", f"{card['source']} is not a source of pack {manifest['id']}", card)
             foreign += 1
             continue
         if card["source"] in cards:
             stats["duplicates"] += 1
         cards[card["source"]] = card
-    for number, batch in read.batches:
+    for name, number, batch in read.batches:
         outside = [s for s in batch["sources"] if s not in in_pack]
         if outside:
-            refuse(number, "source_not_in_pack", f"{', '.join(outside)} not in pack {manifest['id']}", batch)
+            refuse(name, number, "source_not_in_pack", f"{', '.join(outside)} not in pack {manifest['id']}", batch)
             foreign += 1
 
     verified.extend(entry for entry, _ in kept.values())
     cards_out.extend({"card": card, **where} for card in cards.values())
     stats["lines"] = read.lines
+    stats["batch_done"] = len(read.batches)
+    stats["output_files"] = len(output.files)
+    stats["missing_batch_files"] = list(output.missing_batch_files)
     stats["valid"] = read.valid - foreign
     stats["invalid"] = len(read.invalid) + foreign
     stats["cards"] = len(cards)
@@ -236,20 +239,23 @@ def verify(
     claim_sets: dict[tuple[str, str], set[str]] = {}
     found_lines: dict[str, list[tuple[int, int]]] = {}
     read_sources: set[str] = set()
-    used_outputs: set[Path] = set()
+    known_outputs: set[Path] = set()
 
     for manifest in manifests:
-        output = find_output(outputs_dir, manifest)
+        output, notes = locate_output(outputs_dir, manifest["platform"], manifest["id"])
+        warnings += notes
+        known_outputs |= candidate_paths(outputs_dir, manifest["platform"], manifest["id"])
         stats: dict[str, Any] = {
             "platform": manifest["platform"], "layer": manifest["layer"], "retry": manifest["retry"],
-            "sources": len(manifest["sources"]), "output": str(output) if output else None,
-            **{name: 0 for name in COUNTS}, "invented_pct": None, "cards_missing": None,
+            "sources": len(manifest["sources"]), "output": str(output.location) if output else None,
+            **{name: 0 for name in COUNTS}, "missing_batch_files": [], "invented_pct": None, "cards_missing": None,
         }
         packs[manifest["id"]] = stats
         if output is None:
             results[manifest["id"]] = None
             continue
-        used_outputs.add(output.resolve())
+        if output.missing_batch_files:
+            warnings.append(f"pack {manifest['id']}: batch files missing: {', '.join(output.missing_batch_files)}")
         read_sources.update(manifest["sources"])
         first = len(verified)
         results[manifest["id"]], found = _check_pack(manifest, output, sources, stats, verified, rejected, cards_out)
@@ -259,7 +265,7 @@ def verify(
             found_lines.setdefault(sid, []).append(lines)
 
     for path in sorted(outputs_dir.rglob("*.jsonl")):
-        if path.resolve() not in used_outputs:
+        if path.resolve() not in known_outputs:
             warnings.append(f"output {path} belongs to no pack manifest")
 
     rows = build_ledger(inventory, manifests, results, {key: len(ids) for key, ids in claim_sets.items()})
@@ -285,6 +291,7 @@ def verify(
         total["packs"] = len(mine)
         total["packs_pending"] = sum(1 for s in mine if s["output"] is None)
         total["cards_missing"] = sum(s["cards_missing"] or 0 for s in mine)
+        total["missing_batch_files"] = sum(len(s["missing_batch_files"]) for s in mine)
         total["invented_pct"] = _pct(total["invented"], total["quotes_ok"] + total["invented"])
         platforms[platform] = total
     problems: dict[str, list[str]] = {}

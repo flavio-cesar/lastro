@@ -11,9 +11,10 @@ folder. Every `*.json` file there must be a manifest:
     {"id": "T1-claude-01", "platform": "claude", "layer": "T1",
      "sources": ["s-0123456789ab", "s-ba9876543210"], "retry": false}
 
-- `id`: the pack name (letters, digits, `.`, `_`, `-`). The reader writes
-  `<outputs>/<platform>/<id>.jsonl` (or `<outputs>/<id>.jsonl`), and every
-  record in it carries this id as `pack`.
+- `id`: the pack name (letters, digits, `.`, `_`, `-`). The reader writes one
+  file per batch, `<outputs>/<platform>/<id>/out-001.jsonl`, `out-002.jsonl`,
+  ... (or the older single file `<outputs>/<platform>/<id>.jsonl`; see
+  `outputs.py`), and every record in it carries this id as `pack`.
 - `platform`: claude, codex or antigravity. `layer`: T1, T2 or T3.
 - `sources`: the source ids in the pack, each once, in the order of the pack.
 - `retry` (optional, default false): a retry pack, built from `retry.json`. It
