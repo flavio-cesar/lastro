@@ -378,6 +378,22 @@ def cmd_load_graph(args: argparse.Namespace) -> int:
     return 0 if report["ok"] else 1
 
 
+def cmd_consolidate(args: argparse.Namespace) -> int:
+    from lastro.consolidate import ConsolidateError, run, short_text
+    from lastro.graphload.inputs import LoadError
+    from lastro.schema.profile import ProfileError
+
+    try:
+        report = run(args.workspace, args.inventory, args.verified, args.out, args.vaults_from_workspace,
+                     args.freeze, args.load, args.prove, args.today, args.lang)
+    except (ConsolidateError, LoadError, ProfileError) as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if not _emit(args, report):
+        print(short_text(report))
+    return 0 if report["ok"] else 1
+
+
 def cmd_export_graph(args: argparse.Namespace) -> int:
     from lastro.graphload.export import export
     from lastro.schema.vaultmark import NotAVault
@@ -981,6 +997,18 @@ def build_parser() -> argparse.ArgumentParser:
     load_graph.add_argument("--out", required=True, metavar="DIR", help="where routing-queue.jsonl and load-report.json go, outside every notebook and vault")
     load_graph.add_argument("--today", metavar="YYYY-MM-DD", help="the date weights count from (default: today)")
     load_graph.add_argument("--reader-model", action="append", metavar="PLATFORM=MODEL", help="who read for a platform, for extracted_by (default: the models table)")
+
+    consolidate = with_json(add("consolidate", cmd_consolidate, "consolidate the agents' own memories into the notebooks: frozen copy, coverage ledger, routing, reconciliation and the three-account proof"))
+    consolidate.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file: its agent memories are read, never written")
+    consolidate.add_argument("--inventory", required=True, metavar="DIR", help="the folder with inventory.jsonl and boot-chain.json")
+    consolidate.add_argument("--verified", required=True, metavar="DIR", help="the folder with verified-claims.jsonl and cards.jsonl (the readers' notebook for each note)")
+    consolidate.add_argument("--vaults-from-workspace", action="store_true", help="reconcile with (and, with --load, write to) the vaults the workspace names")
+    consolidate.add_argument("--out", required=True, metavar="DIR", help="where the ledger, the queue, the plan, the report and roteamento.yaml (the routing keywords) live, outside every memory, notebook and vault")
+    consolidate.add_argument("--freeze", action="store_true", help="copy every note to <out>/memoria-congelada/<date>/, with a manifest and a hash check")
+    consolidate.add_argument("--load", action="store_true", help="write the planned nodes into the vaults (one transaction per vault)")
+    consolidate.add_argument("--prove", action="store_true", help="run the three accounts of the coverage proof; the command fails when one does not close")
+    consolidate.add_argument("--today", metavar="YYYY-MM-DD", help="the date of the ledger and of the frozen copy (default: today)")
+    consolidate.add_argument("--lang", choices=("en", "pt"), default="pt", help="language of the queue proposals (default pt)")
 
     export_graph = with_json(add("export-graph", cmd_export_graph, "write the graph-data files of one notebook vault for the graph page"))
     export_graph.add_argument("--vault", dest="graph_vault", metavar="DIR", help="the notebook vault")
