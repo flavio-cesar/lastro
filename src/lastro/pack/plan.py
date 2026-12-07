@@ -21,7 +21,9 @@ The rules (plan, section 3)
 5. Budget per call, counted with o200k on the rendered text:
        content <= piece of the layer for the model (models.json, overrides included)
        base + header + content + output reserve <= min(hard_limit, share x window)
-   so a pack is filled to the smaller of the two (`Budget.cap`).
+   so a pack is filled to the smaller of the two (`Budget.cap`). Without tiktoken or its
+   o200k table the count is ceil(bytes / 3.2), as in the inventory, and the summary
+   (`tokenizer`, `tokens_estimated`) and the table say so.
 6. Who reads what: T1 goes to every platform; T2 in thirds; T3 50% antigravity,
    30% codex, 20% claude, by tokens (configurable). A folder is cut into runs of
    at most a third of the smallest piece, and the runs go to the platforms by
@@ -79,23 +81,34 @@ NOT_COMPLETE_RE = re.compile(r"\b(incomplete|incompleta|incompleto|partial|parci
 
 
 class Tokens:
-    """o200k_base, the count every budget of the plan is written in."""
+    """o200k_base, the count every budget of the plan is written in.
+
+    Without tiktoken or its o200k_base table (a core install, or offline before
+    the first download), the count is the inventory's estimate, ceil(bytes / 3.2),
+    and `estimated` is set: the plan says so in its summary and its table.
+    """
 
     def __init__(self, encoding: Any = None) -> None:
-        if encoding is None:
-            from lastro.inventory.scan import load_encoding
+        from lastro.inventory.scan import ESTIMATE, TOKENIZER, load_encoding
 
-            encoding = load_encoding()
         if encoding is None:
-            raise PlanError("the o200k count needs tiktoken and its o200k_base file (pip install lastro[audit], once online)")
+            encoding = load_encoding()
         self.encoding = encoding
+        self.estimated = encoding is None
+        self.name = ESTIMATE if self.estimated else TOKENIZER
 
     def count(self, text: str) -> int:
+        if self.encoding is None:
+            from lastro.inventory.scan import estimate_tokens
+
+            return estimate_tokens(len(text.encode("utf-8")))
         return len(self.encoding.encode_ordinary(text))
 
     def many(self, texts: list[str]) -> list[int]:
         if not texts:
             return []
+        if self.encoding is None:
+            return [self.count(text) for text in texts]
         return [len(tokens) for tokens in self.encoding.encode_ordinary_batch(texts, num_threads=8)]
 
 
@@ -598,6 +611,8 @@ def plan(records: list[dict[str, Any]], base_dir: Path, context: dict[str, str],
 
     check_coverage(packs, docs, readers, {(u["source"], u["platform"]) for u in unpackable})
     summary = summarize(packs, records, docs, skipped, settings, budgets, splits, unpackable, cross)
+    summary["tokenizer"] = counter.name
+    summary["tokens_estimated"] = counter.estimated
     summary["projection"] = projection(packs, runs or {}, settings)
     return Plan(packs, summary)
 
@@ -786,6 +801,9 @@ def table_text(summary: dict[str, Any]) -> list[str]:
         + f"); left out: {_n(inv['excluded'])} excluded, {_n(inv['duplicates'])} copies",
         f"{'platform':12} {'layer':5} {'model':22} {'packs':>5} {'files':>6} {'content tokens':>15} {'largest / cap':>19} {'largest call / limit':>23}",
     ]
+    if summary.get("tokens_estimated"):
+        lines.insert(0, f"tokens ESTIMATED ({summary['tokenizer']}): tiktoken or its o200k_base table is not here "
+                        "(pip install lastro[audit], once online); every budget below is an estimate")
     for platform, layers in summary["by_platform"].items():
         for layer, s in layers.items():
             extra = []

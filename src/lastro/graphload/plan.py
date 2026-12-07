@@ -320,8 +320,9 @@ def plan_vault(
     models: dict[str, str],
     existing: list[dict[str, Any]] | None = None,
     existing_resolutions: dict[str, str | None] | None = None,
+    lang: str = "en",
 ) -> Plan:
-    """Everything one vault must hold after this load.
+    """Everything one vault must hold after this load. `lang` is the language of `weight_why` (en or pt).
 
     `existing` lists the claim nodes already in the vault ({label, name, quote}),
     so a node keeps its name across loads. `existing_resolutions` maps the
@@ -532,7 +533,7 @@ def plan_vault(
         modes = [sources[s]["read_mode"] for s in mentioned]
         weight = weights.compute(
             LABEL_CATEGORY[label], [sources[s]["file_kind"] for s in mentioned], modes, mention_count[(label, name)],
-            props["authority"], props[DATE_FIELD[label]], today,
+            props["authority"], props[DATE_FIELD[label]], today, lang,
         )
         props["weight"], props["weight_why"] = weight.value, weight.why
         props["read_mode"] = min(modes, key=READ_RANK.__getitem__) if modes else None

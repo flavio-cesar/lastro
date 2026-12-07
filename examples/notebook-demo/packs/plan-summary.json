@@ -129,6 +129,8 @@
   "by_layer": {},
   "sources": {}
  },
+ "tokenizer": "o200k_base",
+ "tokens_estimated": false,
  "projection": {
   "claude": {
    "pack_tokens": 10380,

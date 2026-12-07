@@ -388,7 +388,7 @@ def cmd_load_graph(args: argparse.Namespace) -> int:
         models[platform] = model
     try:
         report = load.run(args.workspace, args.inventory, args.verified, args.out, args.pairs, args.resolutions,
-                          args.today, models)
+                          args.today, models, args.lang)
     except (LoadError, ProfileError) as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -421,7 +421,7 @@ def cmd_export_graph(args: argparse.Namespace) -> int:
     if not vault:
         raise GuardError("say which notebook vault to export: --vault <folder>")
     try:
-        summary = export(vault, args.out)
+        summary = export(vault, args.out, lang=args.lang)
     except (NotAVault, ValueError) as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -1038,6 +1038,7 @@ def build_parser() -> argparse.ArgumentParser:
     load_graph.add_argument("--out", required=True, metavar="DIR", help="where routing-queue.jsonl and load-report.json go, outside every notebook and vault")
     load_graph.add_argument("--today", metavar="YYYY-MM-DD", help="the date weights count from (default: today)")
     load_graph.add_argument("--reader-model", action="append", metavar="PLATFORM=MODEL", help="who read for a platform, for extracted_by (default: the models table)")
+    load_graph.add_argument("--lang", choices=("en", "pt"), default="en", help="language each weight is explained in (default en)")
 
     consolidate = with_json(add("consolidate", cmd_consolidate, "consolidate the agents' own memories into the notebooks: frozen copy, coverage ledger, routing, reconciliation and the three-account proof"))
     consolidate.add_argument("--workspace", required=True, metavar="FILE", help="the workspace file: its agent memories are read, never written")
@@ -1054,6 +1055,7 @@ def build_parser() -> argparse.ArgumentParser:
     export_graph = with_json(add("export-graph", cmd_export_graph, "write the graph-data files of one notebook vault for the graph page"))
     export_graph.add_argument("--vault", dest="graph_vault", metavar="DIR", help="the notebook vault")
     export_graph.add_argument("--out", required=True, metavar="DIR", help="where skeleton.json and details/ go")
+    export_graph.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the timeline and the research group label (default en)")
 
     pairs = with_json(add("pairs", cmd_pairs, "unify the verified claims of every platform and find the pairs that may conflict, inside each notebook and against the global one (no model)"))
     pairs.add_argument("--verified", required=True, nargs="+", metavar="PATH", help="verified-claims.jsonl files, or folders that hold them")

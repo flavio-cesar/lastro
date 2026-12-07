@@ -56,20 +56,6 @@ LOOK_ALIKES = {
 UNREAD_RULE = "never store volunteers' phone numbers"
 GEMINI_CLAIMS = 2  # the two rules of Antigravity's GEMINI.md: all it ever reads
 
-WHY_WORDS = (
-    ("lida por tarefa", "read on task"), ("sempre lida", "always read"), ("confirmada em", "confirmed on"),
-    ("menções", "mentions"), ("decisão", "decision"), ("memória", "memory"), ("referência", "reference"),
-    ("registro", "log"), ("estado", "state"), ("lei", "law"),
-)
-
-
-def english_why(text: str | None) -> str:
-    """The weight's reason in English: the graph stores it in the plan's Portuguese labels."""
-    out = text or ""
-    for pt, en in WHY_WORDS:
-        out = out.replace(pt, en)
-    return out
-
 
 class DemoFailure(AssertionError):
     """A step could not go on: what it needs from an earlier step is missing."""
@@ -334,15 +320,19 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
         say(f"   [{item['priority']}] {item['resolution_kind']}, by {item['rule_applied']}")
         say(f"      {_short(item['proposal'], 150)}")
 
-    removal_items = [q for q in items_with(REMOVAL) if loser_of(q) in REMOVED_RULE_COPIES
-                     and views[q[q["winner"]]]["category"] == "decision"]
+    # Each copy of the removed rule meets two lines of the constitution: Ana's decision, and the line
+    # that records the removal (the same words, marked REMOVED). Both win, by her dated words.
+    removal_items = [q for q in items_with(REMOVAL) if loser_of(q) in REMOVED_RULE_COPIES]
+    by_decision = [q for q in removal_items if views[q[q["winner"]]]["category"] == "decision"]
     say("   (a) the rule Ana removed on 2026-12-02, still copied where agents read it:")
-    for item in removal_items:
+    for item in by_decision:
         show(item)
-    expect({loser_of(q) for q in removal_items} == REMOVED_RULE_COPIES
+    say(f"      and {len(removal_items) - len(by_decision)} more items, one per copy, against the line that records the removal")
+    copies_hit = Counter(loser_of(q) for q in removal_items)
+    expect(set(copies_hit) == REMOVED_RULE_COPIES and set(copies_hit.values()) == {2} and len(by_decision) == 3
            and all(q["priority"] == "important" and q["rule_applied"] == "revoked_or_superseded_by_owner" for q in removal_items),
-           "(a) the removed rule is still in CLAUDE.md and AGENTS.md (read at every start) and in a memory note: "
-           "three items, important, won by Ana's dated words")
+           "(a) the removed rule is still in CLAUDE.md and AGENTS.md (read at every start) and in a memory note: each copy "
+           "is an important item twice, against Ana's decision and against the line marked REMOVED, won by her dated words")
     deploy = [q for q in items_with(REPLACED_DEPLOY) if loser_of(q) == REPLACED_DEPLOY]
     say("   (b) the deploy rule a decision replaced, still in the guide:")
     for item in deploy:
@@ -377,7 +367,7 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
     say("\n10. The graph (`lastro load-graph`): one Relate vault per notebook")
     report = load.run(workspace, run_dir / "inventory", run_dir / "verified", run_dir / "load",
                       pairs=run_dir / "judge" / "pairs.jsonl", resolutions=run_dir / "queue" / "resolutions.jsonl",
-                      today=example.TODAY, models={"claude": example.READER_MODEL})
+                      today=example.TODAY, models={"claude": example.READER_MODEL}, lang=lang)
     for name, vault in report["vaults"].items():
         if vault["ok"]:
             say(f"   {name}: " + ", ".join(f"{n} {label}" for label, n in vault["nodes"].items()))
@@ -402,7 +392,7 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
     in_force = ask("in-force")
     say("   in-force, heaviest first:")
     for row in in_force[:5]:
-        say(f"      {row['weight']:2d}  {_short(row['text'], 70)}  ({english_why(row['weight_why'])})")
+        say(f"      {row['weight']:2d}  {_short(row['text'], 70)}  ({row['weight_why']})")
     expect(in_force and all(isinstance(r["weight"], int) and r["weight_why"] for r in in_force),
            f"each of the {len(in_force)} claims in force has a weight and the reason for it")
     stale = ask("stale-copies")

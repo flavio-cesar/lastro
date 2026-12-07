@@ -1,7 +1,7 @@
 """Load a round into the notebook vaults: one vault per notebook, one transaction per vault.
 
     python -m lastro load-graph --workspace workspace.yaml --inventory DIR --verified DIR \\
-        [--pairs pairs.jsonl] [--resolutions resolutions.jsonl] --out DIR [--today YYYY-MM-DD]
+        [--pairs pairs.jsonl] [--resolutions resolutions.jsonl] --out DIR [--today YYYY-MM-DD] [--lang en|pt]
 
 `--inventory` holds inventory.jsonl and boot-chain.json (B1); `--verified`
 holds verified-claims.jsonl and cards.jsonl (B2a). Every notebook of the
@@ -86,14 +86,14 @@ def _open_vault(path: Path, notebook: str) -> VaultWriter:
 
 
 def load_vault(path: Path, notebook: str, routed: list[plan_mod.Routed], data: inputs_mod.Inputs,
-               today: str, models: dict[str, str]) -> dict[str, Any]:
+               today: str, models: dict[str, str], lang: str = "en") -> dict[str, Any]:
     """Plan and write one vault in one transaction. Returns what was written."""
     started = time.perf_counter()
     writer = _open_vault(path, notebook)
     with writer.session() as session:
         existing = session.read(EXISTING_CLAIMS)
         resolutions = {row["name"]: row["status"] for row in session.read(EXISTING_RESOLUTIONS)}
-        planned = plan_mod.plan_vault(notebook, routed, data, today, models, existing, resolutions)
+        planned = plan_mod.plan_vault(notebook, routed, data, today, models, existing, resolutions, lang=lang)
         write_plan(session, planned)
     return {
         "vault": path.as_posix(), "ok": True, "seconds": round(time.perf_counter() - started, 3),
@@ -111,8 +111,12 @@ def run(
     resolutions: str | Path | None = None,
     today: str | None = None,
     models: dict[str, str] | None = None,
+    lang: str = "en",
 ) -> dict[str, Any]:
-    """Load a round into every vault of the workspace. Returns the report (also written to --out)."""
+    """Load a round into every vault of the workspace. Returns the report (also written to --out).
+
+    `lang` (en or pt) is the language the weight of each claim is explained in (`weight_why`).
+    """
     started = time.perf_counter()
     ws = load_workspace(workspace)
     vaults = {entry.name: entry.vault for entry in ws.all_notebooks() if entry.vault is not None}
@@ -140,7 +144,7 @@ def run(
     }
     for notebook in sorted(vaults):
         try:
-            report["vaults"][notebook] = load_vault(vaults[notebook], notebook, routed[notebook], data, today, models)
+            report["vaults"][notebook] = load_vault(vaults[notebook], notebook, routed[notebook], data, today, models, lang)
         except Exception as exc:  # noqa: BLE001 - one vault failing must not stop the others
             report["vaults"][notebook] = {"vault": vaults[notebook].as_posix(), "ok": False,
                                           "error": f"{type(exc).__name__}: {exc}"}
