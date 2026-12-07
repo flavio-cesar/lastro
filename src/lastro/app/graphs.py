@@ -75,7 +75,8 @@ class Graphs:
 
     def node(self, notebook: str, node_id: str) -> dict[str, Any] | None:
         """What the map knows about one node: its skeleton entry, its detail and the open items about it."""
-        index = self.load(notebook)["index"]
+        loaded = self.load(notebook)
+        index = loaded["index"]
         base = index["skeleton"].get(node_id)
         if base is None:
             return None
@@ -84,6 +85,7 @@ class Graphs:
         return {
             "id": node_id, "type": base.get("type"), "label": base.get("label"), "status": base.get("status"),
             "weight": base.get("weight"), "agents": base.get("agents") or [], "read_mode": base.get("read_mode"),
+            "sector": loaded["sectors"].get(base.get("sector") or "", base.get("sector")),
             "statement": detail.get("statement"), "quote": detail.get("quote"), "source": detail.get("source"),
             "line": detail.get("line"), "date": detail.get("date"), "weight_why": detail.get("weight_why"),
             "items": [{"id": q["id"].split("/", 1)[-1], "priority": q.get("priority"), "proposal": q.get("proposal")}

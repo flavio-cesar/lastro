@@ -4,10 +4,10 @@
 // name, theme switch and questions stay out, so nothing shows twice.
 
 import { api } from "../api.js";
-import { CATEGORY_ICON, clear, decisionHref, h, icon, iconButton, readerHref } from "../dom.js";
+import { CATEGORY_ICON, clear, decisionHref, h, icon, readerHref } from "../dom.js";
 import { getLang, t } from "../i18n.js";
-import { problem } from "./decisoes.js";
-import { renderNote, showLine } from "./note-view.js";
+import { problem } from "./decisoes-card.js";
+import { createNoteDrawer } from "./note-drawer.js";
 
 const GRAPH_CSS = "/graph/graph.css";
 const MAIN = [["holds", "check", "holds"], ["always", "eye", "agents"], ["conflict", "swap", "conflicts"]];
@@ -29,8 +29,8 @@ export function mount(el, params, ctx) {
   const st = { notebooks: [], nb: null, graph: null, asked: null, node: null, ticket: 0, opening: 0 };
   const bar = h("div", { class: "mp-bar" });
   const stage = h("div", { class: "mp-stage" });
-  const drawer = h("aside", { class: "mp-drawer", "aria-live": "polite", hidden: true });
-  el.appendChild(h("section", { class: "mp" }, [bar, h("div", { class: "mp-body" }, [stage, drawer])]));
+  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; } trail(); } });
+  el.appendChild(h("section", { class: "mp" }, [bar, h("div", { class: "mp-body" }, [stage, drawer.el])]));
   graphStyles(true);
   el.lastroGraph = () => st.graph; // for tests and tools: the mounted graph's interface
   const onTheme = (ev) => st.graph && st.graph.setTheme(ev.detail);
@@ -52,11 +52,12 @@ export function mount(el, params, ctx) {
     const nb = p.nb && st.notebooks.includes(p.nb) ? p.nb : st.nb || fallback;
     if (nb !== st.nb) openNotebook(nb, p.n);
     else if (p.n && p.n !== st.node && st.graph) st.graph.focus(p.n);
-    ctx.trail([{ label: t("map"), icon: "map", href: "#/mapa" }, { label: nb, icon: nb === "global" ? "globe" : "book" }]);
+    trail();
   }
 
   async function openNotebook(nb, node) {
     st.nb = nb;
+    st.version = ctx.version || 0;
     const ticket = ++st.opening;
     if (st.graph) { st.graph.destroy(); st.graph = null; }
     closeDrawer();
@@ -109,54 +110,60 @@ export function mount(el, params, ctx) {
     drawBar();
   }
 
-  // --- the drawer: the note, read in place ------------------------------------------------
+  // --- the drawer: the note, read (and edited) in place: the same drawer as in Decisions ---------
   async function openNode(id) {
     st.node = id;
     const ticket = ++st.ticket;
-    drawer.hidden = false;
-    drawer.classList.add("open");
-    drawer.replaceChildren(h("div", { class: "sk-doc" }, [h("i"), h("i"), h("i")]));
     try {
       const node = await api.node(st.nb, id);
       if (ticket !== st.ticket) return;
+      st.nodeInfo = node;
       const kind = (node.type || "").toLowerCase();
-      const head = h("header", { class: "dr-head" }, [
+      const head = [
         h("p", { class: "dr-kind" }, [icon(CATEGORY_ICON[kind] || "note"), h("span", { text: [t("cat." + kind), node.status ? t("status." + node.status) : null, node.weight != null ? `${t("weight")} ${node.weight}` : null].filter(Boolean).join(" · ") })]),
-        iconButton(t("close"), "x", { class: "ib", on: { click: closeDrawer } }),
-      ]);
-      const title = h("h2", { class: "dr-title", text: node.statement || node.label });
-      const acts = h("div", { class: "dr-acts" }, [
-        node.source ? h("a", { class: "opt primary", href: readerHref(node.source, node.line), "data-open-file": "" }, [icon("book"), h("span", { text: t("openReader") })]) : null,
-        ...node.items.slice(0, 3).map((item) => h("a", { class: "opt prio-" + item.priority, href: decisionHref(item.id) },
-          [icon(item.priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") })])),
-      ]);
-      const agents = node.agents.length ? h("p", { class: "dr-agents" }, [icon("agent"), h("span", { text: node.agents.join(", ") })]) : null;
-      const excerpt = h("div", { class: "dr-note scroll" });
-      drawer.replaceChildren(head, title, agents, acts, excerpt);
-      if (!node.source) { excerpt.appendChild(h("p", { class: "muted", text: t("noSource") })); return; }
-      const note = await api.file(node.source);
-      if (ticket !== st.ticket) return;
-      excerpt.appendChild(h("p", { class: "dr-file" }, [icon("file"), h("span", { text: node.source + (node.line ? ` · ${t("line")} ${node.line}` : "") })]));
-      const body = h("div", { class: "dr-md" });
-      excerpt.appendChild(body);
-      const rendered = renderNote(body, note, {});
-      requestAnimationFrame(() => showLine(rendered, node.line, excerpt));
+        h("h2", { class: "dr-title", text: node.statement || node.label }),
+        node.agents.length ? h("p", { class: "dr-agents" }, [icon("agent"), h("span", { text: node.agents.join(", ") })]) : null,
+        node.items.length ? h("div", { class: "dr-acts" }, node.items.slice(0, 3).map((item) => h("a", { class: "opt prio-" + item.priority, href: decisionHref(item.id) },
+          [icon(item.priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") })]))) : null,
+      ];
+      drawer.open({ path: node.source || null, line: node.line, notebook: st.nb, title: node.label, head });
     } catch (err) {
-      if (ticket === st.ticket) drawer.replaceChildren(problem(err));
+      if (ticket === st.ticket) ctx.toast(err.message || String(err), { tone: "bad", icon: "alert" });
     }
   }
 
   function closeDrawer() {
     st.node = null;
+    st.nodeInfo = null;
     st.ticket++;
-    drawer.classList.remove("open");
-    drawer.hidden = true;
+    if (drawer.isOpen()) drawer.close();
+    trail();
+  }
+
+  // Map › notebook › subject › note: each step back closes the note
+  function trail() {
+    if (!st.nb) return;
+    const back = () => { closeDrawer(); if (st.graph) st.graph.setQuestion(st.asked || "all"); };
+    const steps = [{ label: t("map"), icon: "map", on: back }, { label: st.nb, icon: st.nb === "global" ? "globe" : "book", on: back }];
+    const n = st.node && st.nodeInfo;
+    if (n) {
+      if (n.sector) steps.push({ label: n.sector, icon: "folder", on: back });
+      const label = n.label || n.id;
+      steps.push({ label: label.length > 48 ? label.slice(0, 47) + "…" : label, icon: CATEGORY_ICON[(n.type || "").toLowerCase()] || "note" });
+    }
+    ctx.trail("mapa", steps);
   }
 
   start();
   return {
     update(p) { if (st.notebooks.length) route(p); },
-    leave() { return true; },
+    // back from another tab: the same notebook, question and note; read again if a decision changed the vault
+    show(p, changedQuery) {
+      if (!st.notebooks.length) return;
+      if (changedQuery && (p.n || p.nb)) route(p);
+      else if ((ctx.version || 0) !== st.version) openNotebook(st.nb, st.node);
+      else trail();
+    },
     unmount() {
       window.removeEventListener("lastro-theme", onTheme);
       if (st.graph) st.graph.destroy();

@@ -53,7 +53,7 @@ LABELS = {
         "not_conflict": "Not a conflict", "a_wins": "Option A wins", "b_wins": "Option B wins",
         "one_copy": "Keep just one", "reinforce": "Keep both", "mark_revoked": "Mark it revoked",
         "still_rule": "It is still a rule", "memory_wins": "Your newer words win", "law_holds": "The law still holds",
-        "dated_wins": "The dated one holds", "undated_wins": "The undated one holds", "write": "Write the right text",
+        "dated_wins": "The dated one holds", "undated_wins": "The undated one holds", "write": "Other: write it",
         "close": "Close it",
     },
     "pt": {
@@ -61,7 +61,7 @@ LABELS = {
         "not_conflict": "Não é conflito", "a_wins": "Opção A vence", "b_wins": "Opção B vence",
         "one_copy": "Fica uma só", "reinforce": "Manter as duas", "mark_revoked": "Marcar como revogada",
         "still_rule": "Ainda é regra", "memory_wins": "Sua fala nova vence", "law_holds": "A lei continua valendo",
-        "dated_wins": "A datada vale", "undated_wins": "A sem data vale", "write": "Escrever o texto certo",
+        "dated_wins": "A datada vale", "undated_wins": "A sem data vale", "write": "Outra: escrever",
         "close": "Fechar",
     },
 }
@@ -107,15 +107,25 @@ def allowed(item: dict[str, Any], effect: str) -> bool:
     return not (has_winner(item.get("title")) is False and effect in ("approve", "invert", "edit"))
 
 
-def options(item: dict[str, Any], record: dict[str, Any] | None, lang: str) -> list[dict[str, str]]:
+def options(item: dict[str, Any], record: dict[str, Any] | None, lang: str) -> list[dict[str, Any]]:
+    """The answers of a card, in order: the choices, then "Other: write it" (the text becomes the decision,
+    `decide --edit`) when the item takes a text. The answer that does what Lastro proposes is marked
+    `suggested` (none when Lastro proposes no winner)."""
     given = (record or {}).get("options")
+    chosen: list[dict[str, Any]] = []
     if given and is_valid({**record, "options": given}, "resolution"):
         chosen = [dict(o) for o in given if o["effect"] != "defer" and allowed(item, o["effect"])]
-        if chosen:
-            return chosen
-    words = LABELS[lang]
-    return [{"id": oid, "label": words[key], "effect": effect}
-            for oid, effect, key in DEFAULTS[shape(item)] if allowed(item, effect)]
+    if not chosen:
+        words = LABELS[lang]
+        chosen = [{"id": oid, "label": words[key], "effect": effect}
+                  for oid, effect, key in DEFAULTS[shape(item)] if allowed(item, effect)]
+    chosen.sort(key=lambda o: o["effect"] == "edit")  # writing your own is always the last alternative
+    if shape(item) != "no_winner":
+        for option in chosen:
+            if option["effect"] == "approve":
+                option["suggested"] = True
+                break
+    return chosen
 
 
 def _file(side: dict[str, Any] | None) -> str:

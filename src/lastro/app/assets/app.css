@@ -107,11 +107,17 @@ a { color: inherit; }
 .crumb { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 4px 6px; border-radius: var(--lt-radius-s); min-width: 0; }
 .crumb span { overflow: hidden; text-overflow: ellipsis; }
 .crumb .ic { width: 15px; height: 15px; }
-a.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
+.crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.crumbs > li { display: flex; align-items: center; min-width: 0; }
+button.crumb { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
 .crumb.now { color: var(--lt-text); font-weight: 600; }
 
-.view { position: relative; min-height: 0; overflow: hidden; }
-.screen { height: 100%; min-height: 0; }
+.view { grid-row: 3; position: relative; min-height: 0; overflow: hidden; }
+.trail { grid-row: 2; }
+.screen { position: absolute; inset: 0; min-height: 0; }
+/* a screen kept while another tab is in front: out of sight and out of reach, still as it was left */
+.screen[data-hidden] { visibility: hidden; pointer-events: none; }
 .screen-in { animation: screen-in 280ms var(--lt-ease) both; }
 @keyframes screen-in { from { opacity: 0; transform: translateY(6px); } }
 
@@ -190,8 +196,10 @@ a.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
   overflow: hidden;
   font-weight: 600;
 }
-.toast > .ic { color: var(--lt-ok); }
-.toast-bad > .ic { color: var(--lt-danger); }
+.toast { border-left: 3px solid var(--lt-accent); }
+.toast > .ic { width: 28px; height: 28px; padding: 6px; border-radius: 14px; background: var(--lt-ok-soft); color: var(--lt-ok); }
+.toast-bad { border-left-color: var(--lt-danger); }
+.toast-bad > .ic { background: var(--lt-danger-soft); color: var(--lt-danger); }
 .toast-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 0; }
 .toast-act {
   display: inline-flex; align-items: center; gap: 6px;
@@ -232,7 +240,7 @@ a.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
 /* --- small screens: the tabs go to the bottom, where the thumb is --------------------- */
 @media (max-width: 760px) {
   .shell { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .shell::after { content: ""; height: calc(60px + env(safe-area-inset-bottom)); }
+  .shell::after { content: ""; grid-row: 4; height: calc(60px + env(safe-area-inset-bottom)); }
   .app-top { height: 52px; gap: 10px; padding: 0 8px 0 14px; }
   .brand-tag { display: none; }
   .tabs {
@@ -251,7 +259,8 @@ a.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
   .tab .ic { width: 22px; height: 22px; }
   .tab .badge { position: absolute; top: 6px; left: calc(50% + 6px); }
   .trail { padding: 0 10px; min-height: 34px; }
-  .trail > :not(:nth-last-child(-n+3)) { display: none; }
+  .crumbs > li:not(:nth-last-child(-n+2)) { display: none; }
+  .crumbs > li:nth-last-child(2) .sep { display: none; }
   .crumb { flex: none; max-width: 40vw; }
   .crumb:last-child { flex: 1 1 auto; max-width: none; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }

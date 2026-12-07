@@ -60,16 +60,15 @@ async function main() {
   out.oneName = await ev(`[...document.querySelectorAll('.lt-graph .brand')].every((b) => b.hidden)`);
   await sleep(900);
   await ev(`document.querySelector('.screen').lastroGraph().focus(${JSON.stringify(nodeId)})`);
-  out.drawer = await until(`(() => { const d = document.querySelector('.mp-drawer'); return d && !d.hidden && !!d.querySelector('[data-open-file]'); })()`);
+  out.drawer = await until(`(() => { const d = document.querySelector('.mp .note-drawer'); return d && !d.hidden && !!d.querySelector('[data-open-reader]'); })()`);
   out.title = await ev(`(document.querySelector('.dr-title') || {}).textContent || null`);
   out.graphPanelOpen = await ev(`[...document.querySelectorAll('.lt-graph .panel')].some((p) => p.hasAttribute('data-open'))`);
-  out.openHref = await ev(`(document.querySelector('[data-open-file]') || {}).getAttribute ? document.querySelector('[data-open-file]').getAttribute('href') : null`);
-  await ev(`document.querySelector('[data-open-file]').click()`);
+  out.openHref = await ev(`(document.querySelector('.mp .note-drawer [data-open-reader]') || {}).getAttribute ? document.querySelector('.mp .note-drawer [data-open-reader]').getAttribute('href') : null`);
+  await ev(`document.querySelector('.mp .note-drawer [data-open-reader]').click()`);
   out.reader = await until(`location.hash.startsWith('#/leitor') && !!document.querySelector('.rd-page .is-target')`);
   out.hash = await ev(`decodeURIComponent(location.hash)`);
   out.targetLine = await ev(`(() => { const t = document.querySelector('.rd-page .is-target'); return t ? [+t.getAttribute('data-line'), +t.getAttribute('data-end')] : null; })()`);
   out.targetText = await ev(`(document.querySelector('.rd-page .is-target') || {}).textContent || null`);
-  out.graphCssGone = await ev(`!document.querySelector('link[data-graph-css]')`);
   console.log(JSON.stringify(out));
   ws.close();
 }
