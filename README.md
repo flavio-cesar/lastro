@@ -79,10 +79,10 @@ A flat file can hold the same sentences. It cannot say which copy is stale, whic
 
 | Query | The question | Hops | On the invented notebook |
 |---|---|---|---|
-| `boot-chain` | What does each agent read when it starts, in what order, at what cost? | Agent → Source, ordered | Claude Code: 4 files at start and 11 more for a task. Codex: 3 and 5. Antigravity: its own instruction file, 26 tokens, and nothing else |
-| `visibility-gap` | Which claims in force does one agent read and another never see? | claim → Source ← Agent | 41 claims; 39 of them never reach Antigravity |
+| `boot-chain` | What does each agent read when it starts, in what order, at what cost? | Agent → Source, ordered | Claude Code: 4 files at start and 11 more for a task. Codex: 3 and 5. Antigravity: its own instruction file (26 tokens) and, for a task, the same 5 as Codex, through the skill they share |
+| `visibility-gap` | Which claims in force does one agent read and another never see? | claim → Source ← Agent | 19 claims; 17 never reach Antigravity, and 4 of those only Claude Code reads (its memory and `CLAUDE.md`) |
 | `superseded-still-cited` | Which replaced or revoked claim is still stated in a file agents read every day? | claim → Source, plus SUPERSEDES | 6 lines, the files read at every start first |
-| `conflicts-by-precedence` | Which conflicts are open, who wins, by which rule? | Resolution → claims → SUPERSEDES | 12 open items, the 3 blocking ones first |
+| `conflicts-by-precedence` | Which conflicts are open, who wins, by which rule? | Resolution → claims → SUPERSEDES | 13 open items, the 3 blocking ones first |
 | `timeline` | What happened to this claim: who replaced it, where it is still copied, what the queue says? | variable length, both ways | the laptop deploy rule: replaced on 2026-11-20, still at line 10 of the guide, one open item |
 
 Eight more answer the rest: `in-force` (by weight, with the reason), `stale-copies`, `unreached` (a rule in force that sits in a file no agent opens), `coverage` (files without a card and memory notes without a home: it must return nothing), `decision-queue`, `brief`, `heavy-vs-daily` and `research-for`.
@@ -142,7 +142,7 @@ python3 -m venv .venv
 .venv/bin/python -m lastro bench --outputs examples/notebook-demo/recorded/outputs
 ```
 
-1. **`demo-v2`** runs the whole flow on a temporary copy of the invented notebook, with recorded answers in place of a model. It takes about 3.5 seconds and prints 30 numbered checks, each with what it proves: the agent that never sees the notebook, the files nobody reaches, the invented quote the checker throws away, the queue with the replaced deploy rule and the revoked rule as blocking, and the answers of the queries above. `--keep` keeps the vaults and every step's files, and `--lang pt` writes the queue and the page in Portuguese.
+1. **`demo-v2`** runs the whole flow on a temporary copy of the invented notebook, with recorded answers in place of a model. It takes about 3.5 seconds and prints 30 numbered checks, each with what it proves: the rules only Claude Code ever reads (its memory and `CLAUDE.md`), the files nobody reaches, the invented quote the checker throws away, the queue with the replaced deploy rule and the revoked rule as blocking, and the answers of the queries above. `--keep` keeps the vaults and every step's files, and `--lang pt` writes the queue, the reasons behind each weight and the page in Portuguese.
 2. **Open the graph page.** The demo ends with the path of an `index.html`. Open it in a browser. Laws sit in the centre and research at the edge; colour is the kind of note, size is the weight, an outline means always read, a red line means two notes disagree, a dashed one means replaced, and the yellow diamonds wait for a decision. Click a node for its quote, file, line, weight and history, or open the queue.
 3. **`bench`** measures a reader against the frozen gold of the invented notebook: 80 claims and 18 labelled pairs, locked by sha256. On the recorded answers it reports coverage 77 of 80, 1 invented quote in 79, and passes the floor. To measure your own model, give it the packs in `examples/notebook-demo/packs/` and point `--outputs` at what it wrote ([how](examples/notebook-demo/README.md#the-bench)).
 
@@ -192,7 +192,7 @@ A real corpus never goes in the repository. The measurements below were taken on
 
 Taken from 6 to 7 December 2026 on the author's notes, with private names replaced by neutral labels. [docs/v2-measurements.md](docs/v2-measurements.md) has the method, every table and what the numbers do not show.
 
-**Reading chains.** A fresh reader process starts with 4,796 tokens in Claude Code, 17,718 in Codex (31,167 before its extra features are turned off) and 18,607 in Antigravity. The inventory of 4,197 files takes 13 to 16 seconds. Claude Code reads 10.7 thousand tokens at every start and 324 thousand when called for a notebook; Codex 5.5 thousand and 244 thousand; Antigravity 162 tokens and nothing else.
+**Reading chains.** A fresh reader process starts with 4,796 tokens in Claude Code, 17,718 in Codex (31,167 before its extra features are turned off) and 18,607 in Antigravity. The inventory of 4,197 files takes 13 to 16 seconds. Claude Code reads 10.7 thousand tokens at every start and 324 thousand when called for a notebook; Codex 5.5 thousand and 244 thousand. Antigravity starts with its 162-token instruction file and, when called, reaches the notebooks through the installed skills, as Codex does (that count was not taken again after the inventory learned its skill folders). What it never reaches is Claude Code's memory.
 
 **Readers.** Two pilots on the same files, scored against a gold written in two passes by two model families and checked word for word by script. Coverage is the share of the gold's claims a reader found; an invented quote is one the checker threw away.
 
@@ -200,7 +200,7 @@ Taken from 6 to 7 December 2026 on the author's notes, with private names replac
 |---|---|---|---|---|---|
 | Claude Haiku 5.5 | 105k tokens | 41% | 2.0% | not scored | about US$0.90 at API prices |
 | Gemini 4 Hydrogen, low | 105k | 23% | 4.2% | not scored | 2% of the 5-hour window, 1% of the week |
-| GPT-6 Luna | 105k | 14% | 9.3% | not scored | 1% of the 5-hour window |
+| GPT-6 Luna | 105k | 14% | 5.6% | not scored | 1% of the 5-hour window |
 | Claude Haiku 5.5 | 49k | **80%** (98% counting joined items) | 3.2% | 87% | about US$0.85 at API prices |
 | Claude Sonnet 5.5 | 49k | 74% (86%) | 1.6% | 94% | about US$2.30 at API prices |
 | Gemini 4 Hydrogen, medium | 49k | 53% (86%) | 0.4% | 94% | 3% of the 5-hour window, 1% of the week |
@@ -212,8 +212,8 @@ The runs used the subscriptions; the dollar figures are what the same tokens wou
 - With 105 thousand tokens in one pack, the best reader found 41% of the claims. Halving the pack and adding one line to the instructions ("each list item is a claim") took it to 80%.
 - The first reader wrote everything to one output file, so each batch rewrote the whole file, and one reply hit the model's 128 thousand-token output limit after six files. Readers now write one new file per batch of five source files.
 - Of the first ten quotes the checker refused, nine only lacked the bold or backtick marks of the source. The checker now tries a second comparison without Markdown marks on both sides, reports the strict rate next to it, and still refuses a changed word, accent, capital or missing word.
-- On the first real load, the queue found 1 of the 3 conflicts the owner already knew about. Two pairs never reached the judge (same meaning, different words; a revoked rule whose "✅ Rule" seal stayed on the line), and readings of one line by different platforms became separate claims. Five fixes later: 289 claims instead of 380, 58 pairs instead of 129, a queue of 37 items (1 blocking, 4 important, 32 can wait), and all 3 known conflicts in it.
-- Two readers do not pass: GPT-6 Luna and Gemini 4 Hydrogen low miss too much to extract claims, and Luna's invented quotes (9.3%) are far above the 2% floor. The recommendation keeps them to file cards (type, date, summary, whether the file holds a decision), and a file whose card says it holds a decision goes back to a stronger reader.
+- On the first real load, the queue found 1 of the 3 conflicts the owner already knew about. Two pairs never reached the judge (same meaning, different words; a revoked rule whose "✅ Rule" seal stayed on the line), and readings of one line by different platforms became separate claims. Five fixes later: 289 claims instead of 380, 58 pairs instead of 129, a queue of 37 items (1 blocking, 4 important, 32 can wait), and the 3 known conflicts in it, each with the right precedence rule. Not every copy of them, though: the pilot read 27 files, and older copies of one of the three, in other files and in the installed copies of the skills, were never read, so the queue cannot show them yet.
+- Two readers do not pass: GPT-6 Luna and Gemini 4 Hydrogen low miss too much to extract claims, and Luna's invented quotes (5.6%, 3 of 54) are well above the 2% floor. The recommendation keeps them to file cards (type, date, summary, whether the file holds a decision), and a file whose card says it holds a decision goes back to a stronger reader.
 
 **The graph.** One real load of the pilot's claims: five vaults in 14.6 seconds. A synthetic test of 3,000 claims loads in 23 seconds and the vault opens in 1.5 seconds. On the page, the real notebook of 519 nodes draws its first frame in 1.4 seconds. A synthetic graph of 10,000 nodes and 30,000 relationships draws in 0.3 seconds (median of three, headless Chrome), with 5.6 MB of data; in a visible tab the opening ends at 1.6 seconds, the slowest frame takes 21 ms and the tab holds 113 MB. The invented notebook (114 nodes) draws in 0.16 seconds.
 

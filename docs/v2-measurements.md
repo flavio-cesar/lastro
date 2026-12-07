@@ -30,7 +30,7 @@ What each agent reads, from its own instruction file and the chains it follows:
 |---|---|---|
 | Claude Code | 10.7 thousand tokens | 324 thousand: the memory index, the orchestrator skills and the "read in this order" lists |
 | Codex | 5.5 thousand | 244 thousand |
-| Antigravity | 162 tokens: its global instruction file | nothing: no notebook is reachable from it |
+| Antigravity | 162 tokens: its global instruction file | the notebooks, through the installed skills, as Codex does (not counted again after the inventory learned its skill folders); never Claude Code's memory |
 
 The memory index Claude Code loads is cut by the agent at 200 lines or 25,000 bytes. It held 159 lines and 17,186 bytes, and 212 of the 362 notes of that memory were not listed in it.
 
@@ -72,7 +72,7 @@ The gold has not been reviewed by its owner yet. With about 170 claims, a covera
 |---|---|---|---|
 | Claude Haiku 5.5 | 41% | 2.0% (3.3% under the strict rule) | 28 calls, 10.7 min, context peak 353 thousand with no compaction; 5.05 million input tokens summed over the calls (4.70 million read from cache) and 175 thousand output: about US$0.90 at list prices |
 | Gemini 4 Hydrogen, low | 23% | 4.2%, all real inventions (pieces of separate lines glued together) | 2.2 min; 750 thousand input (630 thousand from cache), 22.6 thousand output; 5-hour window 0 → 2%, week 0 → 1% |
-| GPT-6 Luna | 14% | 9.3% | 5-hour window +1%, week +0% |
+| GPT-6 Luna | 14% | 5.6% (3 of 54; first counted as 9.3% because the checker refused a quote that had dropped a bold and kept a backtick, a checker defect since fixed) | 5-hour window +1%, week +0% |
 
 **Second pilot**: packs of 49 thousand tokens, and one more line in the instructions: "each list item is a claim".
 
@@ -108,7 +108,9 @@ Projected cost of the full reading under that split: about 18 Haiku packs for T1
 | Candidate pairs | 129 | 58 |
 | Pairs the cheap judge answered | 125 of 129 (41 went up to the medium one) | 24 new pairs in one call |
 | Queue | noisy (copies and repeated readings) | 37 items: 1 blocking, 4 important, 32 can wait |
-| Known conflicts in the queue | 1 of 3 | 3 of 3 |
+| Known conflicts in the queue | 1 of 3 | 3 of 3, each with the right precedence rule |
+
+The three are in the queue, but not every copy of them: the pilot read 27 files, and older copies of one of the three, in other files and in the installed copies of the skills, were never read, so the queue cannot show them until the full reading runs.
 
 - **Relate surprises.** relate-db 1.4.0 does not accept YAML anchors in the ontology. It checks property types but not the ends of a relationship, nor whether the type was declared, so Lastro checks every link before writing. Properties on relationships came back the same after a close and a reopen. A Markdown file left inside the vault folder is read as a node.
 
@@ -172,7 +174,7 @@ The gold of the invented notebook has 80 claims (58 in T1, 22 in T2) and 18 labe
 
 - **The full reading had not run.** The reader numbers come from two pilots on the same files, one run per model. How much a model varies between runs, and how the readers do on agendas and research, is not measured yet.
 - **The gold is two models' reading, not the owner's.** Until he reviews the pairs where the passes differ, coverage is measured against an unreviewed reference.
-- **Three known conflicts is a small test.** Finding 3 of 3 says the five fixes work on the cases that prompted them, not that the queue finds every conflict.
+- **Three known conflicts is a small test.** Finding 3 of 3 says the five fixes work on the cases that prompted them, not that the queue finds every conflict, nor every copy of these three: copies in files the pilot did not read are not in the queue.
 - **Costs are list-price equivalents and plan percentages.** The runs used subscriptions. Claude Code keeps no local record of the share of its plan used, so its cost is given in dollars at list prices.
 - **The memory was routed, not loaded.** The three counts close on the frozen copy and the ledger. Loading the routed notes into the vaults, and asking the agents questions with the memory folder out of the way, had not been done.
 - **One person's notes on one machine.** The patterns are common in agent setups, but these counts describe one corpus.

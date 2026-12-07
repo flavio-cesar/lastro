@@ -54,7 +54,7 @@ LOOK_ALIKES = {
     frozenset({("global/shared-rules/lessons.md", 5), ("studio/guide/working-with-agents.md", 12)}): "pnpm everywhere, npm in harvest-board",
 }
 UNREAD_RULE = "never store volunteers' phone numbers"
-GEMINI_CLAIMS = 2  # the two rules of Antigravity's GEMINI.md: all it ever reads
+GEMINI_CLAIMS = 2  # the two rules of Antigravity's GEMINI.md: the only claims of the gap it reads
 
 
 class DemoFailure(AssertionError):
@@ -215,10 +215,15 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
     expect("global/AGENTS.md" in reach["codex"] and "studio/constitution.md" in reach["codex"]
            and not any(p.startswith("claude-memory/") for p in reach["codex"]),
            "Codex reads AGENTS.md and reaches the studio notebook through its own skill, but not Claude's memory")
-    studio_seen = {agent: sum(1 for p in paths if p.startswith("studio/")) for agent, paths in reach.items()}
-    expect(reach["antigravity"] == {"global/@extra/home/ana/.gemini/GEMINI.md"} and studio_seen["antigravity"] == 0,
-           f"visibility gap: Antigravity reads only its GEMINI.md and none of the {STUDIO_FILES} files of the studio "
-           f"notebook (Claude Code reaches {studio_seen['claude']}, Codex {studio_seen['codex']})")
+    def seen(agent: str, prefix: str) -> int:
+        return sum(1 for p in reach[agent] if p.startswith(prefix))
+
+    expect(seen("antigravity", "studio/") == seen("codex", "studio/") > 0 and seen("antigravity", "claude-memory/") == 0
+           and seen("claude", "claude-memory/") > 0
+           and not reach["antigravity"] & {"global/CLAUDE.md", "global/shared-rules/lessons.md", "global/shared-rules/known-bugs.md"},
+           f"visibility gap: Antigravity reaches the studio notebook through the skill it shares with Codex "
+           f"({seen('antigravity', 'studio/')} files, like the others), but never Claude's memory (Claude Code reads "
+           f"{seen('claude', 'claude-memory/')} of its files), CLAUDE.md, or the shared rules only CLAUDE.md and AGENTS.md point to")
 
     # 3 -------------------------------------------------------------------------------
     say("\n3. Files no agent reaches")
@@ -413,12 +418,18 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
            and sum(1 for r in conflicts if r["priority"] == "blocking") == queue_summary["by_priority"]["blocking"],
            "the open conflicts come out with who wins and by which rule, the blocking ones first")
     gap = ask("visibility-gap")
+    places = mention_paths(studio)
     no_antigravity = [r for r in gap if "antigravity" in r["not_read_by"]]
-    antigravity_reads = [r for r in gap if "antigravity" in r["read_by"]]
+    only_memory = [r for r in no_antigravity if places.get(r["claim"]) and all(p.startswith("claude-memory/") for p in places[r["claim"]])]
+    only_claude_md = [r for r in no_antigravity if places.get(r["claim"]) == {"global/CLAUDE.md"}]
     say(f"   visibility-gap: {len(gap)} claims in force some agent reads and another does not")
-    expect(len(no_antigravity) >= len(gap) - GEMINI_CLAIMS and len(antigravity_reads) == GEMINI_CLAIMS,
-           f"{len(no_antigravity)} claims in force never reach Antigravity: the only {len(antigravity_reads)} it reads are "
-           "the two lines of its own GEMINI.md (the gap of step 2, now rule by rule)")
+    expect(only_memory and only_claude_md and all(r["read_by"] == ["claude-code"] for r in only_memory + only_claude_md)
+           and not any(p.startswith("studio/") for r in no_antigravity for p in places.get(r["claim"], ()))
+           and sum(1 for r in gap if "antigravity" in r["read_by"]) == GEMINI_CLAIMS,
+           f"{len(no_antigravity)} claims in force never reach Antigravity: {len(only_memory)} kept only in Claude's memory "
+           f"and {len(only_claude_md)} only in CLAUDE.md (Claude Code alone reads those), the other "
+           f"{len(no_antigravity) - len(only_memory) - len(only_claude_md)} in the shared rules or AGENTS.md. "
+           "Every claim of the studio notebook reaches all three agents")
     unread = [r for r in ask("unreached") if r["kind"] != "source"]
     texts = [views_text(studio, r["name"]) for r in unread]
     say("   unreached claims: " + "; ".join(_short(text, 60) for text in texts))
@@ -437,6 +448,17 @@ def _walk(source: Path, workdir: Path, page: Path, lang: str, checks: Checks, sa
            and len(written) >= 4,
            "the page is written: a small folder that opens from disk with no server and no network")
     say(f"   Open it in a browser: {(page / 'index.html').resolve()}")
+
+
+def mention_paths(vault: Path) -> dict[str, set[str]]:
+    """Every claim node of a vault and the files that mention it."""
+    from lastro.graphload.vault import open_read
+
+    found: dict[str, set[str]] = {}
+    with open_read(vault) as session:
+        for row in session.read("MATCH (c)-[:MENTIONED_IN]->(s:Source) RETURN c.name AS claim, s.path AS path"):
+            found.setdefault(row["claim"], set()).add(row["path"])
+    return found
 
 
 def views_text(vault: Path, name: str) -> str:
