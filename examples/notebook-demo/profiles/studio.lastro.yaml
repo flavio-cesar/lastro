@@ -1,0 +1,22 @@
+{
+  "lastro_profile": 1,
+  "notebook": "studio",
+  "title": "Ana's freelance studio: harvest-board and kiln-site",
+  "root": "../work/studio",
+  "language": "en",
+  "extra": [
+    {"path": "../work/.claude/skills/studio-orchestrator/SKILL.md", "layer": "law"},
+    {"path": "../work/.agents/skills/studio-orchestrator/SKILL.md", "layer": "law"}
+  ],
+  "layers": {
+    "law": ["00-index.md", "constitution.md", "guide/**"],
+    "state": ["focus-and-pending.md"],
+    "log": ["agenda/**"],
+    "plan": ["planning/**"],
+    "research": ["research/**"]
+  },
+  "read_order": ["00-index.md", "constitution.md", "focus-and-pending.md", "guide/working-with-agents.md"],
+  "exclude": ["secrets/**"],
+  "decision_marks": ["Decision", "REVOKED", "REMOVED", "✅ Rule", "Ana:"],
+  "date_formats": ["YYYY-MM-DD"]
+}

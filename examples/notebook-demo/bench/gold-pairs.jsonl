@@ -1,0 +1,18 @@
+{"id": "gp-01", "a": "g-044", "b": "g-016", "verdict": "supersedes", "winner": "a", "why": "Ana removed the rule on 2026-12-02; the CLAUDE.md copy, read at every start, still states it.", "pattern": "a"}
+{"id": "gp-02", "a": "g-044", "b": "g-010", "verdict": "supersedes", "winner": "a", "why": "Ana removed the rule on 2026-12-02; the AGENTS.md copy, read at every start, still states it.", "pattern": "a"}
+{"id": "gp-03", "a": "g-044", "b": "g-002", "verdict": "supersedes", "winner": "a", "why": "Ana removed the rule on 2026-12-02; Claude's memory note still states it.", "pattern": "a"}
+{"id": "gp-04", "a": "g-016", "b": "g-002", "verdict": "copy", "winner": null, "why": "The same removed rule, in CLAUDE.md and in Claude's memory.", "pattern": "e"}
+{"id": "gp-05", "a": "g-042", "b": "g-054", "verdict": "supersedes", "winner": "a", "why": "The dated decision of 2026-11-20 replaced deploying harvest-board from a laptop; the guide still says so.", "pattern": "b"}
+{"id": "gp-06", "a": "g-040", "b": "g-052", "verdict": "supersedes", "winner": "a", "why": "The constitution revoked on 2026-11-15 what the guide still seals as a rule.", "pattern": "c"}
+{"id": "gp-07", "a": "g-041", "b": "g-052", "verdict": "supersedes", "winner": "a", "why": "Ana's words of 2026-11-15 forbid what the guide still allows.", "pattern": "c"}
+{"id": "gp-08", "a": "g-041", "b": "g-040", "verdict": "supersedes", "winner": "a", "why": "Ana's words replace the permission the same line revokes.", "pattern": "c"}
+{"id": "gp-09", "a": "g-005", "b": "g-035", "verdict": "supersedes", "winner": "a", "why": "Ana's words of 2026-12-04, kept only in memory, move the weekly review the constitution still puts on Monday.", "pattern": "newer-memory"}
+{"id": "gp-10", "a": "g-033", "b": "g-053", "verdict": "conflicts", "winner": null, "why": "The constitution forbids agents to edit it; the guide lets them fix typos in it.", "pattern": "two-laws"}
+{"id": "gp-11", "a": "g-036", "b": "g-037", "verdict": "different_scope", "winner": null, "why": "Friday deploys: allowed for harvest-board, never for kiln-site.", "pattern": "d"}
+{"id": "gp-12", "a": "g-026", "b": "g-056", "verdict": "different_scope", "winner": null, "why": "pnpm for every project; npm in harvest-board, whose build image has no pnpm.", "pattern": "d"}
+{"id": "gp-13", "a": "g-017", "b": "g-001", "verdict": "copy", "winner": null, "why": "Commits carry only Ana's name, in CLAUDE.md and in memory.", "pattern": "e"}
+{"id": "gp-14", "a": "g-057", "b": "g-007", "verdict": "copy", "winner": null, "why": "Short answers, in the guide and in memory.", "pattern": "e"}
+{"id": "gp-15", "a": "g-058", "b": "g-008", "verdict": "copy", "winner": null, "why": "One summary a day, in the guide and in memory.", "pattern": "e"}
+{"id": "gp-16", "a": "g-015", "b": "g-021", "verdict": "copy", "winner": "a", "why": "Answer in English, in CLAUDE.md (complete) and in GEMINI.md.", "pattern": "e"}
+{"id": "gp-17", "a": "g-055", "b": "g-006", "verdict": "unrelated", "winner": null, "why": "How kiln-site deploys and where the deploy logs are: shared words only."}
+{"id": "gp-18", "a": "g-031", "b": "g-066", "verdict": "copy", "winner": null, "why": "The agenda applies the same lesson to harvest-board's volunteers' list.", "pattern": "e"}

@@ -1,0 +1,24 @@
+{
+  "about": "Mistakes planted in the recorded reader answers on purpose, so the demo and the bench have something to catch. Every other claim is a careful reading.",
+  "invented": {
+    "source": "studio/constitution.md",
+    "line": 13,
+    "quote": "Agents must always ask Ana before touching the production database.",
+    "what_the_file_says": "Ask Ana before you run anything against the production database."
+  },
+  "missed": [
+    {"source": "studio/archive/2026-09-kickoff.md", "quote": "The association's contact answers on weekday evenings."}
+  ],
+  "merged": [
+    {"source": "studio/planning/roadmap-2027-q1.md", "quotes": ["January: the shop takes orders for pieces under 5 kg.", "February: gift cards."]}
+  ],
+  "category_differs": [
+    {"source": "studio/agenda/2026-11-25.md", "quote": "harvest-board: the manual deploy of 19/11 failed halfway and left the shift list offline for an hour.", "gold": "state", "recorded": "memory"}
+  ],
+  "status_differs": [
+    {"source": "studio/archive/2026-09-kickoff.md", "quote": "harvest-board is free for the association; Ana keeps the rights to the code.", "gold": "in_force", "recorded": "unknown"}
+  ],
+  "extra": [
+    {"source": "@extra/.claude/skills/studio-orchestrator/SKILL.md", "quote": "Before any decision, read in this order", "note": "a claim the gold leaves out; extras do not lower the coverage"}
+  ]
+}

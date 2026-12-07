@@ -1,0 +1,69 @@
+{
+ "id": "T3-claude-01",
+ "platform": "claude",
+ "layer": "T3",
+ "retry": false,
+ "sources": [
+  "s-b78f11c4e8a1",
+  "s-5f604fc722c2",
+  "s-488865967b52",
+  "s-9aa831bb0172"
+ ],
+ "parts": {},
+ "cross_check": [],
+ "model": "claude-haiku-5-5",
+ "content_tokens": 707,
+ "base_tokens": 4796,
+ "header_tokens": 1686,
+ "output_reserve": 40000,
+ "pack_tokens": 2393,
+ "total_tokens": 47189,
+ "limit": 600000,
+ "chunk": 380000,
+ "files": [
+  {
+   "source": "s-b78f11c4e8a1",
+   "notebook": "studio",
+   "relpath": "research/2026-11-12-static-site-hosts.md",
+   "date": "2026-11-12",
+   "lines": [
+    1,
+    11
+   ],
+   "tokens": 195
+  },
+  {
+   "source": "s-5f604fc722c2",
+   "notebook": "studio",
+   "relpath": "research/2026-11-20-shift-scheduling-ideas.md",
+   "date": "2026-11-20",
+   "lines": [
+    1,
+    6
+   ],
+   "tokens": 143
+  },
+  {
+   "source": "s-488865967b52",
+   "notebook": "studio",
+   "relpath": "research/2026-11-28-agent-context-budget.md",
+   "date": "2026-11-28",
+   "lines": [
+    1,
+    12
+   ],
+   "tokens": 217
+  },
+  {
+   "source": "s-9aa831bb0172",
+   "notebook": "studio",
+   "relpath": "research/2026-12-01-invoice-tools.md",
+   "date": "2026-12-01",
+   "lines": [
+    1,
+    7
+   ],
+   "tokens": 148
+  }
+ ]
+}

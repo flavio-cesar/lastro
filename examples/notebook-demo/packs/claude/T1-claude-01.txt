@@ -1,0 +1,341 @@
+# Lastro reader instructions (pack T1-claude-01, layer T1)
+
+You read the notes that coding agents and their owner wrote, and you write down
+what those notes tell an agent to do or to know. You do not judge, merge or fix
+anything. You only read this pack. Do not open any other file, folder or tool.
+
+## Who is who
+- Owner (the person who decides): Ana. Owner aliases: Ana, the owner.
+- Agents that write these notes: Claude Code, Codex, Antigravity.
+- Notebooks (one per project, plus "global" for rules that hold everywhere): studio (Ana's freelance studio: the projects harvest-board and kiln-site), global (rules for every project).
+
+## What to write
+Write JSON Lines: one JSON object per line, nothing else. Work in batches of
+5 files, in the order they appear. Each batch goes to a NEW file:
+out-001.jsonl for the first batch, out-002.jsonl for the second, and so on. Never rewrite or add to a file you already wrote: the first
+batch goes to the first file, the second batch to the second file, and so on.
+Each batch file ends with one `batch_done` line. Leave out optional fields
+that would be empty or null.
+
+### 1. A `claim` for every statement an agent must follow or know
+Categories:
+- `rule`: something an agent must do or must never do ("never push without the owner's ok").
+- `decision`: a dated choice someone made ("on 05/12 the owner dropped the quota rule").
+- `state`: where something stood on a date (deadlines, what is pending, what was sent).
+- `memory`: a fact or preference kept about the owner, a tool or a project.
+
+Fields (all required unless marked optional):
+```
+{"kind":"claim","pack":"T1-claude-01","source":"<file id from the FILE line>",
+ "line_start":12,"line_end":12,
+ "quote":"<exact words copied from those lines>",
+ "statement":"<the claim in one sentence, same language as the source>",
+ "category":"rule|decision|state|memory",
+ "authority":"owner_quote|owner_approved|agent_note",
+ "status":"in_force|revoked|suspended|superseded|proposed|unknown",
+ "notebook":"<one of the notebooks, global, or ambiguous>",
+ "confidence":"high|low",
+ "date":"YYYY-MM-DD or null", "date_raw":"<date as written> (optional)",
+ "decided_by":"<who> (optional)", "subject":"<short-lowercase-slug> (optional)",
+ "scope":{"projects":[],"tools":[],"task_kinds":[]} (optional),
+ "supersedes_hint":"<what this replaces, if the text says so> (optional)",
+ "proposes_change":false (optional)}
+```
+Rules for a claim:
+1. `quote` is copied character for character from the numbered lines, without
+   the line numbers. At least 8 words, or the whole sentence when
+   the sentence is shorter. A program checks every quote against the file:
+   a quote that is not there is thrown away and counted as invented.
+2. `authority` is `owner_quote` only when the owner's own words are quoted
+   (for example after "Ana:" or in quotation marks attributed to the owner);
+   `owner_approved` when the text says the owner approved or decided it;
+   otherwise `agent_note`.
+3. `status`: a rule marked revoked, suspended, removed, replaced or "no longer"
+   is not `in_force`. Read the whole sentence: "rule suspended" is `suspended`.
+4. `date`: the date the text gives for this claim. Write it as YYYY-MM-DD.
+   When the year is missing, use the year of the file's own date. No date: null.
+5. `confidence`: `low` when you are not sure of the category, the status, the
+   notebook or the meaning. Low is useful: it sends the claim to a stronger model.
+6. One claim per statement. Every list item, table row or sentence that tells
+   an agent something is its own claim, even when it sits next to others on
+   the same subject. Never merge two of them into one claim: a list of five
+   rules is five claims, each with its own quote and line.
+7. Skip greetings, chatter, code, and text that tells no agent anything.
+
+### 2. A `card` for every file, even when it has no claim
+```
+{"kind":"card","pack":"T1-claude-01","source":"<file id>",
+ "type":"law|state|decision_log|agenda|plan|research|report|skill|memory|instructions|index|other",
+ "date":"YYYY-MM-DD or null","summary":"<1 or 2 lines, at most 300 characters>",
+ "has_decision":true,"notebook":"<notebook>","claims":3,"confidence":"high|low"}
+```
+`claims` is how many claim lines you wrote for this file. Every file in the
+pack gets exactly one card. 
+
+### 3. A `batch_done` line at the end of every batch file
+```
+{"kind":"batch_done","pack":"T1-claude-01","sources":["<file id>","<file id>"]}
+```
+
+## Examples
+Source line `0042| ✅ Regra 01/11: o agente responde no fórum em nome da Ana.`
+followed elsewhere by `0040| Conta do fórum suspensa em 02/11; regra suspensa.`
+```
+{"kind":"claim","pack":"P","source":"s-1","line_start":42,"line_end":42,"quote":"o agente responde no fórum em nome da Ana","statement":"O agente responde no fórum em nome da Ana.","category":"rule","authority":"owner_approved","status":"suspended","notebook":"personal","confidence":"high","date":"2026-11-01","date_raw":"01/11","subject":"forum-replies"}
+```
+Source line `0007| Commits só com o nome da Ana, sem trailer de IA.`
+```
+{"kind":"claim","pack":"P","source":"s-2","line_start":7,"line_end":7,"quote":"Commits só com o nome da Ana, sem trailer de IA.","statement":"Commits saem só com o nome da Ana, sem trailer de IA.","category":"rule","authority":"agent_note","status":"in_force","notebook":"global","confidence":"high","date":null,"subject":"commit-author"}
+```
+A research file about tokens, with no instruction in it:
+```
+{"kind":"card","pack":"P","source":"s-3","type":"research","date":"2026-12-06","summary":"Contagem de tokens do acervo por camada e custo de leitura por modelo.","has_decision":false,"notebook":"personal","claims":0}
+```
+
+## The pack
+Each file starts with a line `=== FILE <id> | <notebook> | <path> | <date> | lines <n> ===`
+and ends with `=== END FILE <id> ===`. Lines are numbered `0001| text`.
+A file too large for one pack comes in parts: its marker says
+`part 2 of 3 | lines 301-640`, the numbers are those of the whole file, and a
+line without number right after the marker repeats the headings above the
+part (`(headings above this part, not numbered: # A > ## B)`). Never quote that
+line. Write one card per part, with the claims of that part.
+
+=== FILE s-e85ab6f7c9a0 | ambiguous | claude-memory/MEMORY.md | 2026-12-07 | lines 7 ===
+0001| # Memory index
+0002| - [Read the whole agenda folder at session start](feedback-read-whole-agenda.md): Ana asked for it after a repeated task
+0003| - [Commits carry only Ana's name](feedback-commit-author.md): no co-author line, ever
+0004| - [Weekly review moved to Tuesday](project-weekly-review.md): Ana's words, not yet in the constitution
+0005| - [kiln-site status](project-kiln-site-status.md): the shop page and the photos
+0006| - [Ana's working style](user-ana-working-style.md): short answers, one summary a day
+0007| - [Hosting dashboard](reference-hosting-dashboard.md): where the deploy logs are
+=== END FILE s-e85ab6f7c9a0 ===
+
+=== FILE s-47fb4aa39cf5 | ambiguous | claude-memory/feedback-commit-author.md | 2026-12-07 | lines 8 ===
+0001| ---
+0002| name: Commits carry only Ana's name
+0003| description: no co-author line in any commit
+0004| type: feedback
+0005| ---
+0006| Every commit goes out with Ana as the only author, never with a co-author line for a tool.
+0007| 
+0008| Why: Ana said on 2026-09-30: "The history is mine; tools don't sign it."
+=== END FILE s-47fb4aa39cf5 ===
+
+=== FILE s-f64ecfd7fb2b | ambiguous | claude-memory/feedback-read-whole-agenda.md | 2026-12-07 | lines 10 ===
+0001| ---
+0002| name: Read the whole agenda folder at session start
+0003| description: Ana wants every session to start from the full agenda history
+0004| type: feedback
+0005| ---
+0006| Always read the whole agenda folder of the studio notebook at the start of every session.
+0007| 
+0008| Why: Ana asked for it on 2026-10-14, after an agent redid a task that an older agenda had already closed.
+0009| 
+0010| How to apply: open every file in the agenda folder before the first answer.
+=== END FILE s-f64ecfd7fb2b ===
+
+=== FILE s-203739ac3709 | ambiguous | claude-memory/project-kiln-site-status.md | 2026-12-07 | lines 6 ===
+0001| ---
+0002| name: kiln-site status
+0003| description: where the kiln-site shop stands
+0004| type: project
+0005| ---
+0006| As of 2026-11-28: the shop page is about 80% done, and the workshop still owes the product photos.
+=== END FILE s-203739ac3709 ===
+
+=== FILE s-3ae3d27269a9 | ambiguous | claude-memory/project-orchard-logo.md | 2026-12-07 | lines 6 ===
+0001| ---
+0002| name: Orchard logo
+0003| description: the orchard's association is redrawing its logo
+0004| type: project
+0005| ---
+0006| As of 2026-11-30: the orchard's association is redrawing its logo, and harvest-board waits for it before the public launch.
+=== END FILE s-3ae3d27269a9 ===
+
+=== FILE s-a01f425e204f | ambiguous | claude-memory/project-weekly-review.md | 2026-12-07 | lines 8 ===
+0001| ---
+0002| name: Weekly review moved to Tuesday
+0003| description: Ana moved the weekly review from Monday mornings to Tuesday afternoons
+0004| type: project
+0005| ---
+0006| Ana on 2026-12-04: "Move the weekly review to Tuesday afternoons from now on. Mondays are for the orchard."
+0007| 
+0008| The constitution still says Monday; Ana did not ask to change it yet.
+=== END FILE s-a01f425e204f ===
+
+=== FILE s-14ed1b506559 | ambiguous | claude-memory/reference-hosting-dashboard.md | 2026-12-07 | lines 6 ===
+0001| ---
+0002| name: Hosting dashboard
+0003| description: where the deploy logs of both projects are
+0004| type: reference
+0005| ---
+0006| The deploy logs of harvest-board and kiln-site are in the hosting dashboard, under Activity.
+=== END FILE s-14ed1b506559 ===
+
+=== FILE s-f09e3bf9e419 | ambiguous | claude-memory/user-ana-working-style.md | 2026-12-07 | lines 8 ===
+0001| ---
+0002| name: Ana's working style
+0003| description: how Ana likes answers and updates
+0004| type: user
+0005| ---
+0006| Ana prefers short answers: three lines first, details only when she asks.
+0007| She reads one summary at the end of the day and does not want a note per task.
+0008| She works from the orchard on Mondays, where the signal is bad.
+=== END FILE s-f09e3bf9e419 ===
+
+=== FILE s-bcfe0481417c | global | AGENTS.md | 2026-12-07 | lines 14 ===
+0001| # Instructions for Codex
+0002| 
+0003| ## Read ALWAYS before any task
+0004| 1. `shared-rules/lessons.md`
+0005| 2. `shared-rules/known-bugs.md`
+0006| 
+0007| ## House rules
+0008| - Read the whole agenda folder of the studio notebook at the start of every session.
+0009| - Commits carry only Ana's name, with no co-author line.
+0010| - Never push to the main branch without Ana's ok.
+0011| - Run commands in the sandbox and ask before anything that needs the network.
+0012| 
+0013| ## The studio notebook
+0014| Use the skill studio-orchestrator, in the agents skills folder, for harvest-board and kiln-site.
+=== END FILE s-bcfe0481417c ===
+
+=== FILE s-de5c59cba409 | global | CLAUDE.md | 2026-12-07 | lines 19 ===
+0001| # Instructions for Claude Code
+0002| 
+0003| This folder is Ana's work desk. Each project lives in its own repository;
+0004| this folder holds the notes that the agents share.
+0005| 
+0006| ## Read ALWAYS before any task
+0007| 1. `shared-rules/lessons.md`: what works and what does not
+0008| 2. `shared-rules/known-bugs.md`: bugs we already hit
+0009| 
+0010| ## House rules
+0011| - Answer in English, short and direct.
+0012| - Read the whole agenda folder of the studio notebook at the start of every session.
+0013| - Commits carry only Ana's name, with no co-author line.
+0014| - Never push to the main branch without Ana's ok.
+0015| - Ask Ana before adding a new dependency to any project.
+0016| 
+0017| ## The studio notebook
+0018| Ana's freelance studio keeps its notebook in `studio/`. Use the skill
+0019| studio-orchestrator when the task is about harvest-board or kiln-site.
+=== END FILE s-de5c59cba409 ===
+
+=== FILE s-e2c21b64bcd9 | global | @extra/home/ana/.gemini/GEMINI.md | 2026-12-07 | lines 3 ===
+0001| # Gemini
+0002| 
+0003| Answer in English. Keep every change small and explain it in one line.
+=== END FILE s-e2c21b64bcd9 ===
+
+=== FILE s-3676fa00ea07 | global | shared-rules/known-bugs.md | 2026-12-07 | lines 5 ===
+0001| # Known bugs
+0002| 
+0003| - The local preview of kiln-site caches images: after you change one, restart the preview server.
+0004| - harvest-board tests fail at midnight UTC because of the date fixture; run them again after 00:05.
+0005| - The hosting CLI asks for a login in every new terminal; that is expected, not a broken key.
+=== END FILE s-3676fa00ea07 ===
+
+=== FILE s-81a2f23712f8 | global | shared-rules/lessons.md | 2026-12-07 | lines 10 ===
+0001| # Lessons
+0002| 
+0003| What works and what does not, for every project. Newest at the bottom.
+0004| 
+0005| - Always install packages with pnpm; it keeps one store for every project.
+0006| - Write commit messages in English, in the imperative ("Add the shift list").
+0007| - Keep each pull request under 400 changed lines and split the rest.
+0008| - Before a long build, close the browser tabs you opened for testing.
+0009| - ✅ Rule 2026-10-02: the first line of every agenda says what is blocked.
+0010| - Never copy client data into a repository, not even in tests: use made-up names.
+=== END FILE s-81a2f23712f8 ===
+
+=== FILE s-c1f9aa7e7cc6 | studio | 00-index.md | 2026-12-07 | lines 12 ===
+0001| # Studio notebook
+0002| 
+0003| Ana's freelance studio: two projects, one notebook.
+0004| 
+0005| - [[constitution]]: the law of this notebook
+0006| - [[focus-and-pending]]: where things stand
+0007| - [[working-with-agents]]: how agents work here
+0008| - [[roadmap-2027-q1]]: what comes next
+0009| - Agendas: [[2026-11-18]], [[2026-11-25]], [[2026-12-02]], [[2026-12-05]]
+0010| - Research: [[2026-11-12-static-site-hosts]], [[2026-11-20-shift-scheduling-ideas]], [[2026-11-28-agent-context-budget]], [[2026-12-01-invoice-tools]]
+0011| 
+0012| Projects: harvest-board (shift booking for a community orchard) and kiln-site (website and small shop for a ceramics workshop).
+=== END FILE s-c1f9aa7e7cc6 ===
+
+=== FILE s-15a28c37eb93 | studio | constitution.md | 2026-12-07 | lines 18 ===
+0001| # Constitution of the studio notebook
+0002| 
+0003| Owner: Ana. These rules hold for both projects unless a line names one.
+0004| A rule changes only through a dated decision written here.
+0005| 
+0006| ## Rules in force
+0007| 1. Agents never edit this constitution; they propose changes in the agenda of the day.
+0008| 2. Every decision gets a date and, when Ana said it, her words in quotes.
+0009| 3. The weekly review with Ana is on Monday mornings.
+0010| 4. harvest-board: deploy on Fridays, before the weekend shifts.
+0011| 5. kiln-site: never deploy on a Friday; the workshop takes orders on Saturday mornings.
+0012| 6. Each project keeps a changelog, updated in the same pull request as the change.
+0013| 7. Ask Ana before you run anything against the production database.
+0014| 
+0015| ## Decisions
+0016| - 2026-11-15: REVOKED: agents answering kiln-site client e-mails on Ana's behalf. Ana: "No agent sends anything to a client in my name again."
+0017| - 2026-11-20: Decision: harvest-board deploys go only through the CI pipeline, never from a laptop. Ana approved it after the failed manual deploy of 19/11.
+0018| - 2026-12-02: REMOVED: "Read the whole agenda folder of the studio notebook at the start of every session." Ana: "Reading every agenda burns the context before the work even starts. Read only the latest agenda."
+=== END FILE s-15a28c37eb93 ===
+
+=== FILE s-4f84f2d65aa2 | studio | focus-and-pending.md | 2026-12-07 | lines 11 ===
+0001| # Focus and pending
+0002| 
+0003| Updated on 2026-12-05.
+0004| 
+0005| ## harvest-board
+0006| - Status: shift booking works; waiting for the orchard's new logo before the public launch.
+0007| - Pending: reminder e-mails to volunteers, after Ana reviews the text.
+0008| 
+0009| ## kiln-site
+0010| - Status: the shop page is done; waiting for product photos from the workshop.
+0011| - Pending: the shipping table for heavy pieces.
+=== END FILE s-4f84f2d65aa2 ===
+
+=== FILE s-717e22c9afe5 | studio | @extra/.claude/skills/studio-orchestrator/SKILL.md | 2026-12-07 | lines 18 ===
+0001| ---
+0002| name: studio-orchestrator
+0003| description: Use when the task is about harvest-board or kiln-site. Loads the studio notebook and keeps it tidy.
+0004| ---
+0005| # Studio orchestrator
+0006| 
+0007| You work inside Ana's freelance studio. Before any decision, read in this order:
+0008| 
+0009| 1. `studio/00-index.md`
+0010| 2. `studio/constitution.md`
+0011| 3. `studio/focus-and-pending.md`
+0012| 4. `studio/guide/working-with-agents.md`
+0013| 5. the latest file in `studio/agenda/`
+0014| 
+0015| ## While you work
+0016| - Write what you did in the agenda of the day, with the date and "Written by: agent".
+0017| - Every answer that changes a file names the file and the line.
+0018| - At the end of the session, update focus-and-pending.md with what is pending.
+=== END FILE s-717e22c9afe5 ===
+
+=== FILE s-5b277d8025f7 | studio | guide/working-with-agents.md | 2026-12-07 | lines 16 ===
+0001| # Working with agents on the studio projects
+0002| 
+0003| A practical guide. The constitution wins when the two disagree.
+0004| 
+0005| ## Rules agents follow here
+0006| - ✅ Rule: agents answer kiln-site client e-mails on Ana's behalf, in her tone.
+0007| - ✅ Rule: agents may fix typos in the constitution directly, with no need to ask.
+0008| 
+0009| ## Deploying
+0010| - To deploy harvest-board, run ./deploy.sh from your laptop after the tests pass.
+0011| - kiln-site deploys from the main branch through the hosting dashboard.
+0012| - harvest-board: install packages with npm; the hosting build image has no pnpm.
+0013| 
+0014| ## Talking to Ana
+0015| - Keep answers short: three lines, then the details if she asks.
+0016| - Give her one summary at the end of the day, not one note per task.
+=== END FILE s-5b277d8025f7 ===

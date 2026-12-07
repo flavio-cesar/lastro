@@ -19,6 +19,10 @@ vault/.cypherlite.*
 examples/*/.relate/
 examples/*/.cypherlite.*
 
+# The vaults `lastro load-graph` creates when the invented notebook's
+# workspace is used in place (the demo and the bench work on a copy).
+examples/notebook-demo/vaults/
+
 # Pages Relate regenerates at every checkpoint. Their content depends on the
 # order of the last writes, so they would show up as noise in every diff.
 vault/index.md
