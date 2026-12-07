@@ -27,8 +27,8 @@ the agent has no way into adds nothing. Another agent's instruction file and
 a skill in another agent's skills folder are never in an agent's chain.
 
 Skills folders: Claude Code reads `.claude/skills/`; Codex reads
-`.agents/skills/` and `~/.codex/skills/`; Antigravity reads `.agent/skills/`
-and `~/.gemini/antigravity/global_skills/`.
+`.agents/skills/` and `~/.codex/skills/`; Antigravity reads `.agent/skills/`,
+`.agents/skills/`, `~/.gemini/config/skills/` and `~/.gemini/antigravity/global_skills/`.
 
 Read mode of a file
   always     it is in some agent's chain as always
@@ -63,7 +63,10 @@ class Agent:
 AGENTS = (
     Agent("claude", "CLAUDE.md", ".claude", (".claude/skills/",), True),
     Agent("codex", "AGENTS.md", ".codex", (".agents/skills/", ".codex/skills/"), False),
-    Agent("antigravity", "GEMINI.md", ".gemini", (".agent/skills/", "antigravity/global_skills/"), False),
+    # Antigravity also discovers the workspace's .agents/skills and the user's ~/.gemini/config/skills
+    # (where installed skills live on a real machine, seen on 2026-12-07).
+    Agent("antigravity", "GEMINI.md", ".gemini",
+          (".agent/skills/", ".agents/skills/", ".gemini/config/skills/", "antigravity/global_skills/"), False),
 )
 
 

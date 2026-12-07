@@ -253,11 +253,12 @@ def check_quote(claim: dict[str, Any], source: SourceText | str) -> QuoteCheck:
     reason = "the quote is empty once the line numbers are removed"
     first_reason = None
     for plain in (False, True):
-        for quote in _variants(claim["quote"]):
-            if plain:
-                quote = normalize_text(strip_markdown(quote))
-                if not quote:
-                    continue
+        # The relaxed pass strips markup from the raw quote, before normalize_text:
+        # normalize_text turns a backtick into an apostrophe, and strip_markdown
+        # would then miss it (a reader that drops the bold but keeps the backticks).
+        for quote in _variants(strip_markdown(claim["quote"]) if plain else claim["quote"]):
+            if not quote:
+                continue
             words = word_count(quote)
             if words >= MIN_QUOTE_WORDS:
                 found, partial = source.find(quote, plain)

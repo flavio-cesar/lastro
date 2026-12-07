@@ -383,6 +383,17 @@ def test_a_quote_that_only_dropped_emphasis_passes_marked_relaxed() -> None:
     assert c.claim_id("s-a", claim["quote"]) == c.claim_id("s-a", "**Revisão manual da dona** no lugar do crítico automático hoje (economia de tokens e de render).")
 
 
+@pytest.mark.parametrize("quote", [
+    "O agente usa sempre o navegador de depuração (perfil separado, aberto por `scripts/abrir.ps1`).",  # bold out, backticks kept
+    "O agente usa sempre o navegador de depuração (perfil separado, aberto por scripts/abrir.ps1).",  # both out
+    "**O agente usa sempre o navegador de depuração** (perfil separado, aberto por scripts/abrir.ps1).",  # backticks out
+])
+def test_every_mix_of_dropped_bold_and_backticks_passes(quote: str) -> None:
+    source = SourceText("- **O agente usa sempre o navegador de depuração** (perfil separado, aberto por `scripts/abrir.ps1`).\n")
+    result = check_quote({"quote": quote, "line_start": 1, "line_end": 1}, source)
+    assert result.ok and result.markdown_relaxed
+
+
 def test_a_long_quote_that_kept_only_the_link_text_passes_relaxed() -> None:
     source = SourceText("- [Revisão semanal na terça com a lista inteira](notas/revisao.md) e o resumo no [[painel|painel da equipe]] depois.\n")
     claim = {"quote": "Revisão semanal na terça com a lista inteira e o resumo no painel da equipe depois.",

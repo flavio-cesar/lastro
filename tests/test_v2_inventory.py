@@ -287,15 +287,22 @@ def test_boot_chain_of_each_agent(ws: Path) -> None:
         ("alfa", "constituicao.md", "on_task"),
         ("alfa", "foco-e-pendencias.md", "on_task"),
     ]
-    # no GEMINI.md in the workspace and no skill in an Antigravity folder: only the home file
-    assert _labels(agents["antigravity"]) == [("global", _home(ws, ".gemini"), "always")]
+    # no GEMINI.md in the workspace; Antigravity also discovers the workspace's .agents/skills,
+    # so it reaches the notebook through the same skill as Codex
+    assert _labels(agents["antigravity"]) == [
+        ("global", _home(ws, ".gemini"), "always"),
+        ("alfa", "@extra/.agents/skills/orq-alfa/SKILL.md", "on_task"),
+        ("alfa", "00-index.md", "on_task"),
+        ("alfa", "constituicao.md", "on_task"),
+        ("alfa", "foco-e-pendencias.md", "on_task"),
+    ]
 
     claude = agents["claude"]
     assert [e["order"] for e in claude["chain"]] == list(range(1, 12))
     assert claude["tokens"] == sum(e["tokens"] for e in claude["chain"]) == claude["tokens_always"] + claude["tokens_on_task"]
     assert claude["tokens_always"] == sum(by_path[(e["root"], e["relpath"])]["tokens"] for e in claude["chain"] if e["mode"] == "always")
     assert {"root": "alfa", "from": "@extra/.claude/skills/orq-alfa/SKILL.md", "item": "caderno-alfa/agenda/"} in claude["unresolved"]
-    assert summary["boot_chain"]["claude"]["files"] == 11 and summary["boot_chain"]["antigravity"]["files"] == 1
+    assert summary["boot_chain"]["claude"]["files"] == 11 and summary["boot_chain"]["antigravity"]["files"] == 5
 
 
 def test_read_modes_and_weight(ws: Path) -> None:
