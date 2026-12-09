@@ -139,6 +139,43 @@ def test_with_nothing_selected_the_hovered_note_wears_its_card_close_by(browser:
     assert checked >= 3
 
 
+LATENCY = """(function(id){
+  window.__lat = {hov: null, card: null};
+  (function tick(){ var s = window.LASTRO_VIEW.inspect(), t = performance.now();
+    if (s.hovered === id && window.__lat.hov === null) window.__lat.hov = t;
+    if (window.__lat.hov !== null && window.__lat.card === null && s.cards.some(function (c) { return c.id === id; })) window.__lat.card = t;
+    if (window.__lat.card === null) requestAnimationFrame(tick); })();
+})(%s)"""
+
+
+def test_with_nothing_selected_the_hover_card_comes_quickly(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-310: with nothing selected, the card of the note under the pointer took 213 to 304 ms to show.
+    It waits out a short hover intent (so passing over the map flashes nothing), then shows in the next frame."""
+    open_page(browser, page)
+    rest = inspect(browser)
+    carded = {c["id"] for c in rest["cards"]}
+    nodes = [n["id"] for n in sorted(rest["lit"], key=lambda n: -n["r"]) if n["id"] not in carded][:6]
+    times = []
+    for node in nodes:
+        browser.move(5, 5)
+        time.sleep(0.5)
+        x, y = screen_of(browser, node)
+        browser.eval(LATENCY % json.dumps(node))
+        end, step = time.time() + 0.6, 0
+        while time.time() < end:
+            browser.move(x + (step % 3) - 1, y + (step % 2))
+            step += 1
+            time.sleep(0.008)
+        lat = json.loads(browser.eval("JSON.stringify(window.__lat)"))
+        if lat["hov"] is None:
+            continue
+        assert lat["card"] is not None, f"{node} never wore its card"
+        times.append(lat["card"] - lat["hov"])
+    assert len(times) >= 3, times
+    assert max(times) <= 130, f"the hover card took {[round(t) for t in times]} ms"
+    assert min(times) >= 50, f"the hover card came before the hover intent: {[round(t) for t in times]} ms"
+
+
 def test_names_sit_on_the_top_layer_and_cards_never_overlap(browser: Browser, page: Path) -> None:
     open_page(browser, page, "node=r-001")
     seen = inspect(browser)
