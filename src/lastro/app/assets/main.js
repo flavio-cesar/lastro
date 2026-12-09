@@ -29,8 +29,19 @@ function startTheme() {
   $("theme").addEventListener("click", () => {
     const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     try { localStorage.setItem("lastro-theme", next); } catch (e) { /* ignore */ }
+    shiftColours();
     applyTheme(next);
   });
+}
+
+// The colours cross over in a short transition when the theme changes (QA-2026-12-09-309): only colours, so
+// nothing moves, and only for the moment of the change (app.css .theme-shift), so nothing else pays for it.
+const SHIFT_MS = 200;
+let shiftTimer = 0;
+function shiftColours() {
+  clearTimeout(shiftTimer);
+  root.classList.add("theme-shift");
+  shiftTimer = setTimeout(() => root.classList.remove("theme-shift"), SHIFT_MS + 80);
 }
 
 // --- the toast: one message at a time, with an optional action and a countdown -----------
@@ -90,7 +101,25 @@ function drawTrail() {
     list.appendChild(h("li", null, [node]));
   });
   nav.appendChild(list);
+  fitTrail();
 }
+
+// Wherever the room beside the tabs is short, at any width (QA-2026-12-09-204: at 1100 the Map's four steps
+// were squeezed to 9 px, "studio" to its icon): every step shows its words whole, or cut with an ellipsis and
+// never narrower than FLOOR (its whole words when they are shorter); when even that does not fit, the first
+// steps give way, one by one, and the last two (the way back and where you are) always stay.
+const FLOOR = 36;
+function fitTrail() {
+  const nav = $("trail"), list = nav.querySelector(".crumbs");
+  if (!list || nav.hidden) return;
+  const items = [...list.children];
+  items.forEach((li) => li.classList.remove("fold"));
+  for (const span of list.querySelectorAll(".crumb > span")) span.style.minWidth = Math.min(FLOOR, Math.ceil(span.scrollWidth)) + "px";
+  const shown = () => items.filter((li) => !li.classList.contains("fold") && getComputedStyle(li).display !== "none");
+  for (let left = shown(); list.scrollWidth > list.clientWidth + 1 && left.length > 2; left = shown()) left[0].classList.add("fold");
+}
+window.addEventListener("resize", () => fitTrail());
+if (document.fonts) document.fonts.ready.then(() => fitTrail());
 
 function fatal(err) {
   const view = clear($("view"));

@@ -15,6 +15,7 @@
 import { api } from "../api.js";
 import { baseName, clear, h, icon, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
+import { isPending } from "../pending.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { fileProblem, openItems, renderNote, sameSentence, showLine } from "./note-view.js";
@@ -198,11 +199,12 @@ export function createNoteDrawer(ctx, opts) {
   }
 
   // One way to the decisions about this note, counting only the items still open (the server sends
-  // the note with them). Not in Decisions, where the note is already beside its decision.
+  // the note with them), less a decision given and still in its undo window (pending.js, QA-2026-12-09-301).
+  // Not in Decisions, where the note is already beside its decision.
   function drawDecide() {
     for (const old of extra.querySelectorAll(".nd-decide")) old.remove();
     if (!st.note || el.closest(".dec")) return;
-    const items = openItems(st.note, st.target.node);
+    const items = openItems(st.note, st.target.node).filter((i) => !isPending(i));
     if (!items.length) return;
     const top = items[0].priority;
     // Decisions opens filtered to these cards, the first one in focus (QA-2026-12-09-110)
@@ -223,6 +225,7 @@ export function createNoteDrawer(ctx, opts) {
     drawDecide();
   }
   window.addEventListener("lastro-decided", refreshFacts);
+  window.addEventListener("lastro:pending", () => { if (st.note) drawDecide(); });
 
   function drawBar() {
     clear(bar);
