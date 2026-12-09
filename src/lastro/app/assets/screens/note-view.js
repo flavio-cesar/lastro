@@ -62,11 +62,15 @@ export function renderNote(el, note, opts) {
     if (!onBlock.has(block)) onBlock.set(block, []);
     onBlock.get(block).push(fact);
   }
+  // the bar of a line says what its colour means: the brand's tooltip on the pointer, the same words for a
+  // screen reader, read after the line (QA-2026-12-09-031)
   for (const [block, list] of onBlock) {
+    const said = barTip(list);
     const bar = document.createElement("span");
     bar.className = "fact-bar";
-    bar.setAttribute("aria-hidden", "true");
-    bar.setAttribute("data-tip", barTip(list));
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", said);
+    bar.setAttribute("data-tip", said);
     block.appendChild(bar);
   }
   return body;
@@ -130,10 +134,11 @@ export function groupFacts(lines) {
 }
 
 // The items still waiting about a note, from what the server read with it (only open or deferred
-// ones come): those about one claim when it is given and the note has it, else all of the note's.
+// ones come): those about the claim (or claims) when given and the note has it, else all of the note's.
 export function openItems(note, claim) {
   const lines = (note && note.facts && note.facts.lines) || [];
-  const about = claim && lines.some((f) => f.claim === claim) ? lines.filter((f) => f.claim === claim) : lines;
+  const claims = new Set([].concat(claim || []).filter(Boolean));
+  const about = claims.size && lines.some((f) => claims.has(f.claim)) ? lines.filter((f) => claims.has(f.claim)) : lines;
   const seen = new Map();
   // one per card: twins (the same case left by several detectors) are decided together
   for (const f of about) for (const i of f.items || []) { const card = i.card || i.id; if (!seen.has(card)) seen.set(card, { ...i, id: card }); }

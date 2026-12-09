@@ -93,6 +93,17 @@ export function decisionHref(item) {
   return "#/decisoes" + (item ? "?i=" + encodeURIComponent(item) : "");
 }
 
+// The decisions about one note, as the drawer and the Reader count them (QA-2026-12-09-110):
+//   #/decisoes?nota=<path>[&no=<claim>[,<claim>...]]
+// Decisions opens filtered to the cards still open about that note (about those claims, when the note has
+// them; see note-view.js openItems), with the focus on the first of them, and a chip to see all again.
+export function noteDecisionsHref(path, claims) {
+  const q = new URLSearchParams({ nota: path });
+  const list = [].concat(claims || []).filter(Boolean);
+  if (list.length) q.set("no", list.join(","));
+  return "#/decisoes?" + q.toString();
+}
+
 // Numbers that change roll into place instead of jumping.
 export function setCount(el, value) {
   const text = String(value);

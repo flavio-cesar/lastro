@@ -2,12 +2,12 @@
 // before it is written, and beside it what Lastro knows about each line.
 
 import { api } from "../api.js";
-import { CATEGORY_ICON, baseName, clear, decisionHref, h, icon, iconButton, mapHref, readerHref } from "../dom.js";
+import { CATEGORY_ICON, baseName, clear, h, icon, iconButton, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { createTree } from "./leitor-tree.js";
-import { fileProblem, groupFacts, renderNote, showLine } from "./note-view.js";
+import { fileProblem, groupFacts, openItems, renderNote, showLine } from "./note-view.js";
 
 export function mount(el, params, ctx) {
   const st = { roots: [], note: null, mode: "read", draft: "", path: null, line: null, body: null, token: 0 };
@@ -43,6 +43,7 @@ export function mount(el, params, ctx) {
   async function open(path, line) {
     if (st.note && st.note.path === path && !dirty()) {
       st.line = line;
+      trail(path, line);
       if (st.mode === "read") showLine(st.body, line, page);
       return;
     }
@@ -69,14 +70,18 @@ export function mount(el, params, ctx) {
     }
   }
 
-  // Reader › notebook › file · line: the notebook step opens the tree at that notebook
+  // Reader › notebook › folder: the trail ends where the file lives; the file and its line are named once,
+  // in the bar above the note (QA-2026-12-09-107). The notebook step opens the tree at that notebook.
   function trail(path, line) {
     const parts = path.split("/");
-    ctx.trail("leitor", [
+    const steps = [
       { label: t("reader"), icon: "book", href: "#/leitor" },
       { label: parts[0], icon: parts[0] === "global" ? "globe" : "book", on: () => { if (tree) tree.reveal(parts[0]); if (matchMedia("(max-width: 760px)").matches) panel("tree", true); } },
-      { label: parts[parts.length - 1] + (line ? ` · ${t("line")} ${line}` : ""), icon: "file" },
-    ]);
+    ];
+    if (parts.length > 2) steps.push({ label: parts.slice(1, -1).join("/"), icon: "folder" });
+    ctx.trail("leitor", steps);
+    const at = bar.querySelector(".rd-line");
+    if (at) { at.textContent = line ? String(line) : ""; at.hidden = !line; if (line) at.setAttribute("aria-label", `${t("line")} ${line}`); }
   }
 
   // --- the bar ----------------------------------------------------------------------------
@@ -85,6 +90,7 @@ export function mount(el, params, ctx) {
     bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small", on: { click: () => panel("tree") } }));
     const note = st.note;
     bar.appendChild(h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
+      h("span", { class: "rd-line", text: st.line ? String(st.line) : "", hidden: !st.line, "aria-label": st.line ? `${t("line")} ${st.line}` : null }),
       note.writable ? null : h("span", { class: "rd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")])] : []));
     if (note) {
       const seg = h("div", { class: "seg", role: "group" });
@@ -162,6 +168,9 @@ export function mount(el, params, ctx) {
     facts.appendChild(h("ol", { class: "rd-fact-list" }, groupFacts(known.lines).map((f) => {
       const where = f.lines.length > 3 ? `${f.lines.slice(0, 3).join(", ")}…` : f.lines.join(", ");
       const kind = t("cat." + f.category), status = f.status ? t("status." + f.status) : "";
+      // the cards still open about these lines, counted as Decisions shows them (twins once), and the way
+      // to see just those (QA-2026-12-09-110)
+      const open = openItems(st.note, f.claims);
       return h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.lines[0]), "data-lines": f.lines.join(" ") }, [
         h("button", { type: "button", class: "fact-go", "aria-label": `${t("line")} ${where}: ${[kind, status].filter(Boolean).join(", ")}`,
           on: { click: () => { panel(""); st.line = f.lines[0]; trail(st.note.path, f.lines[0]); if (st.mode === "read") showLine(st.body, f.lines[0], page); } } }, [
@@ -169,8 +178,8 @@ export function mount(el, params, ctx) {
           status ? h("span", { class: "fact-status st-" + (f.status || "active"), text: status }) : null,
         ]),
         h("div", { class: "fact-acts" }, [
-          f.items.length ? h("a", { class: "chip-link prio-" + f.items[0].priority, href: decisionHref(f.items[0].id), "data-tip": t("decide") },
-            [icon(f.items[0].priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (f.items.length > 1 ? ` · ${f.items.length}` : "") })]) : null,
+          open.length ? h("a", { class: "chip-link prio-" + open[0].priority, href: noteDecisionsHref(st.note.path, f.claims), "data-tip": t("decide") },
+            [icon(open[0].priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (open.length > 1 ? ` · ${open.length}` : "") })]) : null,
           h("a", { class: "chip-link", href: mapHref(f.claims[0], f.notebooks.includes(nb) ? nb : f.notebooks[0]), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("map")]),
         ]),
       ]);
