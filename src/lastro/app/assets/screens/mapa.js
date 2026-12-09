@@ -99,21 +99,43 @@ export function mount(el, params, ctx) {
       for (const card of (queue && queue.items) || []) {
         for (const twin of card.twins || []) twins["Resolution/" + twin] = "Resolution/" + card.id;
       }
+      // every card of the app, those of another notebook too: the map's queue lists them all (QA-2026-12-09-102)
+      const cards = queue && queue.items ? queue.items.map((card) => ({
+        id: "Resolution/" + card.id, notebook: card.notebook, priority: card.priority, kind: card.kind,
+        proposal: card.proposal || card.title, about: (card.sides || []).map((side) => side.claim).filter(Boolean),
+      })) : null;
       clear(stage);
       st.graph = mountGraph(stage, {
         data: got.data, sectors: got.sectors, lang: getLang(), theme: document.documentElement.getAttribute("data-theme"),
-        counts: (queue && queue.counts) || (ctx.state && ctx.state.counts) || null, twins,
+        counts: (queue && queue.counts) || (ctx.state && ctx.state.counts) || null, twins, queue: cards,
         icons: "/brand/icons.svg", embedded: true,
         details: (group) => api.graphDetail(nb, group).catch(() => null),
         onSelect: (id) => (id ? openNode(id) : closeDrawer()),
         onOpenFile: (path, line) => { location.hash = readerHref(path, line); },
         onDecide: (item) => { location.hash = decisionHref(String(item.id || "").split("/").pop()); },
+        onElsewhere: (item) => elsewhere(item),
       });
       if (st.asked) st.graph.setQuestion(st.asked);
       if (node) setTimeout(() => { if (ticket === st.opening && st.graph && st.wanted === node) st.graph.focus(node); }, 700);
     } catch (err) {
       if (ticket === st.opening) stage.replaceChildren(problem(err));
     }
+  }
+
+  // A card of another notebook, picked in the map's queue: that notebook's map, at the first of its notes
+  // that is on it; with none (or no map for that notebook), the decision itself.
+  async function elsewhere(item) {
+    const nb = item.notebook, id = String(item.id || "").split("/").pop();
+    if (nb && st.notebooks.includes(nb)) {
+      for (const note of item.about || []) {
+        try {
+          await api.node(nb, note);
+          location.hash = mapHref(note, nb);
+          return;
+        } catch { /* not on that map: the next one */ }
+      }
+    }
+    location.hash = decisionHref(id);
   }
 
   // the address follows the open note; replaced, not pushed, so Back still leaves the Map

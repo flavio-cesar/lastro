@@ -16,6 +16,10 @@
  *     counts,      {waiting, blocking} the host already counts (the app counts its cards); without
  *                  it the map counts the queue items that still wait (open or deferred)
  *     twins,       {queue item id: id of the item that leads its case}: the queue lists a case once
+ *     queue,       [{id, notebook, priority, kind, proposal, about}] every case of the host's queue
+ *                  (the app's cards): the queue panel and list show them all, a case of another
+ *                  notebook (not on this map) with that notebook's name
+ *     onElsewhere(item)        a case of another notebook was picked: the host opens it there
  *     onOpenFile(path, line)   open a file at a line; with it, panels show "open in the file"
  *     onSelect(id)             a note was selected (id), or the selection was cleared (null)
  *     onDecide(item)           a queue item {id, priority, kind, proposal, about, command};

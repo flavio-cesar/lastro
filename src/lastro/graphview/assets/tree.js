@@ -16,16 +16,23 @@ export function installTree(v) {
     var box = v.$("tree"), byCat = {};
     box.replaceChildren();
     treeGroups = [];
+    var host = !!v.opts.queue;
     v.nodes.forEach(function (n, i) {
       // the queue folder lists cases as the queue panel does: a twin is its leader's case, not a row of its own
-      if (n.type === "Group" || v.HIDE[i] || v.isTwin(i)) return;
+      if (n.type === "Group" || v.HIDE[i] || v.isTwin(i) || (host && v.isQueue(i))) return;
       var c = catOf(n);
       (byCat[c] = byCat[c] || []).push(i);
     });
+    // with the host's queue, the queue folder is the queue panel's list: every card, most urgent first, the
+    // cards of another notebook as entries of their own (not on this map)
+    if (host) {
+      var cards = v.queueEntries().map(function (q) { return q.elsewhere != null || !v.byId.has(q.id) ? q : v.byId.get(q.id); });
+      if (cards.length) byCat.resolution = cards;
+    }
     TREE_ORDER.forEach(function (c) {
       var list = byCat[c];
       if (!list) return;
-      list.sort(function (a, b) {
+      if (!(host && c === "resolution")) list.sort(function (a, b) {
         return (v.NPR[b] - v.NPR[a]) || ((v.nodes[b].weight || 0) - (v.nodes[a].weight || 0)) || (humanLabel(v.nodes[a]) < humanLabel(v.nodes[b]) ? -1 : 1);
       });
       var count = h("span", { class: "n", text: String(list.length) });
@@ -54,7 +61,16 @@ export function installTree(v) {
       group.ul.appendChild(more);
     }
   }
+  // a row is a note of this map (its index) or a card of another notebook (the queue entry itself)
+  function rowName(x) { return typeof x === "number" ? humanLabel(v.nodes[x]) : x.proposal || x.title || String(x.id).split("/").pop(); }
+  function elsewhereItem(q) {
+    var rank = q.priority === "blocking" ? "blocking" : q.priority === "important" ? "important" : null;
+    return h("li", null, [h("button", { class: "tree-item", type: "button", on: { click: function () { v.openElsewhere(q); } } }, [
+      kindDot("resolution"), h("span", { class: "txt", text: rowName(q) }), v.whereMark(q),
+      rank ? h("span", { class: "dot alert " + rank, title: T.prio[rank] }) : null])]);
+  }
   function treeItem(i) {
+    if (typeof i !== "number") return elsewhereItem(i);
     var n = v.nodes[i], look = function () { if (v.VT[i] && !v.isQueue(i)) v.hoverIntent(i); }, away = function () { v.hoverIntent(-1); };
     var mark = v.NPR[i] >= 2 ? h("span", { class: "dot alert " + (v.NPR[i] === 3 ? "blocking" : "important"), title: T.prio[v.NPR[i] === 3 ? "blocking" : "important"] }) : null;
     return h("li", null, [h("button", { class: "tree-item", type: "button",
@@ -82,7 +98,7 @@ export function installTree(v) {
   v.filterTree = function () {
     var q = norm(v.$("tree-q").value.trim());
     treeGroups.forEach(function (group) {
-      group.shown = q.length < 2 ? group.list : group.list.filter(function (i) { return norm(humanLabel(v.nodes[i])).indexOf(q) >= 0; });
+      group.shown = q.length < 2 ? group.list : group.list.filter(function (i) { return norm(rowName(i)).indexOf(q) >= 0; });
       group.count.textContent = q.length < 2 ? String(group.list.length) : group.shown.length + " / " + group.list.length;
       group.head.parentNode.hidden = q.length >= 2 && !group.shown.length;
       openGroup(group, q.length >= 2 && group.shown.length > 0);

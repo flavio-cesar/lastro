@@ -412,3 +412,46 @@ def test_with_a_note_open_hover_shows_a_card_or_the_strip_never_a_tip(app):
                 stripped += 1
             assert stripped >= 1 and carded + stripped >= 6, (width, carded, stripped)
             assert len(places) == 1, (width, "the strip moved", places)
+
+
+TREE_QUEUE_WHERE = """JSON.stringify((function(){
+  var head = Array.from(document.querySelectorAll('.mp .tree-head')).filter(function (b) { return b.querySelector('.name').textContent === 'Fila'; })[0];
+  if (head.getAttribute('aria-expanded') !== 'true') head.click();
+  return {n: head.querySelector('.n').textContent, bar: document.querySelector('.mp .lt-graph [id$="queue-count"]').textContent,
+    items: Array.from(head.parentNode.querySelectorAll('.tree-item')).map(function (b) {
+      var w = b.querySelector('.where'); return {text: b.querySelector('.txt').textContent, where: w ? w.getAttribute('data-notebook') : null}; })};
+})())"""
+
+
+@chrome
+def test_the_queue_of_a_notebook_lists_every_card_of_the_app(app):
+    """QA-2026-12-09-102: on a notebook's Map, the "Queue" group said 22 with the bar and the button at 24: the cards of
+    another notebook counted in the bar but were not in the list. The owner's call: the list and the panel show every
+    card of the app's queue; one of another notebook names it and, clicked, opens that notebook at its note."""
+    cards = app.api.queue()["items"]
+    waiting = app.api.state()["counts"]["waiting"]
+    assert len(cards) == waiting
+    on_global = {n["id"] for n in app.api.graph_data("global")["data"]["nodes"]}
+    elsewhere = [c for c in cards if "Resolution/" + c["id"] not in on_global]
+    assert elsewhere and len(elsewhere) < len(cards), "the invented notebook has cards in two notebooks: the test means something"
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app, "#/mapa?nb=global")
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        seen = json.loads(b.eval(TREE_QUEUE_WHERE))
+        assert seen["n"] == seen["bar"] == str(waiting), seen
+        assert len(seen["items"]) == waiting, seen
+        named = [i for i in seen["items"] if i["where"]]
+        assert len(named) == len(elsewhere) and {i["where"] for i in named} == {c["notebook"] for c in elsewhere}, named
+        # the queue panel: the same cards
+        open_queue(b)
+        assert b.eval("document.querySelectorAll('.mp .lt-graph .queue-list > li').length") == waiting
+        assert b.eval("document.querySelectorAll('.mp .lt-graph .queue-list > li .where').length") == len(elsewhere)
+        # a card of the other notebook, clicked in the list: that notebook opens at its note
+        b.eval("document.querySelector('.mp .lt-graph [id$=\"q-close\"]').click()")
+        b.eval("""(function(){var w=document.querySelector('.mp .tree-item .where');w.closest('.tree-item').click();})()""")
+        b.wait_for("decodeURIComponent(location.hash).indexOf('nb=studio') >= 0 || location.hash.indexOf('#/decisoes') === 0", 10)
+        assert b.eval("location.hash.indexOf('#/mapa') === 0"), "the card's note is on the studio map: the map opens there"
+        b.wait_for(f"{MAP} && {MAP}.inspect().selected", 15)
+        note = b.eval(f"{MAP}.inspect().selected")
+        about = {s["claim"] for c in elsewhere for s in c["sides"]}
+        assert note in about and f"n={note}" in b.eval("decodeURIComponent(location.hash)"), note

@@ -53,7 +53,9 @@ export const STRINGS = {
     key: { law: "Rule", rest: "Decision, state, memory", weigh: "Bigger and brighter: weighs more", colour: "Each colour is one subject",
       lead: "Around the notebook", leadRest: ", one community per subject; the heavy notes lead each one." },
     // qa-mapa
-    canvasLabelApp: function (n) { return "Map of " + n + " notes. Use the search box, the questions at the top or the queue to reach a note with the keyboard."; }
+    canvasLabelApp: function (n) { return "Map of " + n + " notes. Use the search box, the questions at the top or the queue to reach a note with the keyboard."; },
+    // qa3-mapa
+    inNotebook: "in the notebook"
   },
   pt: {
     filters: "Filtros", search: "Buscar no mapa", searchPh: "Buscar no mapa",
@@ -106,7 +108,9 @@ export const STRINGS = {
     key: { law: "Regra", rest: "Decisão, estado, memória", weigh: "Maior e mais clara: pesa mais", colour: "Cada cor é um assunto",
       lead: "Em volta do caderno", leadRest: ", uma comunidade por assunto; as notas mais pesadas lideram cada uma." },
     // qa-mapa
-    canvasLabelApp: function (n) { return "Mapa de " + n + " anotações. Use a busca, as perguntas no topo ou a fila para chegar a uma anotação pelo teclado."; }
+    canvasLabelApp: function (n) { return "Mapa de " + n + " anotações. Use a busca, as perguntas no topo ou a fila para chegar a uma anotação pelo teclado."; },
+    // qa3-mapa
+    inNotebook: "no caderno"
   }
 };
 

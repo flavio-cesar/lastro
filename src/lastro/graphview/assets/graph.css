@@ -238,6 +238,10 @@ button.summary-line:hover { color: var(--lt-focus); }
 .prio.blocking .prio-mark { color: var(--lt-danger); }
 .prio.important .prio-mark { color: var(--lt-warn); }
 .queue-list .about { margin: 0 0 8px; }
+/* a card of another notebook: whose it is, quiet, after its text (never a button of its own) */
+.where { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 40%; color: var(--lt-text-2); font-size: var(--lt-fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.where svg { width: 13px; height: 13px; flex: none; }
+.queue-list .top .where { margin-left: auto; max-width: 50%; }
 
 @media (max-width: 1100px) { .summary { display: none; } }
 @media (max-width: 760px) {

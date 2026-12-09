@@ -483,3 +483,42 @@ def test_a_host_gives_the_counts_and_the_twins_of_its_queue(browser: Browser, pa
     got = json.loads(browser.eval(script))
     assert got["count"] == "5" and "5 esperando" in got["summary"] and "1 bloqueante" in got["summary"]
     assert "q-01" in got["queue"] and "q-02" not in got["queue"] and "q-03" not in got["queue"]
+
+
+def test_a_host_queue_lists_the_cases_of_another_notebook_too(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-102: the map's queue list left out the cases of another notebook that the bar counted. With the
+    host's whole queue (opts.queue), every case is listed; one of another notebook names it and goes there on a click."""
+    open_page(browser, page)
+    script = """(async function(){
+      window.LASTRO_VIEW.destroy();
+      var el = document.getElementById('lastro-graph'), picked = [];
+      var mine = window.LASTRO_GRAPH.nodes.filter(function (n) { return n.type === 'Resolution' && (n.status === 'open' || n.status === 'deferred'); })
+        .map(function (n) { return {id: n.id, notebook: 'demo', priority: 'can_wait', kind: 'duplicate', proposal: n.label, about: []}; });
+      var away = {id: 'Resolution/r-invented', notebook: 'outro', priority: 'blocking', kind: 'conflict', proposal: 'Uma regra de outro caderno', about: ['Rule/invented']};
+      var g = LastroGraph.mountGraph(el, {data: window.LASTRO_GRAPH, lang: 'pt', icons: 'brand/icons.svg', embedded: true,
+        counts: {waiting: mine.length + 1, blocking: 1}, queue: mine.concat([away]),
+        onDecide: function (q) { picked.push(['decide', q.id]); }, onElsewhere: function (q) { picked.push(['elsewhere', q.id, q.notebook]); }});
+      await new Promise(function (r) { setTimeout(r, 1500); });
+      var head = Array.from(el.querySelectorAll('.tree-head')).filter(function (b) { return b.querySelector('.name').textContent === 'Fila'; })[0];
+      head.click();
+      var rows = el.querySelectorAll('.tree-list .tree-item').length, tree = head.querySelector('.n').textContent;
+      var where = el.querySelector('.tree-item .where');
+      var out = {mine: mine.length, tree: tree, rows: Array.from(head.parentNode.querySelectorAll('.tree-item')).length,
+        where: where && where.getAttribute('data-notebook'), first: head.parentNode.querySelector('.tree-item .txt').textContent,
+        bar: el.querySelector('[id$="queue-count"]').textContent};
+      where.closest('.tree-item').click();
+      g.setQuestion('pending');
+      await new Promise(function (r) { setTimeout(r, 700); });
+      out.panel = el.querySelectorAll('.queue-list > li').length;
+      out.panelWhere = el.querySelectorAll('.queue-list > li .where').length;
+      el.querySelector('.queue-list > li .where').closest('li').querySelector('.summary-line').click();
+      out.picked = picked;
+      g.destroy();
+      return JSON.stringify(out);
+    })()"""
+    got = json.loads(browser.eval(script))
+    total = got["mine"] + 1
+    assert got["tree"] == got["bar"] == str(total) and got["rows"] == total, got
+    assert got["where"] == "outro" and got["first"] == "Uma regra de outro caderno", got  # blocking comes first
+    assert got["panel"] == total and got["panelWhere"] == 1, got
+    assert got["picked"] == [["elsewhere", "Resolution/r-invented", "outro"]] * 2, got
