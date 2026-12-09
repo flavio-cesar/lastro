@@ -7,6 +7,7 @@
 import { api } from "../api.js";
 import { CATEGORY_ICON, clear, decisionHref, h, icon, mapHref, readerHref } from "../dom.js";
 import { getLang, t } from "../i18n.js";
+import { pendingIds } from "../pending.js";
 import { parse } from "../router.js";
 import { problem } from "./decisoes-card.js";
 import { createNoteDrawer } from "./note-drawer.js";
@@ -41,22 +42,17 @@ export function mount(el, params, ctx) {
   window.addEventListener("lastro-theme", onTheme);
   let mountGraph = null;
 
-  // A decision waits out its undo window in Decisions before it is sent (QA-2026-12-09-301). Decisions
-  // say it the moment it is taken, and say an undo, with `lastro:pending` {items: [card ids], undone}:
-  // the Map counts and lists the queue without those cards at once (read again now if on screen,
-  // else on its next visit), and takes them back on an undo.
-  const pending = new Set();
+  // A decision waits out its undo window before it is sent (QA-2026-12-09-301, 401). The decisions given and
+  // still in that window are the app's one set (pending.js, listening since Decisions first loaded, so a Map
+  // mounted for the first time during the window knows them too): the Map counts and lists the queue without
+  // those cards at once (read again now if on screen, else on its next visit), and takes them back on an undo.
   let shown = { pending: "", gone: new Set() }; // what the mounted map left out: the pending cards and their twins
   const landed = new Set(); // items a decision sent since then: the vault now says what the map already showed
-  const pendingKey = () => [...pending].sort().join("\n");
+  const pendingKey = () => pendingIds().sort().join("\n");
   const idsOf = (ev) => ((ev && ev.detail && ev.detail.items) || []).map((x) => String(x && typeof x === "object" ? x.id || x.item || "" : x || "")).filter(Boolean);
-  const onPending = (ev) => {
-    const ids = idsOf(ev);
-    if (!ids.length) return;
-    ids.forEach((id) => (ev.detail.undone ? pending.delete(id) : pending.add(id)));
-    if (st.visible && st.nb && !fresh()) openNotebook(st.nb, st.node);
-  };
-  const onDecided = (ev) => idsOf(ev).forEach((id) => { pending.delete(id); landed.add(id); });
+  // pending.js heard the event first (it was loaded before this screen): read again if the set changed
+  const onPending = () => { if (st.visible && st.nb && !fresh()) openNotebook(st.nb, st.node); };
+  const onDecided = (ev) => idsOf(ev).forEach((id) => landed.add(id));
   window.addEventListener("lastro:pending", onPending);
   window.addEventListener("lastro-decided", onDecided);
   // the mounted map says what the vault and the decisions still in their undo window say: a decision
@@ -66,15 +62,14 @@ export function mount(el, params, ctx) {
       if (!landed.size || ![...landed].every((id) => shown.gone.has(id))) return false;
       st.version = version;
       landed.clear();
-      shown.pending = [...shown.pending.split("\n")].filter((id) => pending.has(id)).sort().join("\n");
     }
     return shown.pending === pendingKey();
   }
 
-  // A decision is sent when the Decisions tab hides, so it may land after the Map is back on
-  // screen: hear it then too (Decisions bumps ctx.version) and read the vault again at once,
-  // unless the map already left that card out. Decisions bump the version, then say which items
-  // landed (lastro-decided): both are heard before the check.
+  // A decision is sent when its undo window ends, on whatever tab is in front, so it may land while the
+  // Map is on screen: hear it then (Decisions bumps ctx.version) and read the vault again at once, unless
+  // the map already left that card out. Decisions bump the version, then say which items landed
+  // (lastro-decided): both are heard before the check.
   let version = ctx.version || 0;
   Object.defineProperty(ctx, "version", {
     configurable: true, enumerable: true, get: () => version,
@@ -183,7 +178,7 @@ export function mount(el, params, ctx) {
   // The queue and the map without the cards still in their undo window: their items (and twins) leave
   // the queue, the counts and the map's queue notes, as they will once the decision is sent.
   function withoutPending(queue, data) {
-    const gone = new Set();
+    const gone = new Set(), pending = new Set(pendingIds());
     if (!pending.size || !queue || !queue.items) return { queue, data, gone };
     const left = [], counts = { ...(queue.counts || {}) };
     for (const card of queue.items) {

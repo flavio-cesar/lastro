@@ -23,3 +23,6 @@ window.addEventListener("lastro:pending", (ev) => {
 export function isPending(item) {
   return !!item && (taken.has(item.id) || (!!item.card && taken.has(item.card)));
 }
+
+// every card and twin id decided here and still taken (the Map leaves them out of its queue and counts)
+export function pendingIds() { return [...taken]; }
