@@ -77,7 +77,7 @@ const tests = {
     assert.equal(blocks[0].items[2].task, false);
     assert.equal(blocks[1].ordered, true);
     const out = html("- [x] done");
-    assert.match(out, /<input type="checkbox" disabled="" checked=""><\/input>done/);
+    assert.match(out, /<input type="checkbox" disabled="" checked="" name="task-1"><\/input>done/);
   },
   "tables, quotes, callouts, rules and fenced code"() {
     const md = "| a | b |\n|---|--:|\n| 1 | **2** |\n\n> quoted\n\n> [!warning] Careful\n> body\n\n---\n\n```js\nlet x = '<b>';\n```";

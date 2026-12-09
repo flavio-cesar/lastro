@@ -240,6 +240,7 @@ function renderBlock(b, d, o) {
           box.setAttribute("type", "checkbox");
           box.setAttribute("disabled", "");
           if (item.task) box.setAttribute("checked", "");
+          box.setAttribute("name", "task-" + item.line); // a field without id or name warns in the console
           li.appendChild(box);
         }
         fill(d, li, item.inline, o);
