@@ -13,8 +13,8 @@ import { t } from "../i18n.js";
 import { flip, play, spring } from "../motion.js";
 import { buildCard, empty, problem, skeleton } from "./decisoes-card.js";
 import { FILTERS, drawHead as paintHead, updateCounts as rollCounts } from "./decisoes-head.js";
+import { markNote, noteFilter, onNote, readNote } from "./decisoes-note.js";
 import { createNoteDrawer } from "./note-drawer.js";
-import { openItems } from "./note-view.js";
 
 const UNDO_MS = 6000;
 const GROUPS = ["blocking", "important", "can_wait"];
@@ -46,15 +46,13 @@ export function mount(el, params, ctx) {
   function visible() {
     const f = FILTERS.find((x) => x[0] === state.filter);
     const ids = state.note && state.note.ids;
-    return state.items.filter((c) => (!f || f[2](c)) && (!ids || ids.has(c.id)));
+    // only cards with a side on the note: the server counts the same way (api.facts)
+    return state.items.filter((c) => (!f || f[2](c)) && (!ids || (ids.has(c.id) && onNote(state.note, c).length)));
   }
 
-  // --- only the cards about one note (#/decisoes?nota=<path>&no=<claims>, dom.js noteDecisionsHref) ----
-  // The cards are the ones the note's drawer counted: its open items (note-view.js openItems), so "Decide · 3"
-  // shows those 3, the first one in focus (QA-2026-12-09-110). A chip says it and takes you back to all.
+  // --- only the cards about one note (decisoes-note.js): the first one in focus, a chip to see all again ----
   async function filterByNote(p) {
-    const claims = (p.no || "").split(",").filter(Boolean);
-    const want = { path: p.nota, claims, ids: null, focus: true };
+    const want = noteFilter(p.nota, (p.no || "").split(",").filter(Boolean));
     state.note = want;
     state.filter = "all";
     state.target = null;
@@ -62,7 +60,7 @@ export function mount(el, params, ctx) {
     try {
       const note = await api.file(p.nota);
       if (state.note !== want) return;
-      want.ids = new Set(openItems(note, claims).map((i) => i.id));
+      readNote(want, note);
     } catch (err) {
       if (state.note === want) state.note = null;
     }
@@ -106,7 +104,7 @@ export function mount(el, params, ctx) {
       if (folded) {
         box.appendChild(h("button", { type: "button", class: "fold", on: { click: () => { state.open.can_wait = true; draw(); } } },
           [icon("chevron-down"), h("span", { text: t("showGroup", cards.length) })]));
-      } else cards.forEach((c, k) => box.appendChild(buildCard(c, k, handlers)));
+      } else cards.forEach((c, k) => { const node = buildCard(c, k, handlers); if (state.note) markNote(state.note, node, c); box.appendChild(node); });
       list.appendChild(box);
     }
     markReading();

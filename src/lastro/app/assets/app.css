@@ -182,6 +182,7 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
 .seg > [disabled] { opacity: 0.45; cursor: not-allowed; }
 
 .muted { color: var(--lt-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* --- toast --------------------------------------------------------------------------- */
 .toast {

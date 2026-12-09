@@ -35,12 +35,13 @@ export function drawHead(head, state, on) {
     on: { click: () => on.pick(key) },
   }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
   if (state.note) {
-    // the note the cards are about: pressed while it filters, a press shows all again
-    const name = baseName(state.note.path);
+    // the note the cards are about (its sentence, or its file: decisoes.js filterByNote): pressed while it
+    // filters, a press shows all again; cut on screen, whole in its tooltip and its name
+    const name = noteName(state.note);
     const n = state.note.ids ? on.visible().length : "";
-    bar.appendChild(h("button", { type: "button", class: "dec-chip chip-note", "aria-pressed": "true", "data-tip": t("seeAll"),
+    bar.appendChild(h("button", { type: "button", class: "dec-chip chip-note", "aria-pressed": "true", "data-tip": `${name} · ${t("seeAll")}`,
       "aria-label": `${t("onlyNote")}: ${name} ${n}. ${t("seeAll")}`, on: { click: () => on.seeAll() } },
-    [icon("file"), h("span", { class: "lbl", text: name }), h("span", { class: "n", text: String(n) }), icon("x", "chip-x")]));
+    [icon(state.note.icon || "file"), h("span", { class: "lbl", text: name }), h("span", { class: "n", text: String(n) }), icon("x", "chip-x")]));
   }
   bar.appendChild(chip("all", null, t("all"), waiting));
   for (const [key, iconName, test] of FILTERS) {
@@ -74,6 +75,8 @@ export function updateCounts(head, state, on) {
   if (noteChip && state.note && state.note.ids) {
     const n = on.visible().length;
     setCount(noteChip.querySelector(".n"), n);
-    noteChip.setAttribute("aria-label", `${t("onlyNote")}: ${baseName(state.note.path)} ${n}. ${t("seeAll")}`);
+    noteChip.setAttribute("aria-label", `${t("onlyNote")}: ${noteName(state.note)} ${n}. ${t("seeAll")}`);
   }
 }
+
+function noteName(note) { return note.name || baseName(note.path); }
