@@ -235,7 +235,7 @@ async function main() {
   await until(`document.getElementById('shell').getAttribute('data-route') === 'decisoes' && !!document.querySelector('.dec .chip-note') && !!document.querySelector('.dec .card .dec-opt')`);
   await sleep(700);
   out.t202.cardsBefore = await ev(`document.querySelectorAll('.dec .card').length`);
-  // decided by a click, then straight to the Map: the answer is sent as Decisions hides
+  // decided by a click, then straight to the Map: the drawer counts it at once, in its undo window (401)
   await ev(`document.querySelector('.dec .card .dec-opt:not(.other)').click()`);
   await sleep(700);
   await ev(`location.hash = ${JSON.stringify(mapHash)}`);
