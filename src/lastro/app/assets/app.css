@@ -22,7 +22,8 @@ a { color: inherit; }
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr); /* a long trail in the bar never widens the page */
   overflow: hidden;
 }
 
@@ -89,20 +90,22 @@ a { color: inherit; }
 .top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .ro { display: flex; align-items: center; gap: 6px; font-size: var(--lt-fs-1); color: var(--lt-warn); font-weight: 600; padding: 0 6px; }
 
-/* --- the trail --------------------------------------------------------------------- */
+/* --- the trail: in the top bar, beside the tabs, so showing it moves nothing ------------- */
 .trail {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 0 18px;
+  height: 100%;
   font-size: var(--lt-fs-1);
   color: var(--lt-muted);
-  background: var(--lt-bg);
-  border-bottom: 1px solid var(--lt-line);
   overflow: hidden;
   white-space: nowrap;
 }
+.trail:not([hidden]) { animation: trail-in 240ms var(--lt-ease) both; }
+@keyframes trail-in { from { opacity: 0; transform: translateX(-6px); } }
+.trail .crumbs { padding-left: 12px; border-left: 1px solid var(--lt-line); height: 26px; }
 .trail .sep { width: 14px; height: 14px; opacity: 0.6; }
 .crumb { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 4px 6px; border-radius: var(--lt-radius-s); min-width: 0; }
 .crumb span { overflow: hidden; text-overflow: ellipsis; }
@@ -113,8 +116,7 @@ button.crumb { border: 0; background: transparent; color: inherit; font: inherit
 a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
 .crumb.now { color: var(--lt-text); font-weight: 600; }
 
-.view { grid-row: 3; position: relative; min-height: 0; overflow: hidden; }
-.trail { grid-row: 2; }
+.view { grid-row: 2; position: relative; min-height: 0; overflow: hidden; }
 .screen { position: absolute; inset: 0; min-height: 0; }
 /* a screen kept while another tab is in front: out of sight and out of reach, still as it was left */
 .screen[data-hidden] { visibility: hidden; pointer-events: none; }
@@ -237,10 +239,19 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
 .roll { display: inline-block; animation: roll 380ms var(--lt-ease); }
 @keyframes roll { from { opacity: 0; transform: translateY(-45%); } }
 
+/* --- middle screens: the trail keeps its last two steps (the way back and where you are) --- */
+@media (max-width: 1099px) {
+  .crumbs > li:not(:nth-last-child(-n+2)) { display: none; }
+  .crumbs > li:nth-last-child(2) .sep { display: none; }
+  .crumb { flex: none; max-width: 40%; }
+  .crumbs > li:last-child { flex: 1 1 auto; min-width: 0; }
+  .crumbs > li:last-child .crumb { max-width: 100%; }
+}
+
 /* --- small screens: the tabs go to the bottom, where the thumb is --------------------- */
 @media (max-width: 760px) {
-  .shell { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .shell::after { content: ""; grid-row: 4; height: calc(60px + env(safe-area-inset-bottom)); }
+  .shell { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .shell::after { content: ""; grid-row: 3; height: calc(60px + env(safe-area-inset-bottom)); }
   .app-top { height: 52px; gap: 10px; padding: 0 8px 0 14px; }
   .brand-tag { display: none; }
   .tabs {
@@ -258,11 +269,7 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
   .tab::after { top: -1px; bottom: auto; left: 30%; right: 30%; }
   .tab .ic { width: 22px; height: 22px; }
   .tab .badge { position: absolute; top: 6px; left: calc(50% + 6px); }
-  .trail { padding: 0 10px; min-height: 34px; }
-  .crumbs > li:not(:nth-last-child(-n+2)) { display: none; }
-  .crumbs > li:nth-last-child(2) .sep { display: none; }
-  .crumb { flex: none; max-width: 40vw; }
-  .crumb:last-child { flex: 1 1 auto; max-width: none; }
+  .trail .crumbs { padding-left: 8px; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .ro span { display: none; }
 }
