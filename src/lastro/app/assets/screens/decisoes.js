@@ -183,6 +183,7 @@ export function mount(el, params, ctx) {
     const place = node ? { box: node.parentElement, next: node.nextElementSibling, boxNext: node.parentElement.nextElementSibling } : null;
     const heir = node && node.contains(document.activeElement) ? neighbour(node) : null;
     state.pending = { c, at, node, place, body: { item: c.id, effect: option.effect, text: text || null }, timer: setTimeout(() => send(), UNDO_MS) };
+    announce(c, false);
     if (state.reading === c.id) { state.reading = null; markReading(); }
     ctx.counts({ ...ctx.state.counts, waiting: ctx.state.counts.waiting - 1,
       blocking: ctx.state.counts.blocking - (c.priority === "blocking" ? 1 : 0) });
@@ -305,6 +306,7 @@ export function mount(el, params, ctx) {
       node.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
     }
+    announce(p.c, true);
     ctx.refreshCounts();
     if (!node || !p.place || node.isConnected === false && !p.place.box) { draw(); focusCard(p.c.id); return; }
     node.dataset.back = "1";
@@ -345,6 +347,7 @@ export function mount(el, params, ctx) {
       window.dispatchEvent(new CustomEvent("lastro-decided", { detail: { items: done.items || [done.item] } }));
     } catch (err) {
       restore(p);
+      if (!p.later) announce(p.c, true); // not recorded: the card waits again, on every screen
       state.target = p.c.id;
       draw();
       ctx.toast(t("failed") + ": " + (err.message || err.title), { tone: "bad", icon: "alert", ms: 8000 });
@@ -357,6 +360,13 @@ export function mount(el, params, ctx) {
     const p = state.pending;
     if (!p || p.later) return counts;
     return { ...counts, waiting: counts.waiting - 1, blocking: counts.blocking - (p.c.priority === "blocking" ? 1 : 0) };
+  }
+
+  // A decision counts as taken the moment it is given, on every screen (the Map's queue, the drawers' "Decide
+  // · N"), though it is sent only when its undo window ends (QA-2026-12-09-301): the card and its twins, which
+  // are decided with it. Undone (or refused by the server), they wait again. "Later" is no decision: no word.
+  function announce(c, undone) {
+    window.dispatchEvent(new CustomEvent("lastro:pending", { detail: { items: [c.id, ...(c.twins || [])], undone } }));
   }
 
   function flush(keepalive) { if (state.pending) send(keepalive); }
@@ -380,10 +390,12 @@ export function mount(el, params, ctx) {
   });
 
   // a link with a note filters by it; a link with an item shows that card among all; a bare #/decisoes
-  // (the tab) finds the screen as it was left
+  // (the tab) finds the screen as it was left, but never a note's filter: that one lives only in the
+  // address, so the tab, a reload and the count beside the tab all show every card (QA-2026-12-09-302)
   function route(p) {
     if (p.nota) filterByNote(p);
     else if (p.i) { state.note = null; state.target = p.i; state.filter = "all"; draw(); }
+    else if (state.note) { state.note = null; state.filter = "all"; if (state.loaded) draw(true); trail(); }
   }
 
   load();
