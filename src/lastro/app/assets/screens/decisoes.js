@@ -3,7 +3,9 @@
 // A file under a sentence opens the note in a drawer beside the list: you read the rule you are
 // deciding without leaving the decision. An answer confirms the choice, the card slides out and the
 // ones below rise on a spring (FLIP); it is sent after a few seconds, so it can be undone, and undoing
-// brings the card back the way it left. "Later" keeps the card, last in its group, marked. The card in
+// brings the card back the way it left. The toast and its "Undo" follow you to any tab, so the answer is
+// sent only when that window ends, wherever you are (or at once when the page goes away), never because
+// Decisions went out of sight (QA-2026-12-09-401). "Later" keeps the card, last in its group, marked. The card in
 // focus takes keys (A, B, E, D). The screen is kept when you go to another tab, so coming back finds the
 // same scroll, filter, open note and card.
 
@@ -302,6 +304,7 @@ export function mount(el, params, ctx) {
       if (p.prev !== "deferred") markLater(node, false);
       const movers = [...list.querySelectorAll(".card, .grp-title, .fold")];
       await flip(movers, () => p.place.box.insertBefore(node, p.place.next && p.place.next.isConnected && p.place.next !== node ? p.place.next : null), "standard");
+      if (offScreen()) return;
       node.focus({ preventScroll: true });
       node.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
@@ -328,9 +331,13 @@ export function mount(el, params, ctx) {
     node.style.removeProperty("opacity");
     const { easing, duration } = spring("gentle");
     node.animate([{ opacity: 0, transform: "translateX(64px)" }, { opacity: 1, transform: "translateX(0)" }], { duration, easing });
+    if (offScreen()) return; // undone from another tab: the card waits in its place for your return
     node.focus({ preventScroll: true }); // the keyboard finds its place again (QA-2026-12-09-017)
     node.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+
+  // Decisions hidden behind another tab (router.js): kept, laid out, but not where the focus can go
+  function offScreen() { return el.hasAttribute("data-hidden"); }
 
   function focusCard(id) { const node = cardNode(id); if (node) node.focus({ preventScroll: true }); }
 
@@ -369,6 +376,8 @@ export function mount(el, params, ctx) {
     window.dispatchEvent(new CustomEvent("lastro:pending", { detail: { items: [c.id, ...(c.twins || [])], undone } }));
   }
 
+  // a decision still in its window is sent at once only when the page goes away (closed, reloaded) or a new
+  // answer takes its place; going to another tab keeps the window, and its "Undo", open (QA-2026-12-09-401)
   function flush(keepalive) { if (state.pending) send(keepalive); }
   window.addEventListener("pagehide", () => flush(true));
   el.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && drawer.isOpen()) drawer.close(); });
@@ -404,7 +413,7 @@ export function mount(el, params, ctx) {
   return {
     update(p) { route(p); },
     show(p) { route(p); trail(); },
-    hide() { flush(); },
+    hide() { /* the undo window stays open on the other tab: QA-2026-12-09-401 */ },
     unmount() { flush(); },
   };
 }

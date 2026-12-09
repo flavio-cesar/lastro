@@ -109,7 +109,7 @@ def test_after_a_decision_the_map_counts_what_still_waits_without_reloading(app)
         b.wait_for("!!document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])')", 15)
         b.eval("document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])').click()")
         time.sleep(0.3)
-        b.eval("location.hash = '#/mapa'")  # leaving Decisions sends the decision; the map hears it land
+        b.eval("location.hash = '#/mapa'")  # the map counts the decision at once; it is sent when its undo window ends (401)
         b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{before - 1}';}})()", 20)
         assert int(b.eval(count)) == server_waits(app, before - 1)
         assert f"{before - 1} esperando" in b.eval(summary)

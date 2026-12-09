@@ -90,6 +90,10 @@
 /* what the edge means, said once on the side: small and quiet like the card's labels, never a button */
 .side-on { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-bottom: 2px; font-size: var(--lt-fs-1); font-weight: 600; color: var(--lt-text-2); cursor: default; }
 .side-on .ic { width: 14px; height: 14px; color: var(--lt-accent); }
+/* a card with no side in the note: the side that is the same rule, written in another file, says so on a
+   quiet edge, so the note's own colour stays on what is in the note (QA-2026-12-09-206) */
+.dec-side.on-rule { box-shadow: inset 3px 0 0 var(--lt-muted); }
+.dec-side.on-rule .side-on, .dec-side.on-rule .side-on .ic { color: var(--lt-muted); }
 .side-body { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .side-quote .md-p { margin: 0; }
 .side-quote { margin: 0; font: 400 var(--lt-fs-2)/var(--lt-lh-read) var(--lt-font-read); color: var(--lt-text); overflow-wrap: anywhere; }

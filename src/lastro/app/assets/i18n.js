@@ -48,6 +48,8 @@ const STRINGS = {
     onlyNote: "Only this note", seeAll: "See all", noteDone: "Nothing else waits on this note",
     // qa3-telas
     onNote: "On this note",
+    // qa5-telas
+    sameRule: "Same rule in another file",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -93,6 +95,8 @@ const STRINGS = {
     onlyNote: "Só desta nota", seeAll: "Ver todas", noteDone: "Nada mais espera nesta nota",
     // qa3-telas
     onNote: "Nesta nota",
+    // qa5-telas
+    sameRule: "Mesma regra em outro arquivo",
   },
 };
 

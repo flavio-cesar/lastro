@@ -213,6 +213,7 @@ async function main() {
     const chip = document.querySelector('.dec .chip-note');
     const cards = [...document.querySelectorAll('.dec .card')].map((c) => ({ id: c.dataset.item,
       marked: [...c.querySelectorAll('.dec-side.on-note')].map((s) => (s.querySelector('.loc-path') || {}).textContent || ''),
+      rule: [...c.querySelectorAll('.dec-side.on-rule')].map((s) => (s.querySelector('.loc-path') || {}).textContent || ''),
       sides: [...c.querySelectorAll('.dec-side')].length }));
     return { chip: chip.querySelector('.lbl').textContent, label: chip.getAttribute('aria-label'), claimText: fact ? fact.text : null, file: ${JSON.stringify(AGENDA_NOTE.split("/").pop())}, cards };
   })()`);
@@ -235,7 +236,7 @@ async function main() {
   await until(`document.getElementById('shell').getAttribute('data-route') === 'decisoes' && !!document.querySelector('.dec .chip-note') && !!document.querySelector('.dec .card .dec-opt')`);
   await sleep(700);
   out.t202.cardsBefore = await ev(`document.querySelectorAll('.dec .card').length`);
-  // decided by a click, then straight to the Map: the answer is sent as Decisions hides
+  // decided by a click, then straight to the Map: the drawer counts it at once, in its undo window (401)
   await ev(`document.querySelector('.dec .card .dec-opt:not(.other)').click()`);
   await sleep(700);
   await ev(`location.hash = ${JSON.stringify(mapHash)}`);

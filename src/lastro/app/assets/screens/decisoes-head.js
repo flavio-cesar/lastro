@@ -6,7 +6,6 @@
 
 import { baseName, clear, h, icon, setCount } from "../dom.js";
 import { t } from "../i18n.js";
-import { notePlace } from "./decisoes-note.js";
 
 // No "blocking" filter: the blocking cards are the first group, under a title that counts them, and the
 // head says how many there are; a third place for the same number is noise (QA-2026-12-09-011).
@@ -36,14 +35,14 @@ export function drawHead(head, state, on) {
     on: { click: () => on.pick(key) },
   }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
   if (state.note) {
-    // the note the cards are about, named by what the cards show for it: the file and line of its side
-    // (decisoes-note.js notePlace; its file until the note is read), the whole sentence in the tooltip.
-    // Pressed while it filters, a press shows all again (QA-2026-12-09-206)
+    // the note the cards are about, named by the file you opened (never the place of one card: some cards show
+    // the same rule written in another file, and say so: decisoes-note.js), its sentence and whole path in the
+    // tooltip. Pressed while it filters, a press shows all again (QA-2026-12-09-206)
     const shown = state.note.ids ? on.visible() : [];
-    const place = notePlace(state.note, shown);
-    const label = place ? place.short : baseName(state.note.path);
+    const label = baseName(state.note.path);
     const sentence = noteName(state.note);
-    const tip = [place && sentence !== baseName(state.note.path) ? sentence : null, place ? place.full : state.note.path, t("seeAll")].filter(Boolean).join(" · ");
+    const where = state.note.path + (state.note.line ? ":" + state.note.line : "");
+    const tip = [sentence !== label ? sentence : null, where, t("seeAll")].filter(Boolean).join(" · ");
     const n = state.note.ids ? shown.length : "";
     bar.appendChild(h("button", { type: "button", class: "dec-chip chip-note", "aria-pressed": "true", "data-tip": tip,
       "aria-label": `${t("onlyNote")}: ${label} ${n}. ${t("seeAll")}`, on: { click: () => on.seeAll() } },
