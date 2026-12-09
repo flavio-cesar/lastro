@@ -550,3 +550,38 @@ def test_the_map_counts_a_decision_still_in_its_undo_window(app):
         b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
         seen = json.loads(b.eval(TREE_QUEUE))
         assert seen["n"] == seen["bar"] == str(waiting - 1), seen
+
+
+SUMMARY_CUT = """JSON.stringify((function(){
+  var p = document.querySelector('.mp .lt-graph .summary');
+  if (!p || !p.offsetWidth) return null;
+  var pr = p.getBoundingClientRect(), cut = false, bad = [];
+  Array.from(p.querySelectorAll('*')).concat([p]).forEach(function (e) {
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    var clipped = e.scrollWidth > e.clientWidth + 1 && s.overflow === 'hidden';
+    if (e !== p && r.right > pr.right + 0.5) bad.push('runs past the summary: ' + e.textContent);
+    if (clipped) { cut = true; if (s.textOverflow !== 'ellipsis' || s.display === 'flex') bad.push('cut with no ellipsis: ' + e.textContent); }
+  });
+  return {cut: cut, bad: bad, tip: p.getAttribute('data-tip') || p.getAttribute('title'), text: p.textContent};
+})())"""
+
+
+@chrome
+def test_the_map_summary_ends_in_an_ellipsis_when_it_is_cut(app):
+    """QA-2026-12-09-307: at 1100 px with a note open, the summary read "68 anotações · 6 esperando v", cut with no
+    ellipsis. A cut summary ends in an ellipsis and says itself whole in the tooltip."""
+    cuts = 0
+    with Browser(size=(1440, 900)) as b:
+        for width in (1100, 1120, 1180):
+            resize(b, width, 700)
+            open_map(b, app, "#/mapa?nb=studio&n=" + "Rule/commit-author-82df14".replace("/", "%2F"))
+            b.wait_for("document.querySelector('.mp .note-drawer') && !document.querySelector('.mp .note-drawer').hidden", 10)
+            time.sleep(0.8)
+            seen = json.loads(b.eval(SUMMARY_CUT))
+            if seen is None:
+                continue
+            assert not seen["bad"], (width, seen)
+            if seen["cut"]:
+                cuts += 1
+                assert (seen["tip"] or "").replace(" ", "").replace("·", "") == seen["text"].replace(" ", "").replace("·", ""), (width, seen)
+    assert cuts >= 1, "no width cut the summary: the test means nothing"

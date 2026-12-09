@@ -29,7 +29,11 @@ html:has(#lastro-graph), html:has(#lastro-graph) body { margin: 0; height: 100%;
 .lt-graph .mark { width: 18px; height: 18px; align-self: center; color: var(--lt-text); }
 .name { font-weight: 700; letter-spacing: -.01em; font-size: var(--lt-fs-3); }
 .notebook { color: var(--lt-text-2); font-size: var(--lt-fs-2); }
-.summary { margin: 0; color: var(--lt-text-2); font-size: var(--lt-fs-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
+.summary { margin: 0; color: var(--lt-text-2); font-size: var(--lt-fs-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; flex: 1 1 auto; min-width: 0; }
+/* short of room, the waiting part ends in an ellipsis after its number; the notes, the dot and the
+   blocking chip stay whole; the whole line is in the tooltip (queue.js) */
+.summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.summary > span:first-child, .summary > .sep, .summary > .warn { flex: none; overflow: visible; }
 .summary b { color: var(--lt-text); font-weight: 700; }
 .summary .sep { color: var(--lt-muted); }
 .summary .warn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--lt-danger) 15%, transparent); color: var(--lt-danger); font-weight: 600; }
