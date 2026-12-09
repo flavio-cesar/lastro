@@ -88,6 +88,37 @@ def test_a_written_answer_reaches_every_twin_with_its_text(api):
     assert all(e["status"] == "edited" and e["text"] == "Agents read only the latest agenda." for e in events)
 
 
+def test_a_written_answer_says_where_apply_puts_it(capsys):
+    """QA-2026-12-09-003: each card that takes a text names the file and line `lastro apply` changes for it,
+    and `lastro apply` (dry run) changes exactly that place once the text is recorded."""
+    import json
+
+    from lastro.cli import main
+
+    ctx = start.demo_context("en")
+    try:
+        api = Api(ctx)
+        cards = [c for c in api.queue()["items"] if any(o["effect"] == "edit" for o in c["options"])]
+        assert len(cards) >= 3
+        assert all(not c["edit_at"] for c in api.queue()["items"] if c not in cards), "only cards that take a text"
+        kinds = set()
+        run = ctx.workdir / "round" / "run"
+        for card in cards:
+            assert len(card["edit_at"]) == 1, card["edit_at"]  # every case of the invented notebook knows its place
+            [place] = card["edit_at"]
+            api.decide(card["id"], "edit", text="Agents read only the latest agenda.")
+            code = main(["apply", "--workspace", str(ctx.where.workspace.source), "--resolutions", str(run / "queue" / "resolutions.jsonl"),
+                         "--claims", str(run / "pairs" / "claims.jsonl"), "--inventory", str(run / "inventory" / "inventory.jsonl"),
+                         "--item", card["id"], "--dry-run", "--json"])
+            [item] = json.loads(capsys.readouterr().out)["items"]
+            assert code == 0 and item["status"] == "edited", item
+            assert (item["label"], item["line"]) == (place["path"], place["line"]), (card["kind"], place, item["label"], item["line"])
+            kinds.add((card["kind"], place["below"]))
+        assert ("newer_memory", True) in kinds and any(not below for _, below in kinds), kinds
+    finally:
+        shutil.rmtree(ctx.workdir, ignore_errors=True)
+
+
 def test_later_keeps_the_card_and_its_twins_waiting(api):
     queue = api.queue()
     card = next(c for c in queue["items"] if places(c) == SHARED)
@@ -194,6 +225,9 @@ def test_the_decisions_screen(size):
     assert nw["rows"] == 1, "the four answers fit on one row"
     # 030: the keys are shown in the tooltips; A decides the card in focus, typing in a field never does
     assert ["Tecla A", "A"] in r["keyTips"]["options"] and r["keyTips"]["later"].endswith("Tecla D"), r["keyTips"]
+    # 030 (retest): D and E are shown on "Later" and "Other: write it", as A and B are in the emblems
+    shown = r["keyTips"]["shown"]
+    assert shown["D"] == "D" and shown["E"] == "E" and shown["inside"], shown
     assert r["keyChosen"], "the key A chose the answer of the card in focus"
     assert r["typed"] == {"value": "a", "chosen": False, "leaving": False}, r["typed"]
     # 013: "Later" keeps the card in view, last in its group, marked; menu and head agree, before and after it is sent
@@ -206,11 +240,19 @@ def test_the_decisions_screen(size):
     assert int(after["head"]) == int(r["afterKey"]["before"]["head"]) - 1 and after["menu"] == after["head"], r["afterKey"]
     assert all(c["name"].endswith(" " + c["shown"]) for c in after["chips"]), after["chips"]
     assert r["afterKey"]["focusOnCard"], "after a decision the focus moves to the card that took its place"
+    # 103: the word of the blocking count follows its number, decided by key and brought back by undo
+    plural = lambda n: f"{n} bloqueante" if n == 1 else f"{n} bloqueantes"  # noqa: E731
+    for counted in (r["afterKey"]["before"], after, r["undo"]):
+        n = int(counted["blk"].split()[0]) if counted["blk"] else 0
+        assert not n or counted["blk"] == plural(n), counted
+    assert after["blk"] == "1 bloqueante", (r["afterKey"]["before"]["blk"], after["blk"])
     assert r["undo"]["focused"] and r["undo"]["index"] == r["keyIndex"], r["undo"]
     assert all(c["name"].endswith(" " + c["shown"]) for c in r["undo"]["chips"]), r["undo"]["chips"]
     # 003: the words say what happens to the text
     assert r["composer"]["label"] == "Texto novo da regra"
-    assert r["otherToast"] == "Texto novo guardado. Entra no arquivo quando você aplicar."
+    # the place `lastro apply` changes (test_a_written_answer_says_where_apply_puts_it): the memory card's
+    # text goes on a new line below the law it updates
+    assert r["otherToast"] == "Texto novo guardado. Entra abaixo de constitution.md:9 quando você aplicar.", r["otherToast"]
     # 019: the whole composer in view; "Other: write it" never alone on a row
     assert r["composer"]["buttonBottom"] <= min(r["composer"]["viewport"], r["composer"]["listBottom"]), r["composer"]
     assert r["composer"]["focusInField"]

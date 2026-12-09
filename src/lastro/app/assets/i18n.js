@@ -41,6 +41,11 @@ const STRINGS = {
     // qa-decisoes
     ruleText: "New text of the rule", textKept: "New text kept. It goes into the file when you apply.",
     key: (k) => `Key ${k}`,
+    // qa2-telas
+    textKeptAt: (p) => `New text kept. It goes into ${p} when you apply.`,
+    textKeptBelow: (p) => `New text kept. It goes below ${p} when you apply.`,
+    textKeptEither: (a, b) => `New text kept. It goes into ${a} or ${b} when you apply.`,
+    onlyNote: "Only this note", seeAll: "See all", noteDone: "Nothing else waits on this note",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -79,6 +84,11 @@ const STRINGS = {
     // qa-decisoes
     ruleText: "Texto novo da regra", textKept: "Texto novo guardado. Entra no arquivo quando você aplicar.",
     key: (k) => `Tecla ${k}`,
+    // qa2-telas
+    textKeptAt: (p) => `Texto novo guardado. Entra em ${p} quando você aplicar.`,
+    textKeptBelow: (p) => `Texto novo guardado. Entra abaixo de ${p} quando você aplicar.`,
+    textKeptEither: (a, b) => `Texto novo guardado. Entra em ${a} ou em ${b} quando você aplicar.`,
+    onlyNote: "Só desta nota", seeAll: "Ver todas", noteDone: "Nada mais espera nesta nota",
   },
 };
 

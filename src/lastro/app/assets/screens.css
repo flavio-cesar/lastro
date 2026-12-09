@@ -34,6 +34,9 @@
 .rd-name > span:not(.rd-lock) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-name > .ic { color: var(--lt-muted); }
 .rd-lock { color: var(--lt-muted); display: inline-flex; }
+/* the line being read, beside the file's name: the only place the file is named (QA-2026-12-09-107) */
+.rd-name > .rd-line { flex: none; overflow: visible; font: 600 var(--lt-fs-1)/1 var(--lt-font-mono); padding: 3px 6px; border-radius: 4px; background: var(--lt-surface-2); color: var(--lt-text-2); }
+.rd-name > .rd-line[hidden] { display: none; }
 .rd-changes { font-size: var(--lt-fs-1); color: var(--lt-muted); white-space: nowrap; }
 .rd-page { position: relative; padding: 34px clamp(20px, 5vw, 72px) 140px; }
 .rd-alert { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--lt-radius-m); background: color-mix(in oklab, var(--lt-danger) 10%, var(--lt-surface)); color: var(--lt-text); border: 1px solid color-mix(in oklab, var(--lt-danger) 40%, transparent); }

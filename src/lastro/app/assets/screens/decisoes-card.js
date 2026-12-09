@@ -35,6 +35,12 @@ function keyOf(c, o) {
   return !sided && at >= 0 && at < 2 ? "AB"[at] : null;
 }
 
+// The letter of a key on a button with no letter of its own (D on "Later", E on "Other: write it"), small and
+// quiet like the A and B of the answers, so the keys are seen by someone who never read a tooltip (QA-2026-12-09-030)
+function keyHint(key) {
+  return h("span", { class: "key-hint", "aria-hidden": "true", text: key });
+}
+
 // grouped: the card sits under a group title that already names its urgency, so the label leaves it out
 export function buildCard(c, k, on) {
   const titleId = "card-title-" + c.id;
@@ -49,7 +55,7 @@ export function buildCard(c, k, on) {
   const tools = h("span", { class: "card-tools" }, [
     first.claim ? h("a", { class: "ib", href: mapHref(first.claim, c.notebook), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("target")]) : null,
     h("button", { type: "button", class: "ib later", "data-tip": `${t("decideLater")} · ${t("key", "D")}`, "aria-label": t("decideLater"),
-      "aria-keyshortcuts": "D", disabled: on.readOnly, on: { click: () => on.later(c) } }, [icon("clock")]),
+      "aria-keyshortcuts": "D", disabled: on.readOnly, on: { click: () => on.later(c) } }, [icon("clock"), keyHint("D")]),
   ]);
   const head = h("header", { class: "card-head" }, [label, tools,
     h("h3", { class: "card-title", id: titleId, text: c.title || c.summary }),
@@ -75,6 +81,7 @@ export function buildCard(c, k, on) {
       isOther ? null : h("span", { class: "opt-label", text: o.label }),
       picked && picked.path ? h("span", { class: "opt-file", text: picked.path.split("/").pop().replace(/\.md$/i, "") }) : null,
       o.suggested ? h("span", { class: "opt-sug" }, [icon("check"), t("suggested")]) : null,
+      isOther && key ? keyHint(key) : null,
     ]);
     opts.appendChild(btn);
   }
@@ -85,7 +92,7 @@ export function buildCard(c, k, on) {
 function side(c, s, i, on) {
   const total = c.sides.length;
   const where = s.path ? h("a", { class: "loc", href: readerHref(s.path, s.line), "data-open-note": "",
-    on: { click: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return; ev.preventDefault(); on.openNote(c, s); } } }, [
+    on: { click: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return; ev.preventDefault(); on.openNote(c, s, ev.currentTarget); } } }, [
     icon(CATEGORY_ICON[s.category] || "note", "cat"), h("span", { class: "loc-path", text: s.path + (s.line ? ":" + s.line : "") }),
   ]) : null;
   const letter = total > 1 ? String.fromCharCode(65 + i) : null;

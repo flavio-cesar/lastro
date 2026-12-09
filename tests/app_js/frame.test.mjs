@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { barTip, fileProblem, groupFacts, openItems, sameSentence } from "../../src/lastro/app/assets/screens/note-view.js";
+import { noteDecisionsHref } from "../../src/lastro/app/assets/dom.js";
 
 const fact = (line, text, extra) => ({ line, line_end: line, claim: "Rule/" + line, category: "rule", status: "active", text, items: [], notebooks: ["studio"], ...extra });
 
@@ -45,6 +46,15 @@ const tests = {
     assert.deepEqual(openItems(note, "Rule/zz").map((i) => i.id), ["r-1", "r-2", "r-3"], "a node not on the note's lines: the whole note");
     assert.deepEqual(openItems({ facts: { lines: [] } }, "Rule/a"), []);
     assert.deepEqual(openItems(null, null), []);
+    // QA-2026-12-09-110: several claims (a Reader line that holds two), as the address's "no=a,b" gives them
+    assert.deepEqual(openItems(note, ["Rule/a", "Rule/b"]).map((i) => i.id), ["r-1", "r-2", "r-3"]);
+    assert.deepEqual(openItems(note, ["Rule/b"]).map((i) => i.id), ["r-1", "r-3"]);
+  },
+  // QA-2026-12-09-110: the address of the decisions about a note
+  "the address of a note's decisions"() {
+    assert.equal(noteDecisionsHref("studio/a b.md", "Rule/x"), "#/decisoes?nota=studio%2Fa+b.md&no=Rule%2Fx");
+    assert.equal(noteDecisionsHref("studio/a.md", ["Rule/x", "Rule/y"]), "#/decisoes?nota=studio%2Fa.md&no=Rule%2Fx%2CRule%2Fy");
+    assert.equal(noteDecisionsHref("studio/a.md", null), "#/decisoes?nota=studio%2Fa.md");
   },
   // QA-2026-12-09-031
   "a bar says what its colour means"() {

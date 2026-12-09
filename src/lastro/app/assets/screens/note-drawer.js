@@ -4,7 +4,7 @@
 //
 //   const drawer = createNoteDrawer(ctx, { onState })
 //   host.appendChild(drawer.el)
-//   drawer.open({ path, line, node, notebook, head })   head: optional elements shown above the note
+//   drawer.open({ path, line, node, notebook, head }, from)   head: optional elements shown above the note; from: the opener
 //   drawer.close(); drawer.isOpen(); drawer.state() -> { path, line, node, mode } | null
 //
 // Opening and closing move nothing that is on the screen: the thing that opened it (a card) is kept at
@@ -13,7 +13,7 @@
 // "Decide · N" for the items still open about the note.
 
 import { api } from "../api.js";
-import { baseName, clear, decisionHref, h, icon, mapHref, readerHref } from "../dom.js";
+import { baseName, clear, h, icon, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
@@ -22,12 +22,32 @@ import { fileProblem, openItems, renderNote, sameSentence, showLine } from "./no
 const EXIT_MS = 250;
 const TYPING = /^(INPUT|SELECT|TEXTAREA)$/;
 
-// Keep `anchor` where it is on the screen across `change` (a layout that gives or takes room).
+// Keep `anchor` where it is on the screen across `change` (a layout that gives or takes room): what is above
+// it may grow or shrink (a narrower list wraps its cards in more lines), and the scroll makes up for it.
+// Near the end of a list the scroll cannot go far enough once the list got shorter (the browser clamps it,
+// and the card drops: QA-2026-12-09-005), so the list gets that much room at its end (--keep-room, see
+// decisions.css), which it gives back as you scroll up, unseen.
 function keepInPlace(anchor, change) {
   const scroller = anchor && anchor.isConnected ? anchor.closest(".scroll") : null;
-  const before = scroller ? anchor.getBoundingClientRect().top : 0;
+  if (!scroller) { change(); return; }
+  const before = anchor.getBoundingClientRect().top;
   change();
-  if (scroller) scroller.scrollTop += anchor.getBoundingClientRect().top - before;
+  const want = scroller.scrollTop + anchor.getBoundingClientRect().top - before;
+  const short = want - (scroller.scrollHeight - scroller.clientHeight);
+  if (short > 0) setRoom(scroller, room(scroller) + Math.ceil(short));
+  scroller.scrollTop = want;
+}
+
+function room(scroller) { return parseFloat(scroller.style.getPropertyValue("--keep-room")) || 0; }
+function setRoom(scroller, px) {
+  scroller.style.setProperty("--keep-room", Math.max(0, px) + "px");
+  if (scroller.dataset.keepRoom) return;
+  scroller.dataset.keepRoom = "1";
+  scroller.addEventListener("scroll", () => {
+    const spare = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    const r = room(scroller);
+    if (r > 0 && spare > 0) setRoom(scroller, r - spare);
+  }, { passive: true });
 }
 
 export function createNoteDrawer(ctx, opts) {
@@ -56,13 +76,17 @@ export function createNoteDrawer(ctx, opts) {
   function report() { if (o.onState) o.onState(state()); }
   function state() { return st.target ? { ...st.target, mode: st.mode } : null; }
   function isOpen() { return !el.hidden && !st.closing; }
-  function anchor() { const a = st.opener; return a && a.isConnected ? a.closest(".card, .fact, li") || a : null; }
+  // the thing kept in place: the whole card that opened the note (not the side inside it, whose top moves
+  // when the card's title wraps in the narrower list), else the row
+  function anchor() { const a = st.opener; return a && a.isConnected ? a.closest(".card") || a.closest(".fact, li") || a : null; }
 
-  async function open(target) {
+  // from: the element that opened it, when the caller knows it (a click does not focus a link everywhere)
+  async function open(target, from) {
     if (dirty() && !confirm(t("leave"))) return;
     const same = st.target && st.note && st.target.path === target.path;
     const active = document.activeElement;
-    if (active && active !== document.body && !el.contains(active)) st.opener = active;
+    if (from && from.isConnected) st.opener = from;
+    else if (active && active !== document.body && !el.contains(active)) st.opener = active;
     st.target = { ...target };
     st.mode = "read";
     const ticket = ++st.ticket;
@@ -136,7 +160,8 @@ export function createNoteDrawer(ctx, opts) {
     const items = openItems(st.note, st.target.node);
     if (!items.length) return;
     const top = items[0].priority;
-    extra.appendChild(h("div", { class: "dr-acts nd-decide" }, [h("a", { class: "opt prio-" + top, href: decisionHref(items[0].id) },
+    // Decisions opens filtered to these cards, the first one in focus (QA-2026-12-09-110)
+    extra.appendChild(h("div", { class: "dr-acts nd-decide" }, [h("a", { class: "opt prio-" + top, href: noteDecisionsHref(st.target.path, st.target.node) },
       [icon(top === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (items.length > 1 ? ` · ${items.length}` : "") })])]));
   }
 
