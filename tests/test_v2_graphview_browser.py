@@ -197,3 +197,200 @@ def test_mount_graph_in_an_app_with_callbacks_and_destroy(browser: Browser, page
     assert ["select", "r-001"] in result["calls"] and "decide" in kinds and "open" in kinds
     assert result["theme"] == "light" and result["dark"] == "dark" and result["empty"] and not result["copy"]
     assert result["sprite"]  # in the app the icons come from the brand sprite file
+
+
+# --- QA 09/12/2026 -----------------------------------------------------------------------------
+
+
+def resize(b: Browser, width: int, height: int) -> None:
+    b.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
+
+
+@pytest.fixture(scope="module")
+def decided_page(tmp_path_factory) -> tuple[Path, set[str], set[str]]:
+    """The demo notebook with every blocking queue item already decided, as a later export writes it."""
+    skeleton, details = copy.deepcopy(demo_data.demo_notebook())
+    decided = {q["id"] for q in details["queue"]["queue"] if q["priority"] == "blocking"}
+    for node in skeleton["nodes"]:
+        if node["id"] in decided:
+            node["status"], node["flags"] = "approved", []
+    still = {q["id"] for q in details["queue"]["queue"]} - decided
+    out = tmp_path_factory.mktemp("graph-decided") / "page"
+    write_graph(skeleton, details, out, lang="pt")
+    return out / "index.html", decided, still
+
+
+def test_decided_queue_items_neither_count_nor_ring(browser: Browser, decided_page) -> None:
+    """QA-2026-12-09-001: the map counted every queue item, decided or not, as waiting and blocking."""
+    page, decided, still = decided_page
+    open_page(browser, page, "ask=pending")
+    browser.wait_for("document.querySelectorAll('.lt-graph .queue-list > li').length > 0", 10)
+    time.sleep(0.4)
+    seen = inspect(browser)
+    assert set(seen["queue"]) == still
+    assert browser.eval("document.querySelector('.lt-graph [id$=\"queue-count\"]').textContent") == str(len(still))
+    summary = browser.eval("document.querySelector('.lt-graph .summary').textContent")
+    assert f"{len(still)} esperando" in summary and "bloqueante" not in summary
+    assert browser.eval("document.querySelectorAll('.lt-graph .queue-list > li').length") == len(still)
+    listed = json.loads(browser.eval("JSON.stringify(Array.from(document.querySelectorAll('.lt-graph [data-decide-in-app]')).map(a=>a.getAttribute('data-decide-in-app')))"))
+    assert not decided & set(listed)
+    assert not [a for a in seen["alerts"] if a["rank"] == 3], "a decided blocking item still rings its notes"
+
+
+def test_the_queue_panel_has_no_instruction_line(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-024: "Most urgent first. A click opens the note." under the queue title."""
+    open_page(browser, page, "ask=pending")
+    browser.wait_for("document.querySelectorAll('.lt-graph .queue-list > li').length > 0", 10)
+    after = browser.eval("document.querySelector('.lt-graph [id$=\"q-title\"]').nextElementSibling.tagName")
+    assert after == "OL"
+    whole = browser.eval("document.querySelector('.lt-graph [id$=\"queue\"]').innerText")
+    assert "Um clique abre" not in whole and "Do mais urgente" not in whole
+
+
+def cards_clear_of_notes(seen: dict) -> list[str]:
+    bad = []
+    cards = seen["cards"]
+    for k, a in enumerate(cards):
+        for b in cards[k + 1:]:
+            if not (a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"]):
+                bad.append(f"cards {a['id']} and {b['id']} overlap")
+        for dot in seen["lit"]:
+            nx = min(max(dot["x"], a["x"]), a["x"] + a["w"])
+            ny = min(max(dot["y"], a["y"]), a["y"] + a["h"])
+            if (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2:
+                bad.append(f"card {a['id']} covers {dot['id']}")
+    return bad
+
+
+def test_cards_never_cover_a_note_at_rest_or_on_a_question(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-008: at rest and on "what holds", cards sat on the notes around them."""
+    try:
+        for width, height in ((1440, 900), (1100, 700), (390, 844)):
+            resize(browser, width, height)
+            for fragment in ("", "ask=holds"):
+                open_page(browser, page, fragment)
+                seen = inspect(browser)
+                assert seen["cards"] or width < 760, f"no card at all at {width}"
+                assert not cards_clear_of_notes(seen), (width, fragment, cards_clear_of_notes(seen)[:5])
+    finally:
+        resize(browser, 1440, 900)
+
+
+def test_with_a_note_selected_hover_shows_its_card_not_the_tip(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-009: with a note selected, hovering another showed the tip that follows the pointer."""
+    open_page(browser, page, "node=r-001")
+    seen = inspect(browser)
+    mine = next(c for c in seen["cards"] if c["id"] == "r-001")
+    skeleton, _ = demo_data.demo_notebook()
+    notes = [n["id"] for n in skeleton["nodes"] if n["type"] in ("Rule", "Decision", "State", "Memory") and n["id"] != "r-001"]
+    width = browser.eval("document.querySelector('.lt-graph .map').clientWidth")
+    near = []
+    for node in notes:
+        spot = json.loads(browser.eval(f"JSON.stringify(window.LASTRO_VIEW.where({json.dumps(node)}))"))
+        if spot and 40 < spot["x"] < width - 440 and 60 < spot["y"] < 840 and spot["r"] >= 4:
+            near.append((abs(spot["x"] - mine["x"]) + abs(spot["y"] - mine["y"]), node))
+    near.sort()
+    checked = 0
+    for _, node in near[:14]:
+        browser.move(5, 5)
+        time.sleep(0.3)
+        browser.eval("(function(){var t=document.querySelector('.lt-graph .tip');window.__tips=0;"
+                     "if(window.__tipObs)window.__tipObs.disconnect();"
+                     "window.__tipObs=new MutationObserver(function(){if(!t.hidden)window.__tips++;});"
+                     "window.__tipObs.observe(t,{attributes:true});})()")
+        x, y = screen_of(browser, node)
+        end = time.time() + 0.45
+        step = 0
+        while time.time() < end:
+            browser.move(x + (step % 3) - 1, y + (step % 2))
+            step += 1
+            time.sleep(0.008)
+        now = inspect(browser)
+        assert now["selected"] == "r-001"
+        if now["hovered"] != node:
+            continue
+        cards = {c["id"]: c for c in now["cards"]}
+        if node in cards:
+            assert browser.eval("window.__tips") == 0, f"the tip showed over {node}, which wears a card"
+            a, b = cards[node], cards["r-001"]
+            assert a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"], \
+                f"the card of {node} covers the selected note's card"
+            checked += 1
+        else:
+            assert now["tip"] and now["tip"]["node"] == node  # no room for a card: the tip says it
+    assert checked >= 3
+
+
+def test_search_results_are_options_of_the_list_box(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-018: a screen reader got an empty list box; the active result was not said."""
+    open_page(browser, page)
+    browser.eval("(function(){var q=document.querySelector('.lt-graph input[role=combobox]');q.focus();q.value='write';"
+                 "q.dispatchEvent(new Event('input',{bubbles:true}));})()")
+    browser.wait_for("!document.querySelector('.lt-graph .q-list').hidden", 5)
+    shown = json.loads(browser.eval("JSON.stringify(Array.from(document.querySelectorAll('.lt-graph .q-list li')).map(li=>li.querySelector('.txt').textContent))"))
+    assert len(shown) == 8
+    tree = browser.call("Accessibility.getFullAXTree")["nodes"]
+    options = [n for n in tree if (n.get("role") or {}).get("value") == "option" and not n.get("ignored")]
+    names = [(n.get("name") or {}).get("value", "") for n in options]
+    assert len(options) == 8 and all(any(name.startswith(text) for name in names) for text in shown), names
+    state = lambda: json.loads(browser.eval("JSON.stringify((function(){var q=document.querySelector('.lt-graph input[role=combobox]');"  # noqa: E731
+                                            "var on=document.querySelector('.lt-graph .q-list [aria-selected=true]');"
+                                            "return [q.getAttribute('aria-activedescendant'), on && on.id];})())"))
+    first = state()
+    assert first[0] and first[0] == first[1]
+    browser.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "ArrowDown", "code": "ArrowDown", "windowsVirtualKeyCode": 40})
+    second = state()
+    assert second[0] == second[1] and second[0] != first[0]
+
+
+def test_the_search_placeholder_is_short_and_whole(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-020: the placeholder was cut ("Busque uma anotação, arquivo ou assu")."""
+    measure = ("(function(){var q=document.querySelector('.lt-graph input[role=combobox]'),s=getComputedStyle(q),"
+               "c=document.createElement('canvas').getContext('2d');c.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;"
+               "return [c.measureText(q.placeholder).width, q.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)];})()")
+    try:
+        for width, height in ((1440, 900), (1100, 700), (390, 844)):
+            resize(browser, width, height)
+            open_page(browser, page)
+            need, room = json.loads(browser.eval(f"JSON.stringify({measure})"))
+            assert need <= room, (width, need, room)
+    finally:
+        resize(browser, 1440, 900)
+
+
+def test_on_a_phone_the_key_folds_behind_a_button(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-023: on a phone the key (about 229x113) sat over the bottom of the map."""
+    shown = "getComputedStyle(document.querySelector('.lt-graph .key')).display !== 'none'"
+    button = "getComputedStyle(document.querySelector('.lt-graph .key-btn')).display !== 'none'"
+    try:
+        resize(browser, 390, 844)
+        open_page(browser, page)
+        assert browser.eval(button) and not browser.eval(shown)
+        browser.eval("document.querySelector('.lt-graph .key-btn').click()")
+        assert browser.eval(shown) and browser.eval("document.querySelector('.lt-graph .key-btn').getAttribute('aria-expanded')") == "true"
+        resize(browser, 1440, 900)
+        open_page(browser, page)
+        assert browser.eval(shown) and not browser.eval(button)
+    finally:
+        resize(browser, 1440, 900)
+
+
+def test_a_host_gives_the_counts_and_the_twins_of_its_queue(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-001 with the cards of Decisions: the app counts cases, and twins are one line in the queue."""
+    open_page(browser, page)
+    script = """(async function(){
+      window.LASTRO_VIEW.destroy();
+      var el = document.getElementById('lastro-graph');
+      var g = LastroGraph.mountGraph(el, {data: window.LASTRO_GRAPH, lang: 'pt', icons: 'brand/icons.svg',
+        counts: {waiting: 5, blocking: 1}, twins: {'q-02': 'q-01', 'q-03': 'q-01'}, onDecide: function () {}});
+      await new Promise(function (r) { setTimeout(r, 1500); });
+      g.setQuestion('pending');
+      await new Promise(function (r) { setTimeout(r, 900); });
+      var out = {count: el.querySelector('[id$="queue-count"]').textContent, summary: el.querySelector('.summary').textContent,
+        queue: g.inspect().queue};
+      g.destroy();
+      return JSON.stringify(out);
+    })()"""
+    got = json.loads(browser.eval(script))
+    assert got["count"] == "5" and "5 esperando" in got["summary"] and "1 bloqueante" in got["summary"]
+    assert "q-01" in got["queue"] and "q-02" not in got["queue"] and "q-03" not in got["queue"]

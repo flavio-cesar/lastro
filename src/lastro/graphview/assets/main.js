@@ -13,12 +13,15 @@
  *     hash,        true on the static page: #node=<id> and #ask=<question> in the URL
  *     embedded,    true inside a host that has its own name, theme switch, questions and note
  *                  panel (lastro app): the block leaves those out and a click only calls onSelect
+ *     counts,      {waiting, blocking} the host already counts (the app counts its cards); without
+ *                  it the map counts the queue items that still wait (open or deferred)
+ *     twins,       {queue item id: id of the item that leads its case}: the queue lists a case once
  *     onOpenFile(path, line)   open a file at a line; with it, panels show "open in the file"
  *     onSelect(id)             a note was selected (id), or the selection was cleared (null)
  *     onDecide(item)           a queue item {id, priority, kind, proposal, about, command};
  *                              with it, panels show a "Decide" button
  *   });
- *   graph.focus(id); graph.setQuestion("conflict"); graph.setTheme("dark"); graph.destroy();
+ *   graph.focus(id); graph.clear(); graph.setQuestion("conflict"); graph.setTheme("dark"); graph.destroy();
  *
  * Questions: all, holds, always, heaviest, conflict, behind, pending.
  * Canvas 2D by hand, no library, no network. The static page (`lastro graph`) uses
@@ -28,7 +31,7 @@
 
 import { STRINGS, iconSvg } from "./strings.js";
 import { graphMarkup } from "./dom.js";
-import { installState } from "./state.js";
+import { installState, waits } from "./state.js";
 import { installTheme } from "./theme.js";
 import { installCamera } from "./camera.js";
 import { installBackground } from "./render/background.js";
@@ -67,7 +70,7 @@ export function mountGraph(el, opts) {
     var value = T[node.getAttribute("data-t")];
     if (typeof value === "string") node.textContent = value;
   });
-  [["btn-theme", T.theme], ["z-in", T.zoomIn], ["z-out", T.zoomOut], ["z-fit", T.fit], ["p-close", T.close], ["q-close", T.close], ["btn-side", T.filters]]
+  [["btn-theme", T.theme], ["z-in", T.zoomIn], ["z-out", T.zoomOut], ["z-fit", T.fit], ["p-close", T.close], ["q-close", T.close], ["btn-side", T.filters], ["key-btn", T.howToRead]]
     .forEach(function (pair) { v.$(pair[0]).setAttribute("title", pair[1]); });
   v.$("q").setAttribute("placeholder", T.searchPh);
   v.$("tree-q").setAttribute("placeholder", T.treeFilter);
@@ -85,7 +88,7 @@ export function mountGraph(el, opts) {
   var G = v.G = opts.data;
   v.canvas = v.$("map"); v.overlay = v.$("overlay"); v.labelCanvas = v.$("labels");
   v.ctx = v.canvas.getContext && v.canvas.getContext("2d");
-  var api = { focus: function () {}, setQuestion: function () {}, setTheme: function () {}, destroy: function () { el.replaceChildren(); } };
+  var api = { focus: function () {}, clear: function () {}, setQuestion: function () {}, setTheme: function () {}, destroy: function () { el.replaceChildren(); } };
   if (!G || !Array.isArray(G.nodes) || !Array.isArray(G.edges)) { message(T.noData); return api; }
   if (!v.ctx) { message(T.noCanvas); return api; }
   v.octx = v.overlay.getContext("2d"); v.lctx = v.labelCanvas.getContext("2d");
@@ -94,8 +97,10 @@ export function mountGraph(el, opts) {
     installFrame, installQuestions, installFocus, installPanels, installQueue, installTree, installInteraction].forEach(function (install) { install(v); });
 
   // --- start -----------------------------------------------------------------
-  v.nodes = G.nodes.slice();
-  v.edges = G.edges.slice();
+  // a queue item already decided is history, not the queue: it neither counts nor rings a note
+  var decided = new Set();
+  v.nodes = G.nodes.filter(function (n) { if (n.type === "Resolution" && !waits(n)) { decided.add(n.id); return false; } return true; });
+  v.edges = G.edges.filter(function (e) { return !decided.has(e.source) && !decided.has(e.target); });
   v.pairLines();
   v.assignFamilies(v.nodes);
   v.rebuild();
@@ -164,6 +169,7 @@ export function mountGraph(el, opts) {
 
   return {
     focus: function (id) { var i = v.byId.get(id); if (i !== undefined && !v.dead) v.select(i, { focus: true }); },
+    clear: function () { if (!v.dead) v.clearSelection(); },
     setQuestion: function (q) { if (!v.dead) v.setPreset(q); },
     setTheme: function (t) { if (!v.dead) v.setTheme(t); },
     destroy: function () {
@@ -182,6 +188,8 @@ export function mountGraph(el, opts) {
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
         tip: tip.hidden ? null : { node: v.tipNode >= 0 ? v.nodes[v.tipNode].id : null, text: tip.textContent },
         layers: Array.from(v.$("stage").querySelectorAll("canvas")).map(function (c) { return c.className; }),
+        alerts: v.ALERTS.map(function (i) { return { id: v.nodes[i].id, rank: v.NPR[i] }; }),
+        queue: v.queueEntries().map(function (q) { return q.id; }),
         lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; })
       };

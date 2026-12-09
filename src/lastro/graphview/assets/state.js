@@ -13,6 +13,9 @@ const EDGE_STATE = { normal: 0, conflict: 1, superseded: 2, suspect: 3 };
 export const OUT_STATUS = { revoked: 1, superseded: 1, suspended: 1 };
 export const PRIO_ORDER = { blocking: 0, important: 1, can_wait: 2 };
 export const PRIO_RANK = { can_wait: 1, important: 2, blocking: 3 };
+// what still waits for the person: the same rule as the app's queue (open or put off for later)
+export const WAITING = { open: 1, deferred: 1 };
+export function waits(node) { return WAITING[node.status] === 1 || (node.flags || []).indexOf("pending") >= 0; }
 // ETY: what an edge is; a PAIR is the line an open question draws between the notes it is about
 const EDGE_TYPE = { LOADS: 1, PAIR: 2, CONFLICTS_WITH: 3, SUPERSEDES: 4, ABOUT: 5, MENTIONED_IN: 6 };
 export const EDGE_STYLES = 7;

@@ -91,13 +91,16 @@ export function installInteraction(v) {
       }
       return;
     }
-    var hit = hitTest(p.x, p.y);
-    if (hit !== v.hovered) { v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit); }
+    var hit = hitTest(p.x, p.y), changed = hit !== v.hovered;
+    if (changed) {
+      v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit);
+      if (v.selected >= 0) v.kick(); // with a note selected, the one under the pointer gets its card in the next drawing
+    }
     v.tipNode = hit; v.tipPoint = p;
-    // with nothing selected the pointer focuses the note and its card comes with the
-    // next drawing, which decides (the frames keep coming while a note is in focus);
-    // deciding here would show the tip for the one frame before the card is drawn
-    if (hit >= 0 && v.selected >= 0) v.syncTip(); else v.hideTip();
+    // the card of the note under the pointer comes with the next drawing, which decides
+    // between card and tip; deciding here would show the tip for the one frame before the
+    // card is drawn. Once decided, a tip (only where no card fits) follows the pointer.
+    if (hit >= 0 && v.selected >= 0 && !changed) v.syncTip(); else v.hideTip();
   });
   function endPointer(ev) {
     var wasDrag = drag, p = point(ev);
@@ -116,7 +119,12 @@ export function installInteraction(v) {
   }
   v.listen(canvas, "pointerup", endPointer);
   v.listen(canvas, "pointercancel", endPointer);
-  v.listen(canvas, "pointerleave", function () { if (!drag) { v.hovered = -1; v.tipNode = -1; v.hideTip(); v.kickOverlay(); v.hoverIntent(-1); } });
+  v.listen(canvas, "pointerleave", function () {
+    if (drag) return;
+    var had = v.hovered >= 0;
+    v.hovered = -1; v.tipNode = -1; v.hideTip(); v.kickOverlay(); v.hoverIntent(-1);
+    if (had && v.selected >= 0) v.kick();
+  });
   v.listen(canvas, "wheel", function (ev) {
     ev.preventDefault();
     var p = point(ev), unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? v.H : 1;
@@ -149,6 +157,12 @@ export function installInteraction(v) {
     if (open) side.setAttribute("data-open", ""); else side.removeAttribute("data-open");
     $("btn-side").setAttribute("aria-expanded", open ? "true" : "false");
   });
+  v.listen($("key-btn"), "click", function () {
+    var open = !$("key").hasAttribute("data-open");
+    $("key").toggleAttribute("data-open", open);
+    $("key-btn").setAttribute("aria-expanded", open ? "true" : "false");
+    v.kick(); // the names step aside from the key, or take the room back
+  });
   v.listen($("btn-theme"), "click", function () { v.setTheme(v.isDark() ? "light" : "dark", true); });
   if (window.matchMedia) v.listen(window.matchMedia("(prefers-color-scheme: dark)"), "change", function () { v.systemChanged(); });
   var q = $("q");
@@ -159,7 +173,7 @@ export function installInteraction(v) {
     else if (ev.key === "Enter") { ev.preventDefault(); v.searchPick(); }
     else if (ev.key === "Escape") { q.value = ""; v.runSearch(); }
   });
-  v.listen(q, "blur", function () { setTimeout(function () { $("q-list").hidden = true; q.setAttribute("aria-expanded", "false"); }, 120); });
+  v.listen(q, "blur", function () { setTimeout(function () { $("q-list").hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }, 120); });
   v.listen($("tree-q"), "input", function () { clearTimeout(treeTimer); treeTimer = setTimeout(v.filterTree, 120); });
   // page keys, only while this graph is on screen: "/" goes to the search, Escape steps back
   v.listen(document, "keydown", function (ev) {

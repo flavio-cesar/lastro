@@ -4,7 +4,7 @@
  * only points there. */
 
 import { h } from "./dom.js";
-import { PRIO_ORDER, PRIO_RANK } from "./state.js";
+import { PRIO_ORDER, PRIO_RANK, waits } from "./state.js";
 import { ICONS } from "./strings.js";
 
 const PROBLEM_KINDS = { conflict: 1, duplicate: 1, newer_memory: 1 };
@@ -15,10 +15,15 @@ export function installQueue(v) {
   v.prioMark = function (priority) {
     return h("span", { class: "prio-mark", html: v.icon(priority === "blocking" ? ICONS.blocking : priority === "important" ? ICONS.important : ICONS.wait) });
   };
-  v.queueEntries = function () {
-    var seen = {}, list = [], DETAILS = v.DETAILS;
+  // The queue as the person reads it: one line per case. The host may say which items are twins
+  // of one case (opts.twins: {item id: id of the item that leads its case}); `all` keeps the twins,
+  // for the rings, which every waiting item puts on its notes.
+  v.queueEntries = function (all) {
+    var seen = {}, list = [], DETAILS = v.DETAILS, twins = v.opts.twins || {};
+    if (!all) Object.keys(twins).forEach(function (id) { if (twins[id] !== id) seen[id] = 1; });
+    // the detail lists every item ever raised; only those still on the map (still waiting) are the queue
     Object.keys(DETAILS).forEach(function (g) {
-      (DETAILS[g].queue || []).forEach(function (q) { if (!seen[q.id]) { seen[q.id] = 1; list.push(q); } });
+      (DETAILS[g].queue || []).forEach(function (q) { if (!seen[q.id] && v.byId.has(q.id)) { seen[q.id] = 1; list.push(q); } });
     });
     v.nodes.forEach(function (n) {
       if (n.type === "Resolution" && !seen[n.id]) { seen[n.id] = 1; list.push({ id: n.id, proposal: n.label }); }
@@ -91,7 +96,7 @@ export function installQueue(v) {
 
   // the priority of each queue item lands on the notes it is about, as the ring they wear
   v.applyQueue = function () {
-    v.queueEntries().forEach(function (q) {
+    v.queueEntries(true).forEach(function (q) {
       var r = v.byId.get(q.id), rank = PRIO_RANK[q.priority] || 1;
       var ends = (q.about || []).map(function (id) { return v.byId.get(id); }).filter(function (x) { return x !== undefined; });
       if (r !== undefined) {
@@ -113,12 +118,16 @@ export function installQueue(v) {
   };
 
   v.summarise = function () {
-    var waiting = 0, blocking = 0;
-    v.nodes.forEach(function (n, i) {
-      if (n.type !== "Resolution" || !((n.flags || []).indexOf("pending") >= 0 || v.NPR[i])) return;
-      waiting++;
-      if (v.NPR[i] === 3) blocking++;
-    });
+    var waiting = 0, blocking = 0, host = v.opts.counts;
+    if (host && typeof host.waiting === "number") { // the app counts its cards: the map says the same numbers
+      waiting = host.waiting; blocking = host.blocking || 0;
+    } else {
+      v.nodes.forEach(function (n, i) {
+        if (n.type !== "Resolution" || !waits(n)) return;
+        waiting++;
+        if (v.NPR[i] === 3) blocking++;
+      });
+    }
     // the numbers are the words that matter in the sentence: they carry the weight
     var part = function (n, key) { return h("span", null, [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]); };
     var summary = v.$("summary");

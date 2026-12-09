@@ -84,6 +84,7 @@ export function installTree(v) {
   v.runSearch = function () {
     var input = v.$("q"), q = norm(input.value.trim()), list = v.$("q-list");
     searchIndex = -1;
+    input.removeAttribute("aria-activedescendant");
     if (q.length < 2) {
       v.searchSet = null; v.searchList = [];
       list.hidden = true; input.setAttribute("aria-expanded", "false");
@@ -104,18 +105,22 @@ export function installTree(v) {
     v.setEmphasis();
     list.replaceChildren();
     if (!hits.length) list.appendChild(h("li", { class: "empty", role: "option", "aria-disabled": "true", text: T.noMatch }));
+    // each result is an option of the list box; the first is the active one, what Enter opens
     hits.slice(0, 8).forEach(function (x, k) {
       var n = v.nodes[x.i];
-      list.appendChild(h("li", { role: "option", id: v.p + "q-opt-" + k, "aria-selected": "false",
+      list.appendChild(h("li", { role: "option", id: v.p + "q-opt-" + k, "aria-selected": k === 0 ? "true" : "false",
+        "aria-label": humanLabel(n) + ", " + T.cat[catOf(n)],
         on: { mousedown: function (ev) { ev.preventDefault(); v.pickSearch(x.i); } } },
         [v.noteDot(x.i), h("span", { class: "txt", text: humanLabel(n) }), h("span", { class: "meta", text: T.cat[catOf(n)] })]));
     });
+    if (hits.length) { searchIndex = 0; input.setAttribute("aria-activedescendant", v.p + "q-opt-0"); }
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
   };
   v.pickSearch = function (i) {
     v.$("q-list").hidden = true;
     v.$("q").setAttribute("aria-expanded", "false");
+    v.$("q").removeAttribute("aria-activedescendant");
     v.select(i, { keyboard: true });
   };
   v.moveSearch = function (step) {
