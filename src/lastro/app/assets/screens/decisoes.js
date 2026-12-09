@@ -139,7 +139,9 @@ export function mount(el, params, ctx) {
     markReading();
     const node = cardNode(c.id);
     if (!node) return;
-    requestAnimationFrame(() => {
+    // once the list has narrowed (a transition: QA-2026-12-09-205) and the card's height is final
+    drawer.settled().then(() => {
+      if (!node.isConnected || state.reading !== c.id) return;
       const r = node.getBoundingClientRect(), l = list.getBoundingClientRect();
       const keep = 96; // this much of the card in view is enough to see which one it is
       const dy = r.top > l.bottom - keep ? r.top - (l.bottom - keep) : r.bottom < l.top + keep ? r.bottom - (l.top + keep) : 0;

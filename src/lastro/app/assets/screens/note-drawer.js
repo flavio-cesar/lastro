@@ -27,15 +27,58 @@ const TYPING = /^(INPUT|SELECT|TEXTAREA)$/;
 // Near the end of a list the scroll cannot go far enough once the list got shorter (the browser clamps it,
 // and the card drops: QA-2026-12-09-005), so the list gets that much room at its end (--keep-room, see
 // decisions.css), which it gives back as you scroll up, unseen.
+// The room changes over a few frames (Decisions narrows its list with a transition, QA-2026-12-09-205), so the
+// anchor is held at its height on every frame until the change has settled; a wheel or a touch lets go.
+// Its own lines rewrap as it narrows, so its height grows in steps (a line, a row of answers): what comes
+// after it follows its bottom a few pixels a frame instead of jumping (a transform that runs out).
+// Returns a promise that settles with it.
+const SETTLE_MS = 420;
+const FOLLOW_MAX_MS = 900;
 function keepInPlace(anchor, change) {
   const scroller = anchor && anchor.isConnected ? anchor.closest(".scroll") : null;
-  if (!scroller) { change(); return; }
+  if (!scroller) { change(); return Promise.resolve(); }
   const before = anchor.getBoundingClientRect().top;
+  const hold = () => {
+    const want = scroller.scrollTop + anchor.getBoundingClientRect().top - before;
+    const short = want - (scroller.scrollHeight - scroller.clientHeight);
+    if (short > 0) setRoom(scroller, room(scroller) + Math.ceil(short));
+    if (Math.abs(scroller.scrollTop - want) > 0.01) scroller.scrollTop = want;
+  };
+  // everything after the anchor inside the scroller, in order: its next siblings, then its parents' next siblings
+  const after = [];
+  for (let n = anchor; n && n !== scroller; n = n.parentElement) for (let s = n.nextElementSibling; s; s = s.nextElementSibling) after.push(s);
+  const bottom = () => anchor.getBoundingClientRect().bottom;
+  let shown = bottom(); // where the things after it are drawn to start, as the eye last saw them
+  const follow = (end) => {
+    const real = bottom(), gap = real - shown;
+    shown = end || Math.abs(gap) < 0.5 ? real : shown + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(1, Math.abs(gap) * 0.14));
+    const off = Math.round((shown - real) * 10) / 10;
+    for (const e of after) if (e.isConnected) { if (off) e.style.setProperty("translate", `0 ${off}px`); else e.style.removeProperty("translate"); }
+    return !off;
+  };
   change();
-  const want = scroller.scrollTop + anchor.getBoundingClientRect().top - before;
-  const short = want - (scroller.scrollHeight - scroller.clientHeight);
-  if (short > 0) setRoom(scroller, room(scroller) + Math.ceil(short));
-  scroller.scrollTop = want;
+  hold();
+  follow();
+  const mine = (scroller.lastroHold || 0) + 1; // a newer hold (the drawer opened again at once) takes over
+  scroller.lastroHold = mine;
+  return new Promise((done) => {
+    const start = performance.now();
+    let free = false;
+    const letGo = () => { free = true; };
+    scroller.addEventListener("wheel", letGo, { passive: true, once: true });
+    scroller.addEventListener("touchstart", letGo, { passive: true, once: true });
+    const step = (now) => {
+      if (scroller.lastroHold !== mine) free = true;
+      const going = !free && anchor.isConnected;
+      if (going) hold();
+      const caught = follow(!going || now - start > FOLLOW_MAX_MS);
+      if (going && (now - start < SETTLE_MS || !caught)) { requestAnimationFrame(step); return; }
+      scroller.removeEventListener("wheel", letGo);
+      scroller.removeEventListener("touchstart", letGo);
+      done();
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 function room(scroller) { return parseFloat(scroller.style.getPropertyValue("--keep-room")) || 0; }
@@ -52,7 +95,7 @@ function setRoom(scroller, px) {
 
 export function createNoteDrawer(ctx, opts) {
   const o = opts || {};
-  const st = { target: null, note: null, mode: "read", draft: "", ticket: 0, opener: null, closing: 0 };
+  const st = { target: null, note: null, mode: "read", draft: "", ticket: 0, opener: null, closing: 0, settle: Promise.resolve() };
   const head = h("header", { class: "nd-head" });
   const extra = h("div", { class: "nd-extra" });
   const bar = h("div", { class: "nd-bar", hidden: true });
@@ -129,7 +172,7 @@ export function createNoteDrawer(ctx, opts) {
     st.note = null;
     st.mode = "read";
     // out of the layout at once (what was beside it takes the room back, the card stays put), then the exit
-    keepInPlace(anchor(), () => { el.classList.remove("nd-in"); el.classList.add("nd-out"); report(); });
+    st.settle = keepInPlace(anchor(), () => { el.classList.remove("nd-in"); el.classList.add("nd-out"); report(); });
     st.closing = setTimeout(() => { st.closing = 0; el.hidden = true; el.classList.remove("nd-out"); }, EXIT_MS);
     const back = st.opener;
     if (focusInside && back && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
@@ -226,5 +269,6 @@ export function createNoteDrawer(ctx, opts) {
     body.prepend(result.alert);
   }
 
-  return { el, open, close, isOpen, state };
+  // settled(): resolves once the room beside the drawer stopped changing (the card it opened from held still)
+  return { el, open, close, isOpen, state, settled: () => st.settle };
 }

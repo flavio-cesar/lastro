@@ -23,9 +23,16 @@
 .dec { position: relative; }
 @media (min-width: 1100px) {
   .dec > .note-drawer { position: absolute; top: 0; right: 0; bottom: 0; grid-area: 1 / 1 / -1 / -1; }
-  .dec { --dec-ml: max(0px, calc((100% - 820px) / 2)); }
-  .dec[data-drawer] .dec-list > * { margin-left: var(--dec-ml); margin-right: max(var(--dec-ml), var(--nd-w)); }
-  .dec[data-drawer] .dec-head { width: auto; margin-left: max(0px, calc((100% - 868px) / 2)); margin-right: max(max(0px, calc((100% - 868px) / 2)), var(--nd-w)); }
+  .dec { --dec-ml: max(0px, calc((100% - 820px) / 2)); --dec-hm: max(0px, calc((100% - 868px) / 2)); }
+  /* both edges are lengths, open or closed, so the right one moves with a transition: the cards narrow and
+     the ones below follow over a few frames, never in one jump (QA-2026-12-09-205); the card being read is
+     held at its height on every frame by note-drawer.js */
+  /* an even curve: the width moves the same in every frame, so the lines rewrap a few at a time */
+  .dec { --dec-move: 340ms cubic-bezier(0.45, 0, 0.55, 1); }
+  .dec .dec-list > * { margin-left: var(--dec-ml); margin-right: var(--dec-ml); transition: margin-right var(--dec-move); }
+  .dec[data-drawer] .dec-list > * { margin-right: max(var(--dec-ml), var(--nd-w)); }
+  .dec .dec-head { width: auto; margin-left: var(--dec-hm); margin-right: var(--dec-hm); transition: margin-right var(--dec-move); }
+  .dec[data-drawer] .dec-head { margin-right: max(var(--dec-hm), var(--nd-w)); }
   /* the head keeps its height: the count steps down a size to stay on one line, the chips scroll */
   .dec .dec-sum { min-height: calc(var(--lt-fs-6) * 1.15); transition: font-size var(--lt-dur) var(--lt-ease); }
   .dec[data-drawer] .dec-sum { font-size: var(--lt-fs-5); flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
