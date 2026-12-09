@@ -276,3 +276,11 @@ button.summary-line:hover { color: var(--lt-focus); }
 .key .dot.big { width: 13px; height: 13px; }
 .key .dot.small { width: 6px; height: 6px; }
 .key .dot.alert { width: 11px; height: 11px; }
+
+/* a phone: the key folds away behind its button in the map's corner, so it never covers the notes */
+.key-btn { position: absolute; right: 10px; bottom: 10px; z-index: 4; background: var(--lt-surface-2); border: 1px solid var(--lt-line); }
+.key-btn[aria-expanded="true"] { color: var(--lt-text); background: var(--lt-surface-3); }
+@media (max-width: 760px) {
+  .key { display: none; right: 10px; bottom: 58px; max-width: calc(100% - 20px); }
+  .key[data-open] { display: grid; animation: open-down var(--lt-dur) var(--lt-ease); }
+}

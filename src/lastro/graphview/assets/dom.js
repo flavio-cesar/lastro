@@ -26,6 +26,8 @@ export function withAlpha(colour, a) {
 }
 
 // the whole block; `p` prefixes every id so two graphs can live on one page, `I` draws an icon
+var KEY_GLYPH = '<circle cx="6" cy="7" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="6" cy="17" r="1.6"/><path d="M10.5 7h8M10.5 12h8M10.5 17h8"/>';
+
 export function graphMarkup(p, I) {
   var CLOSE = I("i-close"), LENS = I("i-search");
   return '<div class="lt-graph" data-lastro-graph>' +
@@ -64,6 +66,9 @@ export function graphMarkup(p, I) {
     '<canvas class="labels" id="' + p + 'labels" aria-hidden="true"></canvas>' +
     '<div class="tip" id="' + p + 'tip" hidden></div>' +
     '<div class="key" id="' + p + 'key" aria-hidden="true"></div>' +
+    // on a phone the key folds away behind this button, so it never sits on the notes
+    '<button class="icon key-btn only-small" id="' + p + 'key-btn" type="button" aria-controls="' + p + 'key" aria-expanded="false">' + I(KEY_GLYPH) +
+      '<span class="sr-only" data-t="howToRead"></span></button>' +
     '<div class="zoom" role="group">' +
       '<button class="icon" id="' + p + 'z-in" type="button">' + I("i-zoom-in") + '<span class="sr-only" data-t="zoomIn"></span></button>' +
       '<button class="icon" id="' + p + 'z-out" type="button">' + I("i-zoom-out") + '<span class="sr-only" data-t="zoomOut"></span></button>' +
@@ -77,7 +82,7 @@ export function graphMarkup(p, I) {
   '</aside>' +
   '<aside class="panel" id="' + p + 'queue" aria-labelledby="' + p + 'q-title">' +
     '<div class="panel-head"><p class="kind" id="' + p + 'q-kicker"></p><button class="icon" id="' + p + 'q-close" type="button">' + CLOSE + '<span class="sr-only" data-t="close"></span></button></div>' +
-    '<h2 class="panel-title" id="' + p + 'q-title" tabindex="-1" data-t="queueTitle"></h2><p class="hint" data-t="queueHint"></p><ol class="queue-list" id="' + p + 'q-items"></ol>' +
+    '<h2 class="panel-title" id="' + p + 'q-title" tabindex="-1" data-t="queueTitle"></h2><ol class="queue-list" id="' + p + 'q-items"></ol>' +
   '</aside>' +
   '<div class="sr-only" id="' + p + 'live" aria-live="polite"></div>' +
   '</div>';

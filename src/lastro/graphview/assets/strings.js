@@ -3,13 +3,12 @@
 
 export const STRINGS = {
   en: {
-    filters: "Filters", search: "Search the map", searchPh: "Search a note, file or subject",
+    filters: "Filters", search: "Search the map", searchPh: "Search the map",
     queue: "Queue", theme: "Light or dark", ask: "Ask the map", howToRead: "How to read it", filter: "Filter", reset: "Show everything",
     kind: "Kind", readMode: "How agents read it", agent: "Agent", state: "Situation", minWeight: "Weighs at least",
     pendingOnly: "Only what waits for a decision", allLinks: "Show every link",
     zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "See the whole map", close: "Close",
     queueKicker: "Read only", queueKickerApp: "Queue", queueTitle: "Waiting for your decision",
-    queueHint: "Most urgent first. A click opens the note.",
     presets: [["all", "Everything"], ["holds", "What holds here?"], ["always", "What is always read?"], ["heaviest", "Which law weighs most?"],
       ["conflict", "Where do notes disagree?"], ["behind", "What was left behind?"], ["pending", "What waits for me?"]],
     notes: function (n) { return n + (n === 1 ? " note" : " notes"); },
@@ -55,13 +54,12 @@ export const STRINGS = {
       lead: "Around the notebook", leadRest: ", one community per subject; the heavy notes lead each one." }
   },
   pt: {
-    filters: "Filtros", search: "Buscar no mapa", searchPh: "Busque uma anotação, arquivo ou assunto",
+    filters: "Filtros", search: "Buscar no mapa", searchPh: "Buscar no mapa",
     queue: "Fila", theme: "Claro ou escuro", ask: "Pergunte ao mapa", howToRead: "Como ler", filter: "Filtrar", reset: "Mostrar tudo",
     kind: "Tipo", readMode: "Como os agentes leem", agent: "Agente", state: "Situação", minWeight: "Peso mínimo",
     pendingOnly: "Só o que espera decisão", allLinks: "Mostrar todas as ligações",
     zoomIn: "Aproximar", zoomOut: "Afastar", fit: "Ver o mapa inteiro", close: "Fechar",
     queueKicker: "Só leitura", queueKickerApp: "Fila", queueTitle: "Esperando a sua decisão",
-    queueHint: "Do mais urgente ao que pode esperar. Um clique abre a anotação.",
     presets: [["all", "Tudo"], ["holds", "O que vale aqui?"], ["always", "O que é sempre lido?"], ["heaviest", "Qual lei pesa mais?"],
       ["conflict", "Onde há conflito?"], ["behind", "O que ficou para trás?"], ["pending", "O que espera por mim?"]],
     notes: function (n) { return n + (n === 1 ? " anotação" : " anotações"); },
