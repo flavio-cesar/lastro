@@ -38,6 +38,9 @@ const STRINGS = {
     fileErr: { gone: "This file is not there any more.", notebook: "This notebook is not part of the workspace.", outside: "This file leaves its notebook.",
       excluded: "The notebook's profile leaves this file out.", notNote: "Only Markdown and text notes open here.", large: "This note is too large to open here.",
       encoding: "This file is not UTF-8 text.", path: "This path does not name a note.", readOnly: "Read only: nothing is written." },
+    // qa-decisoes
+    ruleText: "New text of the rule", textKept: "New text kept. It goes into the file when you apply.",
+    key: (k) => `Key ${k}`,
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -73,6 +76,9 @@ const STRINGS = {
     fileErr: { gone: "Este arquivo não existe mais.", notebook: "Este caderno não faz parte do espaço de trabalho.", outside: "Este arquivo sai do caderno.",
       excluded: "O perfil do caderno deixa este arquivo de fora.", notNote: "Só notas em Markdown ou texto abrem aqui.", large: "Esta nota é grande demais para abrir aqui.",
       encoding: "Este arquivo não é texto UTF-8.", path: "Este caminho não aponta para uma nota.", readOnly: "Só leitura: nada é gravado." },
+    // qa-decisoes
+    ruleText: "Texto novo da regra", textKept: "Texto novo guardado. Entra no arquivo quando você aplicar.",
+    key: (k) => `Tecla ${k}`,
   },
 };
 
