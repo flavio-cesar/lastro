@@ -175,9 +175,16 @@ export function installInteraction(v) {
   });
   v.listen(q, "blur", function () { setTimeout(function () { $("q-list").hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }, 120); });
   v.listen($("tree-q"), "input", function () { clearTimeout(treeTimer); treeTimer = setTimeout(v.filterTree, 120); });
-  // page keys, only while this graph is on screen: "/" goes to the search, Escape steps back
+  // page keys, only while this graph is on screen: "/" goes to the search, Escape steps back.
+  // A host may keep the graph in a screen it hides (visibility, inert) behind another tab: not on screen.
+  function onScreen() {
+    var root = v.root;
+    if (!root.isConnected || !root.offsetParent || root.closest("[inert]")) return false;
+    return !root.checkVisibility || root.checkVisibility({ visibilityProperty: true });
+  }
+  v.onScreen = onScreen;
   v.listen(document, "keydown", function (ev) {
-    if (!v.root.isConnected || !v.root.offsetParent) return;
+    if (!onScreen()) return;
     var typing = /^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "");
     if (ev.key === "/" && !typing) { ev.preventDefault(); q.focus(); return; }
     if (ev.key === "Escape" && !typing) {

@@ -154,6 +154,91 @@ def test_the_address_says_which_note_is_open(app):
         b.wait_for(f"{MAP}.inspect().selected === {json.dumps(NODE)}", 5)
 
 
+
+# --- reteste of 09/12/2026 -------------------------------------------------------------------------
+
+# what of the Map is still on screen once another tab is in front: every element of its hidden screen
+# that computes as visible, the graph's panels a hit test can see, and what a click on the queue
+# panel's place would reach
+LEAK = """JSON.stringify((function(){
+  var s = document.querySelector('.mp').closest('.screen');
+  if (!s.hasAttribute('data-hidden')) return {away: false};
+  var shown = Array.from(s.querySelectorAll('*')).filter(function (e) { return getComputedStyle(e).visibility === 'visible'; })
+    .map(function (e) { return e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className); });
+  var panels = Array.from(s.querySelectorAll('aside.panel')).filter(function (p) { return p.checkVisibility({visibilityProperty: true}); }).length;
+  var q = s.querySelector('aside.panel[id$="queue"]').getBoundingClientRect();
+  var hit = document.elementFromPoint(q.left + q.width / 2, q.top + Math.min(q.height / 2, 200));
+  return {away: true, shown: shown.slice(0, 6), count: shown.length, panels: panels, hitInMap: !!hit && s.contains(hit)};
+})())"""
+
+
+def open_queue(b: Browser) -> None:
+    b.eval("document.querySelector('.mp .lt-graph [id$=\"btn-queue\"]').click()")
+    b.wait_for("document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').hasAttribute('data-open')", 5)
+    b.wait_for("!!document.querySelector('.mp .lt-graph [data-decide]')", 10)
+    time.sleep(0.4)
+    assert b.eval(QUEUE_SHOWN), "the queue panel opens on the Map"
+
+
+QUEUE_SHOWN = "document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').checkVisibility({visibilityProperty: true})"
+
+
+@chrome
+def test_the_map_queue_panel_leaves_with_the_map(app):
+    """QA-2026-12-09-101: the Map's queue panel stayed drawn over Decisions (and the Reader) after the tab changed,
+    stale and under no one's control, whether the person left by the tabs, by the brand or by "Decide" in it."""
+    ways = [
+        ("tab to Decisions", "document.querySelector('#tabs a[data-route=decisoes]').click()", "decisoes", False),
+        ("tab to the Reader", "document.querySelector('#tabs a[data-route=leitor]').click()", "leitor", False),
+        ("the brand, home", "document.querySelector('a.brand').click()", "decisoes", False),
+        ("Decide in the panel", "document.querySelector('.mp .lt-graph [data-decide]').click()", "decisoes", False),
+        ("tab with the drawer open", "document.querySelector('#tabs a[data-route=decisoes]').click()", "decisoes", True),
+    ]
+    with Browser(size=(1440, 900)) as b:
+        for name, leave, route, drawer in ways:
+            open_map(b, app)
+            if drawer:
+                select(b)
+            open_queue(b)
+            b.eval(leave)
+            b.wait_for(f"location.hash.indexOf('#/{route}') === 0", 5)
+            time.sleep(0.6)  # past every fade
+            seen = json.loads(b.eval(LEAK))
+            assert seen["away"], name
+            assert seen["panels"] == 0 and not seen["hitInMap"], (name, seen)
+            assert seen["count"] == 0, (name, seen)
+            # and back: the Map is as it was left, its queue still open
+            b.eval("document.querySelector('#tabs a[data-route=mapa]').click()")
+            b.wait_for("!document.querySelector('.mp').closest('.screen').hasAttribute('data-hidden')", 5)
+            b.wait_for(QUEUE_SHOWN, 5)
+
+
+@chrome
+def test_the_hidden_map_hears_no_keys(app):
+    """QA-2026-12-09-101, the same leak by keyboard: with the Map hidden behind Decisions, Escape still closed
+    its queue and its note, and "/" went to its search."""
+    def away_and_press() -> None:
+        b.eval("document.querySelector('#tabs a[data-route=decisoes]').click()")
+        b.wait_for("location.hash.indexOf('#/decisoes') === 0", 5)
+        time.sleep(0.5)
+        b.eval("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+        for key, code, name in (("Escape", 27, "Escape"), ("/", 191, "Slash")):
+            for kind in ("keyDown", "keyUp"):
+                b.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": name, "windowsVirtualKeyCode": code})
+        assert not b.eval("document.querySelector('.mp').contains(document.activeElement)")
+
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        select(b)
+        away_and_press()
+        assert b.eval(f"{MAP}.inspect().selected") == NODE, "Escape on Decisions closed the Map's note"
+        open_map(b, app)
+        open_queue(b)
+        away_and_press()
+        assert b.eval("document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').hasAttribute('data-open')"), \
+            "Escape on Decisions closed the Map's queue"
+
+
 @chrome
 def test_on_a_phone_the_questions_show_they_scroll(app):
     """QA-2026-12-09-023: on a phone the questions were cut at the edge with no sign that the bar scrolls."""
