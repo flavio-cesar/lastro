@@ -34,6 +34,7 @@ function startTheme() {
 }
 
 // --- the toast: one message at a time, with an optional action and a countdown -----------
+// text: a string, or a list of strings and elements (a file's place, kept in one piece: decisoes.js)
 let toastTimer = 0;
 function toast(text, opts) {
   const box = $("toast");
@@ -42,7 +43,7 @@ function toast(text, opts) {
   clear(box);
   box.hidden = false;
   box.className = "toast" + (o.tone ? " toast-" + o.tone : "");
-  append(box, [icon(o.icon || "check"), h("span", { class: "toast-text", text })]);
+  append(box, [icon(o.icon || "check"), h("span", { class: "toast-text" }, [].concat(text))]);
   if (o.action) box.appendChild(h("button", { type: "button", class: "toast-act", on: { click: () => { hideToast(); o.action.run(); } } },
     [icon(o.action.icon || "undo"), h("span", { text: o.action.label })]));
   const ms = o.ms || 3200;

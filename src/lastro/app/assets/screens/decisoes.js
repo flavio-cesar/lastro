@@ -222,13 +222,19 @@ export function mount(el, params, ctx) {
   }
 
   // where `lastro apply` puts a written answer: the file and line the server read from apply's rules
-  // (cards.edit_place); both sides when the card cannot tell which one changes
+  // (cards.edit_place); both sides when the card cannot tell which one changes. Each place is its own
+  // element, kept whole by the toast (QA-2026-12-09-201)
   function keptWhere(c) {
-    const at = (p) => `${baseName(p.path)}${p.line ? ":" + p.line : ""}`;
+    const at = (p) => h("span", { class: "toast-place", text: `${baseName(p.path)}${p.line ? ":" + p.line : ""}` });
     const places = (c.edit_at || []).filter((p) => p.path);
-    if (places.length === 1) return t(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
-    if (places.length > 1) return t("textKeptEither", at(places[0]), at(places[1]));
+    if (places.length === 1) return words(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
+    if (places.length > 1) return words("textKeptEither", at(places[0]), at(places[1]));
     return t("textKept");
+  }
+
+  // a sentence of i18n.js with elements where its arguments go
+  function words(key, ...parts) {
+    return t(key, ...parts.map((_, k) => `\u0000${k}\u0000`)).split(/\u0000(\d+)\u0000/).map((bit, k) => (k % 2 ? parts[+bit] : bit)).filter((bit) => bit !== "");
   }
 
   // "Later": the card stays in view, moves to the end of its group with the "Later" mark, and still

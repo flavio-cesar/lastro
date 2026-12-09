@@ -190,6 +190,9 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
   transform: translateX(-50%);
   z-index: 20;
   display: flex; align-items: center; gap: 12px;
+  /* as wide as its message on one line, up to the cap; past it the message wraps (a fixed box at left: 50%
+     would otherwise only get the right half of the screen to lay out in) */
+  width: max-content;
   max-width: min(560px, calc(100vw - 24px));
   padding: 8px 8px 8px 16px;
   border-radius: var(--lt-radius-l);
@@ -202,7 +205,10 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
 .toast > .ic { width: 28px; height: 28px; padding: 6px; border-radius: 14px; background: var(--lt-ok-soft); color: var(--lt-ok); }
 .toast-bad { border-left-color: var(--lt-danger); }
 .toast-bad > .ic { background: var(--lt-danger-soft); color: var(--lt-danger); }
-.toast-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 0; }
+/* the whole message, on two lines when it needs them: a file and its line are never cut (QA-2026-12-09-201);
+   the place moves to the next line in one piece, and breaks only when it is wider than the whole toast */
+.toast-text { flex: 1; min-width: 0; padding: 8px 0; line-height: 1.4; overflow-wrap: anywhere; }
+.toast-place { display: inline-block; max-width: 100%; font-family: var(--lt-font-mono); font-size: 0.94em; overflow-wrap: anywhere; }
 .toast-act {
   display: inline-flex; align-items: center; gap: 6px;
   height: 36px; padding: 0 12px;
