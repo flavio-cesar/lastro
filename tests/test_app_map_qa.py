@@ -239,6 +239,91 @@ def test_the_hidden_map_hears_no_keys(app):
             "Escape on Decisions closed the Map's queue"
 
 
+TREE_QUEUE = """JSON.stringify((function(){
+  var head = Array.from(document.querySelectorAll('.mp .tree-head')).filter(function (b) { return b.querySelector('.name').textContent === 'Fila'; })[0];
+  if (head.getAttribute('aria-expanded') !== 'true') head.click();
+  var items = Array.from(head.parentNode.querySelectorAll('.tree-item .txt')).map(function (e) { return e.textContent; });
+  return {n: head.querySelector('.n').textContent, items: items,
+    bar: document.querySelector('.mp .lt-graph [id$="queue-count"]').textContent};
+})())"""
+
+
+@chrome
+def test_the_queue_in_every_note_counts_cards_like_the_bar(app):
+    """QA-2026-12-09-102: the "Queue" group of "Every note" counted the twins: 24 with the bar at 14."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        seen = json.loads(b.eval(TREE_QUEUE))
+        waiting = app.api.state()["counts"]["waiting"]
+        assert seen["n"] == seen["bar"] == str(waiting), seen
+        assert len(seen["items"]) == waiting, seen
+        assert len(set(seen["items"])) == len(seen["items"]), "an item listed twice"
+        twins = sum(len(card.get("twins") or []) for card in app.api.queue()["items"])
+        assert twins, "the invented notebook has twins: the test means something"
+        # after a decision, the same number everywhere
+        b.eval("location.hash = '#/decisoes'")
+        b.wait_for("!!document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])')", 15)
+        b.eval("document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])').click()")
+        time.sleep(0.3)
+        b.eval("location.hash = '#/mapa'")
+        b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{waiting - 1}';}})()", 20)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        again = json.loads(b.eval(TREE_QUEUE))
+        assert again["n"] == again["bar"] == str(app.api.state()["counts"]["waiting"]) == str(waiting - 1), again
+        assert len(again["items"]) == waiting - 1
+
+
+@chrome
+def test_what_the_map_says_to_a_screen_reader_matches_the_screen(app):
+    """QA-2026-12-09-108: the canvas named "the questions on the left" (they sit on top) and the spoken line
+    said 69 notes with the bar at 68."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        label = b.eval("document.querySelector('.mp .lt-graph canvas.map').getAttribute('aria-label')")
+        assert "no topo" in label and "esquerda" not in label, label
+        bar = b.eval("document.querySelector('.mp .lt-graph .summary b').textContent")
+        spoken = b.eval("document.querySelector('.mp .lt-graph .showing').textContent")
+        assert f" {bar} " in f" {spoken} ", (bar, spoken)
+        assert bar in label
+
+
+@chrome
+def test_every_note_cuts_long_names_with_an_ellipsis_and_never_scrolls_sideways(app):
+    """QA-2026-12-09-109: names cut in the middle of a word with no ellipsis, and a sideways scrollbar under the list."""
+    probe = """JSON.stringify((function(){
+      var side = document.querySelector('.mp .lt-graph .side');
+      var cut = Array.from(side.querySelectorAll('.tree-item')).map(function (b) {
+        var t = b.querySelector('.txt'), r = b.getBoundingClientRect(), sr = side.getBoundingClientRect();
+        return {long: t.scrollWidth > t.clientWidth + 1, ellipsis: getComputedStyle(t).textOverflow === 'ellipsis',
+          tip: b.getAttribute('data-tip') || '', text: t.textContent, inside: r.right <= sr.right + 0.5};
+      });
+      return {scroll: side.scrollWidth, client: side.clientWidth, items: cut};
+    })())"""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        b.eval(TREE_QUEUE)  # opens the queue group, the one with the longest names
+        time.sleep(0.4)
+        seen = json.loads(b.eval(probe))
+        assert seen["scroll"] == seen["client"], seen["scroll"] - seen["client"]
+        longs = [i for i in seen["items"] if i["long"]]
+        assert longs, "some names are longer than the column"
+        for item in seen["items"]:
+            assert item["inside"], item
+            if item["long"]:
+                assert item["ellipsis"] and item["tip"] == item["text"], item
+
+
+@chrome
+def test_the_filter_checkboxes_have_names(app):
+    """QA-2026-12-09-040: the checkboxes of "More filters" had neither id nor name."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        names = json.loads(b.eval("JSON.stringify(Array.from(document.querySelectorAll('.mp .lt-graph .filters input[type=checkbox]')).map(function(i){return i.name;}))"))
+        assert len(names) >= 5 and all(names), names
+
+
 @chrome
 def test_on_a_phone_the_questions_show_they_scroll(app):
     """QA-2026-12-09-023: on a phone the questions were cut at the edge with no sign that the bar scrolls."""

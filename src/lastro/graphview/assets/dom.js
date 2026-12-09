@@ -55,9 +55,9 @@ export function graphMarkup(p, I) {
       '<div class="field"><label for="' + p + 'f-state" data-t="state"></label><div class="select"><select id="' + p + 'f-state"></select></div></div>' +
       '<div class="field"><label for="' + p + 'f-weight"><span data-t="minWeight"></span> <output id="' + p + 'f-weight-out" for="' + p + 'f-weight">0</output></label>' +
         '<input id="' + p + 'f-weight" type="range" min="0" max="10" step="1" value="0"></div>' +
-      '<label class="switch"><input id="' + p + 'f-context" type="checkbox"><span data-t="showContext"></span></label>' +
-      '<label class="switch"><input id="' + p + 'f-pending" type="checkbox"><span data-t="pendingOnly"></span></label>' +
-      '<label class="switch"><input id="' + p + 'f-edges" type="checkbox"><span data-t="allLinks"></span></label>' +
+      '<label class="switch"><input id="' + p + 'f-context" name="context" type="checkbox"><span data-t="showContext"></span></label>' +
+      '<label class="switch"><input id="' + p + 'f-pending" name="pending" type="checkbox"><span data-t="pendingOnly"></span></label>' +
+      '<label class="switch"><input id="' + p + 'f-edges" name="all-links" type="checkbox"><span data-t="allLinks"></span></label>' +
     '</div></details>' +
   '</aside>' +
   '<main class="stage" id="' + p + 'stage">' +

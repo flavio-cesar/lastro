@@ -132,7 +132,8 @@ export function mountGraph(el, opts) {
   v.$("notebook").textContent = G.notebook;
   if (opts.hash) document.title = "Lastro · " + G.notebook;
   v.summarise();
-  v.canvas.setAttribute("aria-label", T.canvasLabel(v.noteCount()));
+  // embedded, the host shows the questions in its top bar; on the static page they are in the left column
+  v.canvas.setAttribute("aria-label", (opts.embedded ? T.canvasLabelApp : T.canvasLabel)(v.noteCount()));
   // the queue's detail is small and says what blocks: it comes at once, not on a click
   var queueGroups = new Set();
   v.nodes.forEach(function (n) { if (n.type === "Resolution") queueGroups.add(n.group); });

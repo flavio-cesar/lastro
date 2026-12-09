@@ -18,6 +18,11 @@ export function installQueue(v) {
   // The queue as the person reads it: one line per case. The host may say which items are twins
   // of one case (opts.twins: {item id: id of the item that leads its case}); `all` keeps the twins,
   // for the rings, which every waiting item puts on its notes.
+  // a twin: a queue item another item leads, so the person sees its case once (the static page has none)
+  v.isTwin = function (i) {
+    var twins = v.opts.twins, id = v.nodes[i].id;
+    return !!twins && v.isQueue(i) && !!twins[id] && twins[id] !== id;
+  };
   v.queueEntries = function (all) {
     var seen = {}, list = [], DETAILS = v.DETAILS, twins = v.opts.twins || {};
     if (!all) Object.keys(twins).forEach(function (id) { if (twins[id] !== id) seen[id] = 1; });
