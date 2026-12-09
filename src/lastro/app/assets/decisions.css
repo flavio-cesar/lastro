@@ -14,7 +14,6 @@
 .dec-sum .blk-n { font-variant-numeric: tabular-nums; }
 .dec-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .dec-chips .dec-chip:not(:first-child) .ic { color: var(--lt-text-2); }
-.dec-chips .chip-blocking .ic { color: var(--lt-danger); }
 .dec-chips .dec-chip[aria-pressed="true"] .ic { color: var(--lt-accent-text); }
 
 .dec-list { padding: 0 24px 110px; }
@@ -52,6 +51,10 @@
 .card.leaving { pointer-events: none; border-color: var(--lt-accent); }
 .card.reading { border-color: var(--lt-accent); box-shadow: 0 0 0 3px var(--lt-accent-soft), var(--lt-shadow-1); }
 .card.flash { animation: flash 1800ms var(--lt-ease); }
+/* the card in focus takes the keys A, B, E and D; a mouse click focuses it without a ring */
+.card:focus { outline: none; }
+.card:focus-visible { border-color: var(--lt-focus); box-shadow: 0 0 0 3px var(--lt-accent-soft), var(--lt-shadow-1); }
+.card-label .lb-later { color: var(--lt-text-2); font-weight: 600; }
 @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px var(--lt-accent), var(--lt-shadow-2); } }
 
 .card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 4px; }
@@ -120,7 +123,7 @@
 .dec-opt.suggested { border-color: var(--lt-accent); box-shadow: 0 0 0 1px var(--lt-accent), var(--lt-shadow-1); }
 .opt-sug { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; font-size: var(--lt-fs-1); font-weight: 600; color: var(--lt-accent); }
 .opt-sug .ic { width: 13px; height: 13px; }
-.dec-opt.other { border-style: dashed; box-shadow: none; background: transparent; color: var(--lt-text-2); }
+.dec-opt.other { border-style: dashed; box-shadow: none; background: transparent; color: var(--lt-text-2); padding: 0 9px; justify-content: center; }
 .dec-opt.other:hover, .dec-opt.other.open { color: var(--lt-text); background: var(--lt-surface-3); border-color: var(--lt-accent); border-style: solid; }
 /* the chosen answer: it fills and its emblem becomes a check, before the card leaves */
 .dec-opt.chosen { background: var(--lt-accent); border-color: var(--lt-accent); color: var(--lt-accent-text); }
@@ -157,4 +160,5 @@
   .card-title { font-size: var(--lt-fs-3); }
   .dec-side { padding: 10px 12px; gap: 10px; }
   .dec-opt { flex: 1 1 auto; justify-content: flex-start; }
+  .dec-opt.other { flex: none; }
 }

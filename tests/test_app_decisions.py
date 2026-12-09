@@ -116,3 +116,67 @@ def test_no_winner_keeps_the_answers_decide_accepts(api):
         with pytest.raises(ApiError) as caught:
             api.decide(conflict["id"], effect)
         assert caught.value.status == 400 and "no winner" in caught.value.detail
+
+
+# --- the screen, in a real headless Chrome (tools/app_decisions_check.mjs) -------------------------
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("size", ["1440x900", "1100x700"])
+def test_the_decisions_screen(size):
+    import json
+    import subprocess
+    import threading
+
+    from lastro.app.server import AppServer
+    from test_app_browser import TOOLS, chrome
+
+    node, browser = shutil.which("node"), chrome()
+    if not node or not browser:
+        pytest.skip("needs Node and Chrome")
+    ctx = start.demo_context("pt")
+    server = AppServer(Api(ctx))
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    width, height = size.split("x")
+    try:
+        done = subprocess.run([node, str(TOOLS / "app_decisions_check.mjs"), browser, server.url(""), width, height],
+                              capture_output=True, text=True, encoding="utf-8", timeout=300)
+        r = json.loads(done.stdout.strip().splitlines()[-1])
+        events = [e for v in ctx.where.vaults for e in read_log(v.log) if e.get("kind") == "decision"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        shutil.rmtree(ctx.workdir, ignore_errors=True)
+    assert "error" not in r, r
+    assert not r["errors"], r["errors"]
+    # 002: one card per case
+    assert r["twins"]["repeated"] == 0 and r["twins"]["cards"] >= 12, r["twins"]
+    # 011: the blocking count at most twice in the first fold
+    assert len(r["blockingInFold"]) <= 2, r["blockingInFold"]
+    # 015: whole sentences, no English in the screen's own words
+    assert not r["words"]["english"] and not r["words"]["unfinished"], r["words"]
+    # 030: the keys are shown in the tooltips; A decides the card in focus, typing in a field never does
+    assert ["Tecla A", "A"] in r["keyTips"]["options"] and r["keyTips"]["later"].endswith("Tecla D"), r["keyTips"]
+    assert r["keyChosen"], "the key A chose the answer of the card in focus"
+    assert r["typed"] == {"value": "a", "chosen": False, "leaving": False}, r["typed"]
+    # 013: "Later" keeps the card in view, last in its group, marked; menu and head agree, before and after it is sent
+    later = r["later"]
+    assert later["present"] and later["mark"] and later["last"] and later["height"] > 100, later
+    assert later["menu"] == later["head"], later
+    assert r["laterSent"]["present"] and r["laterSent"]["mark"] and r["laterSent"]["menu"] == r["laterSent"]["head"], r["laterSent"]
+    # 017: the filters' names follow the numbers shown; undo brings the card back where it was, with the focus
+    after = r["afterKey"]["after"]
+    assert int(after["head"]) == int(r["afterKey"]["before"]["head"]) - 1 and after["menu"] == after["head"], r["afterKey"]
+    assert all(c["name"].endswith(" " + c["shown"]) for c in after["chips"]), after["chips"]
+    assert r["afterKey"]["focusOnCard"], "after a decision the focus moves to the card that took its place"
+    assert r["undo"]["focused"] and r["undo"]["index"] == r["keyIndex"], r["undo"]
+    assert all(c["name"].endswith(" " + c["shown"]) for c in r["undo"]["chips"]), r["undo"]["chips"]
+    # 003: the words say what happens to the text
+    assert r["composer"]["label"] == "Texto novo da regra"
+    assert r["otherToast"] == "Texto novo guardado. Entra no arquivo quando você aplicar."
+    # 019: the whole composer in view; "Other: write it" never alone on a row
+    assert r["composer"]["buttonBottom"] <= min(r["composer"]["viewport"], r["composer"]["listBottom"]), r["composer"]
+    assert r["composer"]["focusInField"]
+    assert r["otherRow"]["rows"] == 1 or r["otherRow"]["sharing"] > 1, r["otherRow"]
+    assert all(o["rows"] == 1 or o["sharing"] > 1 for o in r["otherRows"]), r["otherRows"]
+    assert r["laterSent"]["present"] and any(e["status"] == "deferred" for e in events)

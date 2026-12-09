@@ -23,21 +23,36 @@ function emblem(c, o) {
   return { icon: map[o.effect] || "check", cls: "emb-" + o.effect };
 }
 
+// The keys of a card in focus (QA-2026-12-09-030): A and B pick the sides (or the first two answers when
+// the card has no sides), E opens "Other: write it", D leaves it for later. Shown in each button's tooltip.
+function keyOf(c, o) {
+  if (o.effect === "edit") return "E";
+  const letter = emblem(c, o).letter;
+  if (letter) return letter;
+  const plain = c.options.filter((x) => x.effect !== "edit");
+  const sided = plain.some((x) => emblem(c, x).letter);
+  const at = plain.indexOf(o);
+  return !sided && at >= 0 && at < 2 ? "AB"[at] : null;
+}
+
+// grouped: the card sits under a group title that already names its urgency, so the label leaves it out
 export function buildCard(c, k, on) {
-  const art = h("article", { class: `card prio-${c.priority}`, "data-item": c.id, style: { "--i": String(Math.min(k, 8)) } });
+  const titleId = "card-title-" + c.id;
+  const art = h("article", { class: `card prio-${c.priority}`, "data-item": c.id, tabindex: "-1", "aria-labelledby": titleId,
+    style: { "--i": String(Math.min(k, 8)) } });
   const label = h("p", { class: "card-label" }, [
-    h("span", { class: "lb-prio" }, [icon(PRIO_ICON[c.priority] || "clock"), t("prio." + c.priority)]),
+    on.grouped ? null : h("span", { class: "lb-prio" }, [icon(PRIO_ICON[c.priority] || "clock"), t("prio." + c.priority)]),
     h("span", { class: "lb-kind" }, [icon(KIND_ICON[c.kind] || "swap"), t("kinds." + c.kind)]),
     c.status === "deferred" ? h("span", { class: "lb-later" }, [icon("clock"), t("later")]) : null,
   ]);
   const first = c.sides.find((s) => s.claim) || {};
   const tools = h("span", { class: "card-tools" }, [
     first.claim ? h("a", { class: "ib", href: mapHref(first.claim, c.notebook), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("target")]) : null,
-    h("button", { type: "button", class: "ib", "data-tip": t("decideLater"), "aria-label": t("decideLater"), disabled: on.readOnly,
-      on: { click: () => on.later(c) } }, [icon("clock")]),
+    h("button", { type: "button", class: "ib later", "data-tip": `${t("decideLater")} · ${t("key", "D")}`, "aria-label": t("decideLater"),
+      "aria-keyshortcuts": "D", disabled: on.readOnly, on: { click: () => on.later(c) } }, [icon("clock")]),
   ]);
   const head = h("header", { class: "card-head" }, [label, tools,
-    h("h3", { class: "card-title", text: c.title || c.summary }),
+    h("h3", { class: "card-title", id: titleId, text: c.title || c.summary }),
     c.why ? h("p", { class: "card-why", text: c.why }) : null]);
   const sides = h("ol", { class: "dec-sides" }, c.sides.map((s, i) => side(c, s, i, on)));
   const opts = h("div", { class: "dec-opts", role: "group", "aria-label": t("answers") });
@@ -45,13 +60,17 @@ export function buildCard(c, k, on) {
   for (const o of c.options) {
     const e = emblem(c, o);
     const isOther = o.effect === "edit";
+    const key = keyOf(c, o);
     const btn = h("button", {
       type: "button", class: "dec-opt" + (o.suggested ? " suggested" : "") + (isOther ? " other" : ""), "data-effect": o.effect,
       "aria-expanded": isOther ? "false" : null, disabled: on.readOnly,
+      // "Other: write it" is its pencil, named by its tooltip: it never wraps alone under the choices (QA-2026-12-09-019)
+      "data-key": key, "aria-keyshortcuts": key, "aria-label": isOther ? o.label : null,
+      "data-tip": isOther ? `${o.label} · ${t("key", key)}` : key ? t("key", key) : null,
       on: { click: () => (isOther ? toggleOther(art, other, c, o, btn, on) : on.decide(c, o, btn)) },
     }, [
       h("span", { class: "emb " + e.cls, "aria-hidden": "true" }, [e.letter ? e.letter : icon(e.icon)]),
-      h("span", { class: "opt-label", text: o.label }),
+      isOther ? null : h("span", { class: "opt-label", text: o.label }),
       o.suggested ? h("span", { class: "opt-sug" }, [icon("check"), t("suggested")]) : null,
     ]);
     opts.appendChild(btn);
@@ -87,10 +106,11 @@ function toggleOther(art, box, c, option, btn, on) {
     on: { click: () => { const text = field.value.trim(); if (text) on.decide(c, option, btn, text); } } }, [icon("check"), h("span", { text: t("recordThis") })]);
   field.addEventListener("input", () => { send.disabled = !field.value.trim(); });
   field.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && field.value.trim()) send.click(); });
-  box.append(h("label", { class: "other-label", for: id, text: t("otherLabel") }), field,
+  box.append(h("label", { class: "other-label", for: id, text: t("ruleText") }), field,
     h("div", { class: "other-acts" }, [h("button", { type: "button", class: "opt", on: { click: () => toggleOther(art, box, c, option, btn, on) } },
       [h("span", { text: t("cancel") })]), send]));
-  requestAnimationFrame(() => field.focus());
+  // the whole composer comes into view, down to its button (QA-2026-12-09-019)
+  requestAnimationFrame(() => { field.focus({ preventScroll: true }); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
 }
 
 // The line as it reads, not as it is typed: no list or heading mark in front, bold and code rendered.
