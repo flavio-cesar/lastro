@@ -160,9 +160,12 @@ async function main() {
   await ev(`(() => { const f = document.querySelector('[data-item="${otherCard}"] .other-text'); f.value = 'Deploys go only through CI, from the main branch.'; f.dispatchEvent(new Event('input')); })()`);
   await sleep(200);
   await shot("09-outra-escrever");
+  // count the decisions the server has answered, so the log is read only after this one is written
+  await ev(`(() => { window.__decided = 0; const f = window.fetch; window.fetch = (...a) => f(...a).then((r) => { if (String(a[0]).endsWith("/decide")) window.__decided++; return r; }); })()`);
   await ev(`document.querySelector('[data-item="${otherCard}"] .other-acts .opt.primary').click()`);
   out.other = { item: otherCard };
-  await sleep(7200); // the undo window, then it is sent
+  await sleep(6000); // the undo window, then it is sent
+  out.other.sent = await until(`window.__decided > 0`);
   out.other.gone = await ev(`!document.querySelector('[data-item="${otherCard}"]')`);
   out.pageScroll = await ev(`(() => { const p = document.scrollingElement; return p.scrollHeight > innerHeight + 1 || p.scrollWidth > innerWidth + 1 ? 1 : 0; })()`);
   console.log(JSON.stringify(out));

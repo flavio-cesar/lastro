@@ -89,6 +89,35 @@ def test_the_tip_never_repeats_a_card(browser: Browser, page: Path) -> None:
     assert checked >= 3
 
 
+def test_hovering_a_note_shows_its_card_without_a_tip_first(browser: Browser, page: Path) -> None:
+    """09/12: with nothing selected, the tip flashed by the pointer for a frame before the card came."""
+    open_page(browser, page)
+    rest = inspect(browser)
+    carded = {c["id"] for c in rest["cards"]}  # a note already wearing a card at rest never flashed
+    nodes = [n["id"] for n in sorted(rest["lit"], key=lambda n: -n["r"]) if n["id"] not in carded][:6]
+    assert len(nodes) >= 3
+    checked = 0
+    for node in nodes:
+        browser.move(5, 5)
+        time.sleep(0.5)
+        browser.eval("(function(){var t=document.querySelector('.lt-graph .tip');window.__tips=0;"
+                     "if(window.__tipObs)window.__tipObs.disconnect();"
+                     "window.__tipObs=new MutationObserver(function(){if(!t.hidden)window.__tips++;});"
+                     "window.__tipObs.observe(t,{attributes:true});})()")
+        x, y = screen_of(browser, node)
+        end = time.time() + 0.45
+        step = 0
+        while time.time() < end:  # the pointer keeps moving a little over the note, as a hand does
+            browser.move(x + (step % 3) - 1, y + (step % 2))
+            step += 1
+            time.sleep(0.008)
+        now = inspect(browser)
+        if now["hovered"] in {c["id"] for c in now["cards"]}:
+            assert browser.eval("window.__tips") == 0, f"the tip showed before the card of {now['hovered']}"
+            checked += 1
+    assert checked >= 3
+
+
 def test_names_sit_on_the_top_layer_and_cards_never_overlap(browser: Browser, page: Path) -> None:
     open_page(browser, page, "node=r-001")
     seen = inspect(browser)

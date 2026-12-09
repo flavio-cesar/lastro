@@ -46,6 +46,9 @@ export function installInteraction(v) {
   v.syncTip = function () {
     var i = v.tipNode;
     if (i < 0 || i !== v.hovered || !v.tipPoint || v.hasCard(i)) { v.hideTip(); return; }
+    // nothing selected: the note under the pointer is about to be focused and wear its card,
+    // so the tip waits out the short hover intent instead of flashing before the card
+    if (v.selected < 0 && i !== v.hoverI && !v.isQueue(i)) { v.hideTip(); return; }
     showTip(i, v.tipPoint);
   };
 
@@ -92,8 +95,9 @@ export function installInteraction(v) {
     if (hit !== v.hovered) { v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit); }
     v.tipNode = hit; v.tipPoint = p;
     // with nothing selected the pointer focuses the note and its card comes with the
-    // next drawing, which decides; otherwise decide now
-    if (hit >= 0 && (v.selected >= 0 || hit === v.hoverI)) v.syncTip(); else v.hideTip();
+    // next drawing, which decides (the frames keep coming while a note is in focus);
+    // deciding here would show the tip for the one frame before the card is drawn
+    if (hit >= 0 && v.selected >= 0) v.syncTip(); else v.hideTip();
   });
   function endPointer(ev) {
     var wasDrag = drag, p = point(ev);

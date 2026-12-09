@@ -67,7 +67,7 @@ def test_the_note_beside_the_decision_and_the_way_back(size):
     assert r["undoBack"] and r["undoCount"] == r["exit"]["countBefore"]
     assert r["undoSettled"]["opacity"] == "1" and r["undoSettled"]["height"] > 100
     # 8. "Other: write it" is the decision, with the text
-    assert r["other"]["gone"]
+    assert r["other"]["gone"] and r["other"]["sent"], r["other"]
     edited = [e for e in events if e.get("item") == r["other"]["item"] and e.get("status") == "edited"]
     assert edited and edited[0]["text"] == "Deploys go only through CI, from the main branch."
     assert r["pageScroll"] == 0
