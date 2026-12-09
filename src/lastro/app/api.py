@@ -1,9 +1,11 @@
 """The JSON API of `lastro app`, with no HTTP in it: each method takes plain values and returns a dict.
 
-    state()                         who, which notebooks, the language, read-only or not, the counts
-    queue()                         the open and deferred items as cards (see cards.py), most urgent first
+    state()                         who, which notebooks, the language, read-only or not, the counts (of cards)
+    queue()                         the open and deferred items as cards (see cards.py), most urgent first;
+                                    items about the same places with the same title are one card (twins)
     decide(item, effect, ...)       one answer, written by `lastro decide`'s own code: the Resolution node
-                                    and the decisions log beside each vault. Nothing else records it.
+                                    and the decisions log beside each vault, for the item and its twins.
+                                    Nothing else records it.
     tree()                          every note of the workspace, by notebook and memory
     read_file(path)                 one note, its sha256, and what Lastro knows about each of its lines
     save_file(path, text, sha256)   write one note, only from the sha256 it was read at (files.py)
@@ -22,8 +24,8 @@ from typing import Any
 from lastro.app import cards
 from lastro.app.files import FileError, Files
 from lastro.app.graphs import Graphs
-from lastro.app.knowledge import PRIORITY_RANK, Knowledge, claim_text
-from lastro.decide import ANSWERS, DecideError, Where
+from lastro.app.knowledge import PRIORITY_RANK, Knowledge, Snapshot, claim_text
+from lastro.decide import ANSWERS, DecideError, Where, item_name
 from lastro.guard import GuardError
 from lastro.schema.contracts import MAX_STATEMENT_CHARS, MAX_WHY_CHARS
 
@@ -74,27 +76,41 @@ class Api:
 
     # --- state and queue --------------------------------------------------------------
 
-    def state(self) -> dict[str, Any]:
-        snap = self.knowledge.get()
+    def _cases(self, snap: Snapshot) -> list[list[dict[str, Any]]]:
+        """The waiting items as cases, most urgent first: twins (cards.twins) are one case, led by the
+        most urgent of them. The queue, the counts and a decision all read this, so they agree."""
         waiting = [i for i in snap.items.values() if i.get("status") in ("open", "deferred")]
+        waiting.sort(key=lambda i: (i.get("status") == "deferred", PRIORITY_RANK.get(i.get("priority"), 9), i["name"]))
+        return cards.twins(snap, waiting)
+
+    def counts(self, snap: Snapshot | None = None) -> dict[str, int]:
+        """Cards, not items: a case left by three detectors counts once."""
+        snap = snap or self.knowledge.get()
+        cases = self._cases(snap)
+        decided = [i for i in snap.items.values() if i.get("status") not in ("open", "deferred")]
+        return {"waiting": len(cases), "blocking": sum(1 for c in cases if c[0].get("priority") == "blocking"),
+                "important": sum(1 for c in cases if c[0].get("priority") == "important"),
+                "decided": len(cards.twins(snap, decided))}
+
+    def state(self) -> dict[str, Any]:
         ws = self.ctx.where.workspace
         return {
             "lang": self.ctx.lang, "read_only": self.ctx.read_only, "demo": self.ctx.demo,
             "owner": (ws.reader_context.get("owner") if ws else None) or "",
             "notebooks": self.graphs.notebooks(),
-            "counts": {"waiting": len(waiting), "blocking": sum(1 for i in waiting if i.get("priority") == "blocking"),
-                       "important": sum(1 for i in waiting if i.get("priority") == "important"),
-                       "decided": sum(1 for i in snap.items.values() if i.get("status") not in ("open", "deferred"))},
+            "counts": self.counts(),
         }
 
     def queue(self) -> dict[str, Any]:
         snap = self.knowledge.get()
-        waiting = [i for i in snap.items.values() if i.get("status") in ("open", "deferred")]
-        waiting.sort(key=lambda i: (i.get("status") == "deferred", PRIORITY_RANK.get(i.get("priority"), 9), i["name"]))
-        return {"items": [cards.card(snap, i, self.records.get(i["name"]), self.ctx.lang) for i in waiting],
-                "counts": self.state()["counts"]}
+        return {"items": [cards.card(snap, case[0], self.records.get(case[0]["name"]), self.ctx.lang, case[1:])
+                          for case in self._cases(snap)],
+                "counts": self.counts(snap)}
 
     def decide(self, item: Any, effect: Any, text: Any = None, reason: Any = None) -> dict[str, Any]:
+        """One answer on a card: the item and each of its twins the answer is valid for, one `record.decide`
+        per item (each with its own Resolution node and log line). A twin that refuses is left as it is
+        and named in `skipped`; the card's own item must take the answer."""
         from lastro.decide import record
 
         if self.ctx.read_only:
@@ -105,14 +121,31 @@ class Api:
             if value is not None and (not isinstance(value, str) or len(value) > limit):
                 raise ApiError(400, "bad decision", f"{what} must be text of at most {limit} characters")
         try:
+            name = item_name(item)
+        except DecideError as exc:
+            raise ApiError(400, "bad decision", str(exc)) from None
+        snap = self.knowledge.get()
+        case = next((c for c in self._cases(snap) if any(i["name"] == name for i in c)), [])
+        others = [i for i in case if i["name"] != name]
+        try:
             result = record.decide(self.ctx.where, item, effect, text=text or None, reason=reason or None)
         except (DecideError, GuardError) as exc:
             raise ApiError(409 if "already" in str(exc) else 400, "not recorded", str(exc)) from None
+        decided, skipped = [result["item"]], []
+        for twin in others:
+            if not cards.allowed(twin, effect):
+                skipped.append(twin["name"])
+                continue
+            try:
+                record.decide(self.ctx.where, twin["name"], effect, text=text or None, reason=reason or None)
+                decided.append(twin["name"])
+            except (DecideError, GuardError):
+                skipped.append(twin["name"])
         self.knowledge.drop()
         self.graphs.stale()
-        return {"item": result["item"], "status": result["status"], "previous": result["previous"],
-                "decided_by": result["decided_by"], "decided_on": result["decided_on"],
-                "counts": self.state()["counts"]}
+        return {"item": result["item"], "items": decided, "skipped": skipped, "status": result["status"],
+                "previous": result["previous"], "decided_by": result["decided_by"], "decided_on": result["decided_on"],
+                "counts": self.counts()}
 
     # --- files --------------------------------------------------------------------------
 

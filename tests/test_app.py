@@ -71,14 +71,14 @@ def notebook_root(app) -> Path:
 def test_state_and_queue_cards(app):
     status, state, _ = app.call("GET", "/api/state")
     assert status == 200 and state["demo"] is True and state["lang"] == "en"
-    assert state["counts"]["blocking"] == 3 and state["counts"]["waiting"] >= 20
+    assert state["counts"]["blocking"] == 2 and state["counts"]["waiting"] >= 12  # cards, twins counted once
     status, queue, _ = app.call("GET", "/api/queue")
     assert status == 200
     items = queue["items"]
-    assert [c["priority"] for c in items[:3]] == ["blocking"] * 3
+    assert [c["priority"] for c in items[:2]] == ["blocking"] * 2
     deploy = next(c for c in items if any(s["path"] == DEPLOY_FILE and s["line"] == DEPLOY_LINE for s in c["sides"])
                   and c["priority"] == "blocking")
-    assert deploy["title"] == "A replaced rule is still written" and deploy["why"] == "Your words of 2026-11-20 replaced it."
+    assert deploy["title"] == "A replaced rule is still written" and deploy["why"] == "Your words of 2026-11-20 replace note B."
     assert len(deploy["title"].split()) <= 8 and len(deploy["why"].split()) <= 12
     assert [s["role"] for s in deploy["sides"]] == ["kept", "changed"]
     assert deploy["sides"][0]["path"] == "studio/constitution.md" and deploy["sides"][0]["line"] == 17
