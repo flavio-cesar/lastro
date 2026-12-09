@@ -51,7 +51,8 @@ def test_the_note_beside_the_decision_and_the_way_back(size):
     assert "./deploy.sh" in edit["line"], edit
     # 3. the trail only when there is depth, and it follows the real context
     assert r["trailHiddenAtTop"]
-    assert r["trailInDecisions"][1:] == ["Blocking", "working-with-agents.md · line 10"]
+    # the trail ends where the note lives; its file is named in the drawer (QA-2026-12-09-107)
+    assert r["trailInDecisions"][1:] == ["Blocking", "studio/guide"]
     assert r["mapTrail"]["before"] == [] and r["mapTrail"]["after"][:2] == ["Map", "studio"] and len(r["mapTrail"]["after"]) == 4
     assert r["mapDrawerCanEdit"], "the Map uses the same note drawer, with editing"
     # 2. back to the same place

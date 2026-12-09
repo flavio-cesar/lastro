@@ -71,6 +71,7 @@ async function main() {
   };
   const out = { errors };
   const counts = `({ menu: document.getElementById('badge').textContent, head: document.querySelector('.dec-sum .num').textContent,
+    blk: document.querySelector('.dec-sum .blk').hidden ? '' : document.querySelector('.dec-sum .blk').textContent.replace(/^·/, '').trim(),
     chips: [...document.querySelectorAll('.dec-chip')].map((c) => ({ shown: c.querySelector('.n').textContent, name: c.getAttribute('aria-label') })) })`;
 
   await send("Page.enable"); await send("Runtime.enable"); await send("Log.enable");
@@ -121,7 +122,14 @@ async function main() {
 
   // 030: the keys are in the tooltips of the buttons
   out.keyTips = await ev(`(() => { const c = document.querySelector('.card'); return { options: [...c.querySelectorAll('.dec-opt')].map((b) => [b.getAttribute('data-tip'), b.getAttribute('aria-keyshortcuts')]),
-    later: c.querySelector('.card-tools .later').getAttribute('data-tip') }; })()`);
+    later: c.querySelector('.card-tools .later').getAttribute('data-tip'),
+    // the letters shown on the buttons themselves: A and B in the emblems, D and E in small rings
+    shown: (() => { const o = [...document.querySelectorAll('.card')].find((x) => x.querySelector('.dec-opt.other'));
+      const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const later = c.querySelector('.card-tools .later .key-hint'), other = o && o.querySelector('.dec-opt.other .key-hint');
+      const box = (e) => { const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); return r.left >= p.left - 0.5 && r.right <= p.right + 0.5 && r.top >= p.top - 0.5 && r.bottom <= p.bottom + 0.5; };
+      return { D: seen(later) ? later.textContent : null, E: seen(other) ? other.textContent : null, inside: !!later && !!other && box(later) && box(other),
+        emblems: [...c.querySelectorAll('.dec-opt .emb')].map((e) => e.textContent).filter(Boolean) }; })() }; })()`);
 
   // 013: "Later" on the first card
   await ev(`(() => { document.querySelector('.dec-list').scrollTop = 0; })()`);

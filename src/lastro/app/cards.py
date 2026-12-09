@@ -271,16 +271,44 @@ def twins(snap: Snapshot, items: list[dict[str, Any]]) -> list[list[dict[str, An
     return list(groups.values())
 
 
+def edit_place(item: dict[str, Any], found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Where `lastro apply` puts a written answer ("Other: write it"), as `decide.apply` does for `edited`
+    (QA-2026-12-09-003): in place of the sentence of the side that changes; for a newer memory, on a new line
+    below the law's sentence; for a seal, on the seal line. One place when it is known, both sides when the
+    card cannot tell which one changes, none when no side has a file. `below` is true when the text goes on a
+    new line under `line`."""
+    def at(side: dict[str, Any], line: Any, below: bool = False) -> dict[str, Any]:
+        return {"path": side["path"], "line": line, "below": below}
+
+    if shape(item) == "seal":
+        side = found[0] if found else {}
+        if not side.get("path"):
+            return []
+        pair = str(item.get("pair") or "")
+        line = side.get("line")
+        if pair.startswith("seal:") and pair.rsplit(":", 1)[-1].isdigit():
+            line = int(pair.rsplit(":", 1)[-1])
+        return [at(side, line)]
+    changed = next((s for s in found if s.get("role") == "changed"), None)
+    if changed and changed.get("path"):
+        if item.get("kind") == "newer_memory":
+            return [at(changed, changed.get("line_end") or changed.get("line"), True)]
+        return [at(changed, changed.get("line"))]
+    return [at(s, s.get("line")) for s in found[:2] if s.get("path")]
+
+
 def card(snap: Snapshot, item: dict[str, Any], record: dict[str, Any] | None, lang: str,
          others: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     found = sides(snap, item)
     title, why = summary(item, found, lang)
+    answers = options(item, record, lang)
     return {
         "id": item["name"], "twins": [o["name"] for o in others or []],
         "notebook": item.get("notebook"), "priority": item.get("priority"),
         "kind": item.get("kind"), "shape": shape(item), "status": item.get("status"),
         "title": title, "why": why, "summary": f"{title}: {why[:1].lower()}{why[1:]}",
         "proposal": item.get("proposal"), "rule": item.get("rule_applied"),
-        "sides": found, "options": options(item, record, lang),
+        "sides": found, "options": answers,
+        "edit_at": edit_place(item, found) if any(o["effect"] == "edit" for o in answers) else [],
         "decided_by": item.get("decided_by"), "decided_on": item.get("decided_on"), "reason": item.get("reason"),
     }

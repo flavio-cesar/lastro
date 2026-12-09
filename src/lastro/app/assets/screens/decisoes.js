@@ -8,25 +8,19 @@
 // same scroll, filter, open note and card.
 
 import { api } from "../api.js";
-import { clear, h, icon, setCount } from "../dom.js";
+import { baseName, clear, h, icon, setCount } from "../dom.js";
 import { t } from "../i18n.js";
 import { flip, play, spring } from "../motion.js";
 import { buildCard, empty, problem, skeleton } from "./decisoes-card.js";
+import { FILTERS, drawHead as paintHead, updateCounts as rollCounts } from "./decisoes-head.js";
 import { createNoteDrawer } from "./note-drawer.js";
+import { openItems } from "./note-view.js";
 
 const UNDO_MS = 6000;
-// No "blocking" filter: the blocking cards are the first group, under a title that counts them, and the
-// head says how many there are; a third place for the same number is noise (QA-2026-12-09-011).
-const FILTERS = [
-  ["conflict", "swap", (c) => c.kind === "conflict" || c.kind === "undated"],
-  ["replaced", "history", (c) => c.kind === "superseded_cited" || c.kind === "stale_copy"],
-  ["duplicate", "copy", (c) => c.kind === "duplicate"],
-  ["memory", "brain", (c) => c.kind === "newer_memory"],
-];
 const GROUPS = ["blocking", "important", "can_wait"];
 
 export function mount(el, params, ctx) {
-  const state = { items: [], filter: "all", pending: null, open: { can_wait: false }, target: params.i || null, reading: null };
+  const state = { items: [], filter: "all", pending: null, open: { can_wait: false }, target: params.i || null, reading: null, note: null, loaded: false };
   const head = h("header", { class: "dec-head" });
   const list = h("div", { class: "dec-list scroll", tabindex: "-1" });
   const drawer = createNoteDrawer(ctx, { onState: onDrawer });
@@ -41,6 +35,7 @@ export function mount(el, params, ctx) {
     try {
       const data = await api.queue();
       state.items = data.items;
+      state.loaded = true;
       ctx.counts(data.counts);
       draw(true);
     } catch (err) {
@@ -50,54 +45,41 @@ export function mount(el, params, ctx) {
 
   function visible() {
     const f = FILTERS.find((x) => x[0] === state.filter);
-    return state.items.filter((c) => !f || f[2](c));
+    const ids = state.note && state.note.ids;
+    return state.items.filter((c) => (!f || f[2](c)) && (!ids || ids.has(c.id)));
   }
 
-  function drawHead() {
-    clear(head);
-    const waiting = state.items.length;
-    const blocking = state.items.filter((c) => c.priority === "blocking").length;
-    const num = h("span", { class: "num" });
-    num.textContent = String(waiting);
-    head.appendChild(h("h1", { class: "dec-sum" }, waiting
-      ? [num, h("span", { class: "sum-words", text: " " + t("waiting", waiting).replace(/^\d+\s*/, "") }),
-        h("span", { class: "blk", hidden: !blocking }, [h("span", { class: "dot-sep", "aria-hidden": "true", text: "·" }), icon("alert"),
-          h("span", { class: "blk-n", text: String(blocking) }), h("span", { class: "blk-w", text: " " + t("blocking", blocking).replace(/^\d+\s*/, "") })])]
-      : [icon("check"), t("nothing")]));
-    if (!waiting) return;
-    const bar = h("div", { class: "dec-chips", role: "toolbar", "aria-label": t("filter") });
-    const chip = (key, iconName, label, count) => h("button", {
-      type: "button", class: "dec-chip chip-" + key, "aria-pressed": state.filter === key ? "true" : "false",
-      "data-tip": iconName ? label : null, "aria-label": `${label} ${count}`, "data-label": label,
-      on: { click: () => { state.filter = key; draw(true); trail(); } },
-    }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
-    bar.appendChild(chip("all", null, t("all"), waiting));
-    for (const [key, iconName, test] of FILTERS) {
-      const n = state.items.filter(test).length;
-      if (n) bar.appendChild(chip(key, iconName, t("filters." + key), n));
+  // --- only the cards about one note (#/decisoes?nota=<path>&no=<claims>, dom.js noteDecisionsHref) ----
+  // The cards are the ones the note's drawer counted: its open items (note-view.js openItems), so "Decide · 3"
+  // shows those 3, the first one in focus (QA-2026-12-09-110). A chip says it and takes you back to all.
+  async function filterByNote(p) {
+    const claims = (p.no || "").split(",").filter(Boolean);
+    const want = { path: p.nota, claims, ids: null, focus: true };
+    state.note = want;
+    state.filter = "all";
+    state.target = null;
+    if (state.loaded) draw(true);
+    try {
+      const note = await api.file(p.nota);
+      if (state.note !== want) return;
+      want.ids = new Set(openItems(note, claims).map((i) => i.id));
+    } catch (err) {
+      if (state.note === want) state.note = null;
     }
-    head.appendChild(bar);
+    if (state.loaded) draw(true);
   }
 
-  // the counts change in place, rolling: the head is not rebuilt for one decision
-  function updateCounts() {
-    const waiting = state.items.length;
-    const blocking = state.items.filter((c) => c.priority === "blocking").length;
-    const num = head.querySelector(".num");
-    if (!num || !waiting) { drawHead(); return; }
-    setCount(num, waiting);
-    head.querySelector(".sum-words").textContent = " " + t("waiting", waiting).replace(/^\d+\s*/, "");
-    const blk = head.querySelector(".blk");
-    blk.hidden = !blocking;
-    setCount(head.querySelector(".blk-n"), blocking);
-    head.querySelectorAll(".dec-chip").forEach((chipEl) => {
-      const key = [...chipEl.classList].find((c) => c.startsWith("chip-")).slice(5);
-      const f = FILTERS.find((x) => x[0] === key);
-      const n = f ? state.items.filter(f[2]).length : waiting;
-      setCount(chipEl.querySelector(".n"), n);
-      chipEl.setAttribute("aria-label", `${chipEl.dataset.label} ${n}`); // the name says the number shown (QA-2026-12-09-017)
-    });
+  function seeAll() {
+    state.note = null;
+    state.filter = "all";
+    if (/[?&]nota=/.test(location.hash)) location.hash = "#/decisoes"; // the address says what is shown
   }
+
+  // the head (decisoes-head.js): the count, the filters and the note chip
+  const headOn = { visible, pick: (key) => { if (state.note) seeAll(); state.filter = key; draw(true); trail(); },
+    seeAll: () => { seeAll(); draw(true); trail(); } };
+  function drawHead() { paintHead(head, state, headOn); }
+  function updateCounts() { rollCounts(head, state, headOn); }
 
   // Cards arrive with a short stagger only when the list is new (first load, a filter).
   function draw(animate) {
@@ -106,11 +88,17 @@ export function mount(el, params, ctx) {
     list.classList.toggle("enter", !!animate);
     const shown = visible();
     if (!state.items.length) { list.appendChild(empty()); return; }
+    if (state.note && !state.note.ids) { list.appendChild(skeleton()); return; }
+    if (state.note && !shown.length) { // every card about the note is decided
+      list.appendChild(h("div", { class: "state-box" }, [icon("check", "big"), h("h2", { text: t("noteDone") }),
+        h("button", { type: "button", class: "opt", on: { click: () => { seeAll(); draw(true); trail(); } } }, [icon("inbox"), h("span", { text: t("seeAll") })])]));
+      return;
+    }
     const urgent = shown.some((c) => c.priority !== "can_wait");
     for (const group of GROUPS) {
       const cards = shown.filter((c) => c.priority === group);
       if (!cards.length) continue;
-      const folded = group === "can_wait" && urgent && !state.open.can_wait && state.filter === "all"
+      const folded = group === "can_wait" && urgent && !state.open.can_wait && state.filter === "all" && !state.note
         && !cards.some((c) => c.id === state.target || c.id === state.reading);
       const title = h("h2", { class: "grp-title grp-" + group }, [icon(group === "blocking" ? "alert" : group === "important" ? "diamond" : "clock"),
         h("span", { text: t("groups." + group) }), h("span", { class: "n", text: String(cards.length) })]);
@@ -123,6 +111,12 @@ export function mount(el, params, ctx) {
     }
     markReading();
     if (state.target) focusTarget();
+    else if (state.note && state.note.focus) {
+      state.note.focus = false;
+      const first = list.querySelector(".card");
+      list.scrollTop = 0;
+      if (first) { first.focus({ preventScroll: true }); first.classList.remove("flash"); void first.offsetWidth; first.classList.add("flash"); }
+    }
   }
 
   function cardNode(id) { return list.querySelector(`[data-item="${CSS.escape(id)}"]`); }
@@ -136,13 +130,21 @@ export function mount(el, params, ctx) {
   }
 
   // --- the note beside the card -----------------------------------------------------------
-  function openNote(c, s) {
+  // The card stays where it was clicked (the drawer keeps its top, QA-2026-12-09-005); the list scrolls only
+  // when the card would be gone from view, by the least that brings its top back, gently.
+  function openNote(c, s, from) {
     state.reading = c.id;
     state.readingGroup = c.priority;
-    drawer.open({ path: s.path, line: s.line, node: s.claim, notebook: c.notebook });
+    drawer.open({ path: s.path, line: s.line, node: s.claim, notebook: c.notebook }, from);
     markReading();
     const node = cardNode(c.id);
-    if (node) requestAnimationFrame(() => node.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    if (!node) return;
+    requestAnimationFrame(() => {
+      const r = node.getBoundingClientRect(), l = list.getBoundingClientRect();
+      const keep = 96; // this much of the card in view is enough to see which one it is
+      const dy = r.top > l.bottom - keep ? r.top - (l.bottom - keep) : r.bottom < l.top + keep ? r.bottom - (l.top + keep) : 0;
+      if (dy) list.scrollBy({ top: dy, behavior: "smooth" });
+    });
   }
 
   function markReading() {
@@ -160,12 +162,14 @@ export function mount(el, params, ctx) {
 
   function trail() {
     const s = drawer.state();
-    const steps = [{ label: t("decisions"), icon: "inbox", on: () => { drawer.close(); if (state.filter !== "all") { state.filter = "all"; draw(true); } } }];
+    const steps = [{ label: t("decisions"), icon: "inbox", on: () => { drawer.close(); if (state.filter !== "all" || state.note) { seeAll(); draw(true); } } }];
     if (s) {
       const group = state.readingGroup || "important";
       steps.push({ label: t("groups." + group), icon: group === "blocking" ? "alert" : group === "important" ? "diamond" : "clock",
         on: () => { drawer.close(); const g = list.querySelector(`.grp[data-group="${group}"]`); if (g) g.scrollIntoView({ block: "start", behavior: "smooth" }); } });
-      steps.push({ label: s.path.split("/").pop() + (s.line ? ` · ${t("line")} ${s.line}` : ""), icon: "file" });
+      // where the note lives: its file and line are named once, in the drawer's head (QA-2026-12-09-107)
+      const folder = s.path.split("/").slice(0, -1);
+      steps.push({ label: folder.join("/"), icon: folder.length > 1 ? "folder" : folder[0] === "global" ? "globe" : "book" });
     }
     ctx.trail("decisoes", steps);
   }
@@ -183,8 +187,9 @@ export function mount(el, params, ctx) {
     ctx.counts({ ...ctx.state.counts, waiting: ctx.state.counts.waiting - 1,
       blocking: ctx.state.counts.blocking - (c.priority === "blocking" ? 1 : 0) });
     updateCounts();
-    // a written answer is kept in the decisions log; the file changes when the owner applies (QA-2026-12-09-003)
-    ctx.toast(option.effect === "edit" ? t("textKept") : t("decided", option.label),
+    // a written answer is kept in the decisions log; the file changes when the owner applies, at the place
+    // the card names (QA-2026-12-09-003)
+    ctx.toast(option.effect === "edit" ? keptWhere(c) : t("decided", option.label),
       { ms: UNDO_MS, icon: "check", action: { label: t("undo"), icon: "undo", run: undo } });
     if (!node) { draw(); return; }
     delete node.dataset.back;
@@ -211,9 +216,19 @@ export function mount(el, params, ctx) {
         if (n) setCount(n, left);
         if (!left && !box.querySelector(".fold")) box.remove();
       }
-      if (!state.items.length) draw();
+      if (!state.items.length || (state.note && !visible().length)) draw();
     }, "standard");
     passFocus(heir);
+  }
+
+  // where `lastro apply` puts a written answer: the file and line the server read from apply's rules
+  // (cards.edit_place); both sides when the card cannot tell which one changes
+  function keptWhere(c) {
+    const at = (p) => `${baseName(p.path)}${p.line ? ":" + p.line : ""}`;
+    const places = (c.edit_at || []).filter((p) => p.path);
+    if (places.length === 1) return t(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
+    if (places.length > 1) return t("textKeptEither", at(places[0]), at(places[1]));
+    return t("textKept");
   }
 
   // "Later": the card stays in view, moves to the end of its group with the "Later" mark, and still
@@ -356,11 +371,19 @@ export function mount(el, params, ctx) {
     btn.click();
   });
 
+  // a link with a note filters by it; a link with an item shows that card among all; a bare #/decisoes
+  // (the tab) finds the screen as it was left
+  function route(p) {
+    if (p.nota) filterByNote(p);
+    else if (p.i) { state.note = null; state.target = p.i; state.filter = "all"; draw(); }
+  }
+
   load();
+  if (params.nota) filterByNote(params);
   trail();
   return {
-    update(p) { if (p.i) { state.target = p.i; state.filter = "all"; draw(); } },
-    show(p) { if (p.i) { state.target = p.i; state.filter = "all"; draw(); } trail(); },
+    update(p) { route(p); },
+    show(p) { route(p); trail(); },
     hide() { flush(); },
     unmount() { flush(); },
   };
