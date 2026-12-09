@@ -51,14 +51,18 @@ export function installFocus(v) {
   // lets everything come back on the same spring.
   // The note under the pointer wears its card once that intent has passed (labels.js), selected
   // note or not, so the card and the quick look arrive in the same frame.
-  v.hoverCard = -1;
-  v.hoverIntent = function (i) {
+  // `now`: the pointer came straight from another note (QA-2026-12-09-407): no intent to wait out. Leaving a
+  // note for the empty map, its card stays for the same 160 ms the quick look does, then both go.
+  v.hoverCard = -1; v.marked = -1;
+  v.hoverIntent = function (i, now) {
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(function () {
+    var land = function () {
       if (v.dead) return;
       if (i >= 0 && i === v.hovered && v.hoverCard !== i) { v.hoverCard = i; v.kick(); }
+      if (i < 0 && v.hovered < 0 && v.hoverCard >= 0) { v.hoverCard = -1; v.kick(); v.kickOverlay(); }
       setHover(i);
-    }, i >= 0 ? 70 : 160);
+    };
+    if (now) land(); else hoverTimer = setTimeout(land, i >= 0 ? 70 : 160);
   };
   function setHover(i) {
     if (v.selected >= 0 || i === v.hoverI || (i >= 0 && v.isQueue(i))) return;

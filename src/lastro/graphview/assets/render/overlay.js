@@ -6,6 +6,7 @@
 import { FLAG } from "../state.js";
 import { easeOut } from "../motion.js";
 import { curvePoint } from "./edges.js";
+import { shapePath } from "./nodes.js";
 
 export function installOverlay(v) {
   v.alertsOnScreen = 0;
@@ -50,12 +51,24 @@ export function installOverlay(v) {
       }
       o.globalAlpha = 1;
     }
-    o.strokeStyle = colors.ink;
-    var hov = v.hovered, sel = v.selected;
-    if (hov >= 0 && hov !== sel && v.nodeBucket[hov] >= 0 && AL[hov] > 0.2) {
-      o.lineWidth = 1.6; o.globalAlpha = 0.75;
-      o.beginPath(); o.arc(SX[hov], SY[hov], SR[hov] + 3.5, 0, Math.PI * 2); o.stroke();
+    // The note under the pointer (or the one whose card lingers a moment after it) stands out, faded or not:
+    // a soft glow of its colour, the note itself at full strength, and a ring (QA-2026-12-09-404)
+    var hov = v.hovered >= 0 ? v.hovered : v.hoverCard, sel = v.selected;
+    v.marked = -1;
+    if (hov >= 0 && hov !== sel && v.nodeBucket[hov] >= 0) {
+      var st = v.styles[v.STY[hov]], hr = SR[hov];
+      v.marked = hov;
+      var glow = o.createRadialGradient(SX[hov], SY[hov], hr * 0.5, SX[hov], SY[hov], hr + 14);
+      glow.addColorStop(0, st.color); glow.addColorStop(1, "rgba(0,0,0,0)");
+      o.globalAlpha = v.dark ? 0.55 : 0.35; o.fillStyle = glow;
+      o.beginPath(); o.arc(SX[hov], SY[hov], hr + 14, 0, Math.PI * 2); o.fill();
+      o.globalAlpha = 1; o.fillStyle = st.color;
+      o.beginPath(); shapePath(o, st.shape, SX[hov], SY[hov], hr); o.fill();
+      if (st.shape === 5 && hr >= 2.4) { o.strokeStyle = st.color; o.lineWidth = Math.max(1, hr * 0.12); o.beginPath(); o.arc(SX[hov], SY[hov], hr * 0.92, 0, Math.PI * 2); o.stroke(); }
+      o.strokeStyle = colors.ink; o.lineWidth = 2; o.globalAlpha = 0.9;
+      o.beginPath(); o.arc(SX[hov], SY[hov], hr + 3.5, 0, Math.PI * 2); o.stroke();
     }
+    o.strokeStyle = colors.ink;
     if (sel >= 0 && v.nodeBucket[sel] >= 0 && v.VC[sel] > 0.05) {
       var x = SX[sel], y = SY[sel], r = SR[sel];
       o.globalAlpha = 1; o.lineWidth = 2.2;

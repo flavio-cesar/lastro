@@ -14,7 +14,9 @@ import math
 REACH = 24  # px from the note's edge to its hover card, at most
 ANGLES = [0, 30, 60, 90, 120, 150, 180, -150, -120, -90, -60, -30]
 RINGS = [0, 16]
-WIDEST = 300  # a hover card this wide may end its name in an ellipsis
+WIDEST = 300  # a hover card this wide may end its name in an ellipsis (after two lines)
+SEL_RING = 10  # QA-2026-12-09-403: the selected note and its ring, this far beyond its edge, no hover card covers
+TOUCH = 3  # QA-2026-12-09-404: a card nearer than this to another note's edge touches it
 
 # Every frame while the pointer sits on a note: every card drawn and the note under the pointer.
 WATCH = """(function(){
@@ -70,7 +72,10 @@ def steady(frames: list[dict], node: str, own: bool = False) -> list[str]:
     if own and len(shapes) == 2:
         (x0, y0, w0, h0), (x1, y1, w1, h1) = shapes
         kept = abs(x0 - x1) <= 0.2 or abs(x0 + w0 - x1 - w1) <= 0.2 or abs(x0 + w0 / 2 - x1 - w1 / 2) <= 0.2
-        if not (kept and y0 == y1 and h0 == h1 and w1 > w0 and places.index(shapes[1]) > 0 and shapes[0] not in places[places.index(shapes[1]):]):
+        # a name on two lines grows the card in height too, from the edge that faces its note
+        held = abs(y0 - y1) <= 0.2 or abs(y0 + h0 - y1 - h1) <= 0.2 or abs(y0 + h0 / 2 - y1 - h1 / 2) <= 0.2
+        grew = w1 >= w0 and h1 >= h0 and (w1 > w0 or h1 > h0)
+        if not (kept and held and grew and places.index(shapes[1]) > 0 and shapes[0] not in places[places.index(shapes[1]):]):
             bad.append(f"the card of {node} moved: {shapes}")
     elif len(shapes) > 1:
         bad.append(f"the card of {node} moved: {shapes[:3]}")
@@ -102,12 +107,16 @@ def problems(now: dict, node: str, label: str | None = None, weight: float | Non
         return [f"{node} is not drawn"]
     bad = []
     gap = gap_to(card, dot)
-    if gap > REACH + 0.5:
+    # further out only when no place right by it is free of the selected note, its card and the controls
+    if gap > REACH + 0.5 and least_covering(now, node, card, dot) is not None:
         bad.append(f"the card of {node} is {gap:.0f} px off its note")
     selected = now["selected"]
     mine = next((c for c in now["cards"] if c["id"] == selected), None) if selected and selected != node else None
     if mine and overlaps(card, mine):
         bad.append(f"the card of {node} covers the selected note's card")
+    ring = selected_ring(now, node)
+    if ring and covers(card, ring):
+        bad.append(f"the card of {node} covers the selected note or its ring")
     for box in now["blocked"]:
         if overlaps(card, box):
             bad.append(f"the card of {node} covers a control or a panel at {box}")
@@ -126,26 +135,37 @@ def problems(now: dict, node: str, label: str | None = None, weight: float | Non
         best = least_covering(now, node, card, dot)
         chosen = cost(now, node, card["x"], card["y"], card["w"], card["h"])
         if best is not None and chosen > best:
-            bad.append(f"the card of {node} covers {chosen} where a place round it covers {best}")
+            bad.append(f"the card of {node} covers and touches {chosen} where a place round it does {best}")
     return bad
 
 
-def cost(now: dict, node: str, x: float, y: float, w: float, h: float) -> int:
+def selected_ring(now: dict, node: str) -> dict | None:
+    """The selected note with its ring, as a circle no hover card covers (QA-2026-12-09-403)."""
+    selected = now["selected"]
+    dot = next((d for d in now["dots"] if d["id"] == selected), None) if selected and selected != node else None
+    return {"x": dot["x"], "y": dot["y"], "r": dot["r"] + SEL_RING + 0.5} if dot else None
+
+
+def cost(now: dict, node: str, x: float, y: float, w: float, h: float) -> tuple[int, int]:
     """What a hover card there would cover: each point drawn, and twice each card placed before it (with a note
-    selected every other card is placed first; with none the hover card goes first)."""
+    selected every other card is placed first; with none the hover card goes first); then, between places that cover
+    as much, the points it would touch without covering (QA-2026-12-09-404)."""
     box = {"x": x, "y": y, "w": w, "h": h}
-    hit = sum(1 for d in now["dots"] if d["id"] != node and covers(box, d))
+    others = [d for d in now["dots"] if d["id"] != node]
+    hit = sum(1 for d in others if covers(box, d))
     if now["selected"]:
         hit += 2 * sum(1 for c in now["cards"] if c["id"] != node and overlaps(box, c))
-    return hit
+    touch = sum(1 for d in others if not covers(box, d) and gap_to(box, d) < TOUCH)
+    return hit, touch
 
 
-def least_covering(now: dict, node: str, card: dict, dot: dict) -> int | None:
+def least_covering(now: dict, node: str, card: dict, dot: dict) -> tuple[int, int] | None:
     w, h, size = card["w"], card["h"], now["size"]
     no = list(now["blocked"])
     selected = now["selected"]
     if selected and selected != node:
         no += [c for c in now["cards"] if c["id"] == selected]
+    sel_ring = selected_ring(now, node)
     best = None
     for ring in RINGS:
         off = dot["r"] + 8 + ring
@@ -157,6 +177,8 @@ def least_covering(now: dict, node: str, card: dict, dot: dict) -> int | None:
             if x < 4 or y < 4 or x + w > size["w"] - 4 or y + h > size["h"] - 4:
                 continue
             if any(overlaps({"x": x, "y": y, "w": w, "h": h}, b) for b in no):
+                continue
+            if sel_ring and covers({"x": x, "y": y, "w": w, "h": h}, sel_ring):
                 continue
             here = cost(now, node, x, y, w, h)
             best = here if best is None else min(best, here)
