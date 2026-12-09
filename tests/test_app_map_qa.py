@@ -475,3 +475,40 @@ def test_the_queue_of_a_notebook_lists_every_card_of_the_app(app):
         note = b.eval(f"{MAP}.inspect().selected")
         about = {s["claim"] for c in elsewhere for s in c["sides"]}
         assert note in about and f"n={note}" in b.eval("decodeURIComponent(location.hash)"), note
+
+
+# --- reteste 3 of 09/12/2026 -----------------------------------------------------------------------
+
+NOTE_ON_MAP = """JSON.stringify((function(id){
+  var c = document.querySelector('.mp .lt-graph .map').getBoundingClientRect(), d = document.querySelector('.mp .note-drawer');
+  var p = %s.where(id), dr = d && !d.hidden ? d.getBoundingClientRect() : null;
+  return {x: c.left + p.x, y: c.top + p.y, r: p.r, top: c.top, left: c.left, right: c.right, bottom: c.bottom,
+    drawer: dr && {left: dr.left, top: dr.top, right: dr.right, bottom: dr.bottom}};
+})(%%s))""" % MAP
+
+
+@chrome
+def test_with_a_note_open_on_a_phone_or_a_tablet_the_note_stays_in_sight(app):
+    """QA-2026-12-09-305: at 390 px, with a note open, the drawer (a sheet from below) left 93 px of map, and the
+    selected note was not in them: a strip of empty sky. The camera keeps the note in the part of the map left in view,
+    above the sheet on a phone and left of the drawer on a tablet."""
+    notes = ("Rule/commit-author-82df14", NODE, "Memory/answer-length-15bbb2")
+    with Browser(size=(390, 844)) as b:
+        for width, height in ((390, 844), (1000, 700)):
+            resize(b, width, height)
+            for note in notes:
+                open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+                b.wait_for("document.querySelector('.mp .note-drawer') && !document.querySelector('.mp .note-drawer').hidden", 10)
+                time.sleep(1.8)  # the sheet is up and the camera has landed
+                at = json.loads(b.eval(NOTE_ON_MAP % json.dumps(note)))
+                sheet = at["drawer"]
+                assert sheet, (width, note, "the drawer is open")
+                free = {"left": at["left"], "top": at["top"], "right": at["right"], "bottom": at["bottom"]}
+                if sheet["left"] <= at["left"] + 1:  # a sheet from below, as wide as the map
+                    free["bottom"] = min(free["bottom"], sheet["top"])
+                else:  # a drawer over the right of the map
+                    free["right"] = min(free["right"], sheet["left"])
+                assert free["bottom"] - free["top"] > 40 and free["right"] - free["left"] > 40, (width, free)
+                r = max(at["r"], 3)
+                inside = free["left"] <= at["x"] - r and at["x"] + r <= free["right"] and free["top"] <= at["y"] - r and at["y"] + r <= free["bottom"]
+                assert inside, (width, note, "the selected note is out of the map left in view", at, free)

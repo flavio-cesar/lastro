@@ -32,8 +32,9 @@ export function mount(el, params, ctx) {
   const bar = h("div", { class: "mp-bar", on: { scroll: () => edges() } });
   const top = h("div", { class: "mp-top" }, [bar]);
   const stage = h("div", { class: "mp-stage" });
-  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); } });
-  el.appendChild(h("section", { class: "mp" }, [top, h("div", { class: "mp-body" }, [stage, drawer.el])]));
+  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); cover(); } });
+  const body = h("div", { class: "mp-body" }, [stage, drawer.el]);
+  el.appendChild(h("section", { class: "mp" }, [top, body]));
   graphStyles(true);
   el.lastroGraph = () => st.graph; // for tests and tools: the mounted graph's interface
   const onTheme = (ev) => st.graph && st.graph.setTheme(ev.detail);
@@ -60,6 +61,26 @@ export function mount(el, params, ctx) {
   document.addEventListener("pointerdown", onPoint, true);
   const ro = window.ResizeObserver ? new ResizeObserver(() => edges()) : null;
   if (ro) ro.observe(bar);
+  const roBody = window.ResizeObserver ? new ResizeObserver(() => cover()) : null;
+  if (roBody) roBody.observe(body);
+
+  // What of the map the open drawer lies over: below 1100 px it comes over the map's right side, on a
+  // phone it is a sheet from below. The graph keeps the selected note in the part left in view
+  // (QA-2026-12-09-305). Measured from the layout, not the screen, so its slide-in does not count.
+  function cover() {
+    if (!st.graph || !st.graph.setCover) return;
+    const map = stage.querySelector("canvas.map");
+    const d = drawer.el;
+    if (!map || !drawer.isOpen() || d.offsetParent !== body) { st.graph.setCover({ right: 0, bottom: 0 }); return; }
+    const b = body.getBoundingClientRect(), m = map.getBoundingClientRect();
+    const mx0 = m.left - b.left, my0 = m.top - b.top, mx1 = mx0 + m.width, my1 = my0 + m.height;
+    const x0 = Math.max(mx0, d.offsetLeft), y0 = Math.max(my0, d.offsetTop);
+    const x1 = Math.min(mx1, d.offsetLeft + d.offsetWidth), y1 = Math.min(my1, d.offsetTop + d.offsetHeight);
+    if (x1 <= x0 || y1 <= y0) { st.graph.setCover({ right: 0, bottom: 0 }); return; }
+    // a sheet as wide as the map covers its foot; a drawer as tall as the map covers its right side
+    if (x0 <= mx0 + 1 && x1 >= mx1 - 1) st.graph.setCover({ right: 0, bottom: my1 - y0 });
+    else st.graph.setCover({ right: mx1 - x0, bottom: 0 });
+  }
 
   async function start() {
     try {
@@ -116,6 +137,7 @@ export function mount(el, params, ctx) {
         onElsewhere: (item) => elsewhere(item),
       });
       if (st.asked) st.graph.setQuestion(st.asked);
+      cover();
       if (node) setTimeout(() => { if (ticket === st.opening && st.graph && st.wanted === node) st.graph.focus(node); }, 700);
     } catch (err) {
       if (ticket === st.opening) stage.replaceChildren(problem(err));
@@ -273,6 +295,7 @@ export function mount(el, params, ctx) {
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPoint, true);
       if (ro) ro.disconnect();
+      if (roBody) roBody.disconnect();
       Object.defineProperty(ctx, "version", { configurable: true, enumerable: true, writable: true, value: version });
       if (st.graph) st.graph.destroy();
       graphStyles(false);
