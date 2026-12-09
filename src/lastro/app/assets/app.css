@@ -15,6 +15,14 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--lt-focus); outline-offset: 2px; border-radius: var(--lt-radius-s); }
 [hidden] { display: none !important; }
 
+/* the moment the theme changes (main.js shiftColours): every colour crosses over, nothing moves
+   (QA-2026-12-09-309). Only while the class is on, so the transitions of the screens are theirs again after. */
+.theme-shift, .theme-shift *, .theme-shift *::before, .theme-shift *::after {
+  transition: background-color 200ms var(--lt-ease), color 200ms var(--lt-ease), border-color 200ms var(--lt-ease),
+    outline-color 200ms var(--lt-ease), fill 200ms var(--lt-ease), stroke 200ms var(--lt-ease),
+    box-shadow 200ms var(--lt-ease), text-decoration-color 200ms var(--lt-ease) !important;
+}
+
 .ic { width: 18px; height: 18px; flex: none; display: inline-block; vertical-align: -3px; }
 .ic.big { width: 40px; height: 40px; }
 
@@ -115,6 +123,9 @@ a { color: inherit; }
 button.crumb { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
 .crumb.now { color: var(--lt-text); font-weight: 600; }
+/* a step that gives way when the room is short (main.js fitTrail, QA-2026-12-09-204): the next one starts the trail */
+.crumbs > li.fold { display: none; }
+.crumbs > li.fold + li:not(.fold) .sep { display: none; }
 
 .view { grid-row: 2; position: relative; min-height: 0; overflow: hidden; }
 .screen { position: absolute; inset: 0; min-height: 0; }
