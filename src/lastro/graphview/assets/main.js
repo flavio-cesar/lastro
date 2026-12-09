@@ -198,6 +198,9 @@ export function mountGraph(el, opts) {
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
         marked: v.marked >= 0 ? v.nodes[v.marked].id : null, // the note the overlay marks as under the pointer
         blocked: v.blocked.slice(), // what no card may cover: the controls, the panels, the host's drawer
+        // the notes tied to the selected one: a hover card covers their names only when every place would
+        tied: v.selected < 0 ? [] : Array.from({ length: v.adjStart[v.selected + 1] - v.adjStart[v.selected] }, function (_, k) {
+          return v.nodes[v.other(v.adjList[v.adjStart[v.selected] + k], v.selected)].id; }),
         size: { w: v.W, h: v.H }, cover: { right: v.cover.right, bottom: v.cover.bottom },
         orb: { x: v.W / 2 - cam.x * cam.k, y: v.H / 2 - cam.y * cam.k, r: ORB * 0.4 * cam.k },
         layers: Array.from(v.$("stage").querySelectorAll("canvas")).map(function (c) { return c.className; }),

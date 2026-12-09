@@ -322,6 +322,8 @@ export function installLabels(v) {
         if (p === n || v.AL[p] <= 0.02 || Math.abs(v.SX[p] - v.SX[n]) > reach + v.SR[p] || Math.abs(v.SY[p] - v.SY[n]) > reach + v.SR[p]) continue;
         near.push(p);
       }
+      var tied = new Set(), sel = v.selected;
+      if (sel >= 0) for (var a = v.adjStart[sel]; a < v.adjStart[sel + 1]; a++) tied.add(v.nodes[v.other(v.adjList[a], sel)].id);
       // what a place covers, then (a hundredth each) the points it touches without covering them
       var cost = function (x0, y0) {
         var hit = 0, touch = 0;
@@ -332,15 +334,18 @@ export function installLabels(v) {
           if (dd < rr * rr) hit++;
           else if (Math.sqrt(dd) - v.SR[m] < TOUCH) touch++;
         }
-        v.cardRects.forEach(function (b) { if (x0 < b.x + b.w && x0 + w > b.x && y0 < b.y + b.h && y0 + hh > b.y) hit += 2; });
+        // a name tied to the selected note (its files, its agents) weighs far more: covered only when every place
+        // round the note would cover one (QA-2026-12-09-503)
+        v.cardRects.forEach(function (b) { if (x0 < b.x + b.w && x0 + w > b.x && y0 < b.y + b.h && y0 + hh > b.y) hit += tied.has(b.id) ? 50 : 2; });
         return hit + Math.min(touch, 99) / 100;
       };
       var away = outward(n), order = ANGLES.slice().sort(function (a, b) { return angleGap(a, away) - angleGap(b, away) || a - b; });
       var sx = v.SX[n], sy = v.SY[n];
       // each place round the note, then the card slid along the side it sits on (still touching the
       // note's span): above or below it, to either side; beside it, up or down
+      var bestCost = Infinity, kept = null;
       var search = function (rings) {
-        var best = Infinity;
+        var best = bestCost;
         for (var f = 0; f < rings && best > 0; f++) {
           var places = [];
           order.forEach(function (angle) { places.push(spot(n, angle, v.SR[n] + 8 + RINGS[f], w, hh)); });
@@ -352,7 +357,10 @@ export function installLabels(v) {
             var at = places[o];
             if (!free(at.x, at.y)) continue;
             var hit = cost(at.x, at.y);
-            if (hit < best) { best = hit; x = at.x; y = at.y; c = at.c; s = at.s; ring = RINGS[f]; found = true; }
+            if (hit < best) {
+              best = bestCost = hit; x = at.x; y = at.y; c = at.c; s = at.s; ring = RINGS[f]; found = true;
+              kept = { text: text, w: w, hh: hh, narrow: narrow };
+            }
           }
         }
       };
@@ -360,12 +368,15 @@ export function installLabels(v) {
       // then further out (the selected note, its card and the controls are never covered: QA-2026-12-09-403)
       // (on a narrow map, last, a card at most THIN_MAX wide, its name on up to four lines)
       var tries = [[HOVER_RINGS, false], [HOVER_RINGS, true], [HOVER_RINGS, THIN_MAX], [RINGS.length, false], [RINGS.length, true], [RINGS.length, THIN_MAX]];
-      for (var t = 0; t < tries.length && !found; t++) {
+      // a place that covers a name tied to the selected note (cost 50 or more) is kept only if a narrower card right
+      // by the note does no better; the card never goes further out just for that, it stays by its note
+      for (var t = 0; t < tries.length && !(found && (bestCost < 50 || tries[t][0] !== HOVER_RINGS)); t++) {
         var set = tries[t][1] ? cardText(v, g, n, true, 0, tries[t][1]) : cardText(v, g, n, true);
         if (tries[t][1] && set.w >= w) continue; // no narrower than what was just tried
         text = set; w = set.w; hh = set.h; narrow = tries[t][1];
         search(tries[t][0]);
       }
+      if (kept) { text = kept.text; w = kept.w; hh = kept.hh; narrow = kept.narrow; }
     }
     hoverMemo = found ? { id: node.id, w: w, h: hh, narrow: narrow, dx: x - v.SX[n], dy: y - v.SY[n], c: c, s: s, ring: ring } : null;
     if (!found) return false;

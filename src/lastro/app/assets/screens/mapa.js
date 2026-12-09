@@ -33,7 +33,13 @@ export function mount(el, params, ctx) {
   const bar = h("div", { class: "mp-bar", on: { scroll: () => edges() } });
   const top = h("div", { class: "mp-top" }, [bar]);
   const stage = h("div", { class: "mp-stage" });
-  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); cover(); } });
+  // Closed (QA-2026-12-09-502): the drawer reports it as its exit begins, while it still sits over the map,
+  // so the map is given back at once, without measuring, and the note is no longer drawn as selected
+  const drawer = createNoteDrawer(ctx, { onState: (s) => {
+    if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); if (st.graph) st.graph.clear(); }
+    trail();
+    if (s) cover(); else if (st.graph && st.graph.setCover) st.graph.setCover({ right: 0, bottom: 0 });
+  } });
   const body = h("div", { class: "mp-body" }, [stage, drawer.el]);
   el.appendChild(h("section", { class: "mp" }, [top, body]));
   graphStyles(true);

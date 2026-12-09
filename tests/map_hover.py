@@ -23,7 +23,7 @@ WATCH = """(function(){
   window.__frames = []; window.__watch = true;
   (function tick(){ if (!window.__watch) return;
     var s = %s.inspect();
-    window.__frames.push({cards: s.cards, hovered: s.hovered, selected: s.selected, dots: s.dots, blocked: s.blocked, size: s.size,
+    window.__frames.push({cards: s.cards, hovered: s.hovered, selected: s.selected, dots: s.dots, blocked: s.blocked, tied: s.tied, size: s.size,
       tip: !!document.querySelector('.lt-graph .tip, .lt-graph .strip')});
     requestAnimationFrame(tick); })();
 })()"""
@@ -154,7 +154,8 @@ def cost(now: dict, node: str, x: float, y: float, w: float, h: float) -> tuple[
     others = [d for d in now["dots"] if d["id"] != node]
     hit = sum(1 for d in others if covers(box, d))
     if now["selected"]:
-        hit += 2 * sum(1 for c in now["cards"] if c["id"] != node and overlaps(box, c))
+        tied = set(now.get("tied") or ())  # a name tied to the selected note weighs 50, as in labels.js (QA-2026-12-09-503)
+        hit += sum(50 if c["id"] in tied else 2 for c in now["cards"] if c["id"] != node and overlaps(box, c))
     touch = sum(1 for d in others if not covers(box, d) and gap_to(box, d) < TOUCH)
     return hit, touch
 

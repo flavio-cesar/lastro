@@ -187,8 +187,7 @@ export function mount(el, params, ctx) {
     state.pending = { c, at, node, place, body: { item: c.id, effect: option.effect, text: text || null }, timer: setTimeout(() => send(), UNDO_MS) };
     announce(c, false);
     if (state.reading === c.id) { state.reading = null; markReading(); }
-    ctx.counts({ ...ctx.state.counts, waiting: ctx.state.counts.waiting - 1,
-      blocking: ctx.state.counts.blocking - (c.priority === "blocking" ? 1 : 0) });
+    menuFromList();
     updateCounts();
     // a written answer is kept in the decisions log; the file changes when the owner applies, at the place
     // the card names (QA-2026-12-09-003)
@@ -310,7 +309,7 @@ export function mount(el, params, ctx) {
       return;
     }
     announce(p.c, true);
-    ctx.refreshCounts();
+    menuFromList();
     if (!node || !p.place || node.isConnected === false && !p.place.box) { draw(); focusCard(p.c.id); return; }
     node.dataset.back = "1";
     (p.exits || []).forEach((a) => a.cancel()); // a removed card keeps its last frame until told otherwise
@@ -348,12 +347,13 @@ export function mount(el, params, ctx) {
     state.pending = null;
     try {
       const done = await api.decide(p.body, { keepalive });
-      ctx.counts(pendingOff(done.counts));
+      menuFromList();
       ctx.version = (ctx.version || 0) + 1; // the map reads the vault again on its next visit
       // and every open note counts what still waits on it (the drawers, the Reader's panel: QA-2026-12-09-202)
       window.dispatchEvent(new CustomEvent("lastro-decided", { detail: { items: done.items || [done.item] } }));
     } catch (err) {
       restore(p);
+      menuFromList();
       if (!p.later) announce(p.c, true); // not recorded: the card waits again, on every screen
       state.target = p.c.id;
       draw();
@@ -361,12 +361,13 @@ export function mount(el, params, ctx) {
     }
   }
 
-  // the server's counts, less the card still waiting out its undo window (an answer sent earlier can
-  // come back after the next one was given)
-  function pendingOff(counts) {
-    const p = state.pending;
-    if (!p || p.later) return counts;
-    return { ...counts, waiting: counts.waiting - 1, blocking: counts.blocking - (p.c.priority === "blocking" ? 1 : 0) };
+  // The menu's number counts the list this screen shows, as the title does (QA-2026-12-09-501): answers from
+  // the server come back out of order around an undo, so none of them sets it; the list already says what
+  // waits, the card in its undo window left out.
+  function menuFromList() {
+    if (!state.loaded) return;
+    const items = state.items, n = (prio) => items.filter((c) => c.priority === prio).length;
+    ctx.counts({ ...ctx.state.counts, waiting: items.length, blocking: n("blocking"), important: n("important") });
   }
 
   // A decision counts as taken the moment it is given, on every screen (the Map's queue, the drawers' "Decide
