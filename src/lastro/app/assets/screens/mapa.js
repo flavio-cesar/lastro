@@ -2,10 +2,12 @@
 // questions in view and the rest under "more". A click on a note opens it beside the map, rendered,
 // at its line; from there, the reader or the decision. The graph runs embedded: its own note panel,
 // name, theme switch and questions stay out, so nothing shows twice.
+// The address says what is open: #/mapa?nb=<notebook>&n=<note>; without n=, no note is open.
 
 import { api } from "../api.js";
-import { CATEGORY_ICON, clear, decisionHref, h, icon, readerHref } from "../dom.js";
+import { CATEGORY_ICON, clear, decisionHref, h, icon, mapHref, readerHref } from "../dom.js";
 import { getLang, t } from "../i18n.js";
+import { parse } from "../router.js";
 import { problem } from "./decisoes-card.js";
 import { createNoteDrawer } from "./note-drawer.js";
 
@@ -26,16 +28,38 @@ function graphStyles(on) {
 }
 
 export function mount(el, params, ctx) {
-  const st = { notebooks: [], nb: null, graph: null, asked: null, node: null, ticket: 0, opening: 0 };
-  const bar = h("div", { class: "mp-bar" });
+  const st = { notebooks: [], nb: null, graph: null, asked: null, node: null, wanted: null, ticket: 0, opening: 0, visible: true, menu: null };
+  const bar = h("div", { class: "mp-bar", on: { scroll: () => edges() } });
+  const top = h("div", { class: "mp-top" }, [bar]);
   const stage = h("div", { class: "mp-stage" });
-  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; } trail(); } });
-  el.appendChild(h("section", { class: "mp" }, [bar, h("div", { class: "mp-body" }, [stage, drawer.el])]));
+  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); } });
+  el.appendChild(h("section", { class: "mp" }, [top, h("div", { class: "mp-body" }, [stage, drawer.el])]));
   graphStyles(true);
   el.lastroGraph = () => st.graph; // for tests and tools: the mounted graph's interface
   const onTheme = (ev) => st.graph && st.graph.setTheme(ev.detail);
   window.addEventListener("lastro-theme", onTheme);
   let mountGraph = null;
+
+  // A decision is sent when the Decisions tab hides, so it may land after the Map is back on
+  // screen: hear it then too (Decisions bumps ctx.version) and read the vault again at once.
+  let version = ctx.version || 0;
+  Object.defineProperty(ctx, "version", {
+    configurable: true, enumerable: true, get: () => version,
+    set: (n) => { version = n; if (st.visible && st.nb && n !== st.version) openNotebook(st.nb, st.node); },
+  });
+
+  // the "more" menu closes on Escape (back to its button) and on a click anywhere else
+  const onKey = (ev) => {
+    if (ev.key !== "Escape" || !menuOpen()) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    setMenu(false, true);
+  };
+  const onPoint = (ev) => { if (menuOpen() && !st.menu.wrap.contains(ev.target)) setMenu(false); };
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", onPoint, true);
+  const ro = window.ResizeObserver ? new ResizeObserver(() => edges()) : null;
+  if (ro) ro.observe(bar);
 
   async function start() {
     try {
@@ -52,23 +76,33 @@ export function mount(el, params, ctx) {
     const nb = p.nb && st.notebooks.includes(p.nb) ? p.nb : st.nb || fallback;
     if (nb !== st.nb) openNotebook(nb, p.n);
     else if (p.n && p.n !== st.node && st.graph) st.graph.focus(p.n);
+    else if (!p.n && (st.node || st.wanted)) { st.wanted = null; if (st.graph) st.graph.clear(); closeDrawer(); }
     trail();
   }
 
   async function openNotebook(nb, node) {
+    const same = nb === st.nb;
     st.nb = nb;
-    st.version = ctx.version || 0;
+    st.version = version;
     const ticket = ++st.opening;
     if (st.graph) { st.graph.destroy(); st.graph = null; }
-    closeDrawer();
+    if (!same || !node) closeDrawer(); // the same note, read again: its drawer stays while the map comes back
+    st.wanted = node || null;
     drawBar();
+    address();
     stage.replaceChildren(h("div", { class: "mp-loading", "aria-hidden": "true" }));
     try {
-      const got = await api.graphData(nb);
+      // the queue as Decisions shows it: its counts (cards, not items) and which items are one case
+      const [got, queue] = await Promise.all([api.graphData(nb), api.queue().catch(() => null)]);
       if (ticket !== st.opening) return;
+      const twins = {};
+      for (const card of (queue && queue.items) || []) {
+        for (const twin of card.twins || []) twins["Resolution/" + twin] = "Resolution/" + card.id;
+      }
       clear(stage);
       st.graph = mountGraph(stage, {
         data: got.data, sectors: got.sectors, lang: getLang(), theme: document.documentElement.getAttribute("data-theme"),
+        counts: (queue && queue.counts) || (ctx.state && ctx.state.counts) || null, twins,
         icons: "/brand/icons.svg", embedded: true,
         details: (group) => api.graphDetail(nb, group).catch(() => null),
         onSelect: (id) => (id ? openNode(id) : closeDrawer()),
@@ -76,14 +110,23 @@ export function mount(el, params, ctx) {
         onDecide: (item) => { location.hash = decisionHref(String(item.id || "").split("/").pop()); },
       });
       if (st.asked) st.graph.setQuestion(st.asked);
-      if (node) setTimeout(() => { if (ticket === st.opening && st.graph) st.graph.focus(node); }, 700);
+      if (node) setTimeout(() => { if (ticket === st.opening && st.graph && st.wanted === node) st.graph.focus(node); }, 700);
     } catch (err) {
       if (ticket === st.opening) stage.replaceChildren(problem(err));
     }
   }
 
+  // the address follows the open note; replaced, not pushed, so Back still leaves the Map
+  function address() {
+    if (!st.nb || parse(location.hash).name !== "mapa") return;
+    const now = parse(location.hash).params, n = st.node || st.wanted || null;
+    if ((now.nb || null) === st.nb && (now.n || null) === n) return;
+    location.replace(mapHref(n, st.nb));
+  }
+
   function drawBar() {
     clear(bar);
+    st.menu = null;
     if (st.notebooks.length > 1) {
       const seg = h("div", { class: "seg nb-seg", role: "group" });
       for (const nb of st.notebooks) seg.appendChild(h("a", { href: "#/mapa?nb=" + encodeURIComponent(nb), "aria-pressed": nb === st.nb ? "true" : "false", class: "seg-link" },
@@ -94,17 +137,49 @@ export function mount(el, params, ctx) {
     const askBtn = ([key, iconName, label]) => h("button", { type: "button", class: "mp-ask", "aria-pressed": st.asked === key ? "true" : "false",
       on: { click: () => ask(key) } }, [icon(iconName), h("span", { class: "lbl", text: t(label) })]);
     MAIN.forEach((q) => asks.appendChild(askBtn(q)));
-    const menu = h("div", { class: "menu", role: "menu", hidden: true }, MORE.map(([key, iconName, label]) => h("button", { type: "button", role: "menuitem",
-      class: "menu-item" + (st.asked === key ? " on" : ""), on: { click: () => { menu.hidden = true; ask(key); } } }, [icon(iconName), h("span", { text: t(label) })])));
+    const menu = h("div", { class: "menu", role: "menu", hidden: true, on: { keydown: menuKeys } }, MORE.map(([key, iconName, label]) => h("button", { type: "button", role: "menuitem",
+      class: "menu-item" + (st.asked === key ? " on" : ""), on: { click: () => { setMenu(false); ask(key); } } }, [icon(iconName), h("span", { text: t(label) })])));
     const more = h("button", { type: "button", class: "mp-ask mp-more", "aria-haspopup": "menu", "aria-expanded": "false",
-      on: { click: () => { menu.hidden = !menu.hidden; more.setAttribute("aria-expanded", String(!menu.hidden)); } } },
+      on: { click: () => setMenu(!menuOpen()) } },
     [icon("more"), h("span", { class: "lbl", text: t("more") })]);
-    asks.appendChild(h("div", { class: "more-wrap" }, [more, menu]));
+    const wrap = h("div", { class: "more-wrap" }, [more, menu]);
+    st.menu = { menu, more, wrap };
+    asks.appendChild(wrap);
     bar.appendChild(asks);
+    edges();
+  }
+
+  function menuOpen() { return !!(st.menu && !st.menu.menu.hidden); }
+  function setMenu(open, refocus) {
+    if (!st.menu) return;
+    const { menu, more } = st.menu;
+    menu.hidden = !open;
+    more.setAttribute("aria-expanded", String(open));
+    top.classList.toggle("menu-open", open);
+    menu.classList.remove("end");
+    if (open) {
+      // whole on screen: when it would run past the right edge, it opens towards the left
+      if (menu.getBoundingClientRect().right > window.innerWidth - 8) menu.classList.add("end");
+    } else if (refocus) more.focus();
+  }
+  function menuKeys(ev) {
+    const items = [...ev.currentTarget.querySelectorAll("[role=menuitem]")];
+    const at = items.indexOf(document.activeElement);
+    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+    ev.preventDefault();
+    items[(at + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+  }
+
+  // the questions scroll sideways on a phone: a faded edge says there is more that way
+  function edges() {
+    const room = bar.scrollWidth - bar.clientWidth;
+    top.toggleAttribute("data-more-left", room > 2 && bar.scrollLeft > 2);
+    top.toggleAttribute("data-more-right", room > 2 && bar.scrollLeft < room - 2);
   }
 
   function ask(key) {
     st.asked = key;
+    st.wanted = null;
     closeDrawer();
     if (st.graph) st.graph.setQuestion(key);
     drawBar();
@@ -113,6 +188,8 @@ export function mount(el, params, ctx) {
   // --- the drawer: the note, read (and edited) in place: the same drawer as in Decisions ---------
   async function openNode(id) {
     st.node = id;
+    st.wanted = null;
+    address();
     const ticket = ++st.ticket;
     try {
       const node = await api.node(st.nb, id);
@@ -137,6 +214,7 @@ export function mount(el, params, ctx) {
     st.nodeInfo = null;
     st.ticket++;
     if (drawer.isOpen()) drawer.close();
+    address();
     trail();
   }
 
@@ -157,18 +235,27 @@ export function mount(el, params, ctx) {
   start();
   return {
     update(p) { if (st.notebooks.length) route(p); },
-    // back from another tab: the same notebook, question and note; read again if a decision changed the vault
+    // back from another tab: the same notebook, question and note, unless the link names others
+    // (a link without a note opens none); read again if a decision changed the vault meanwhile
     show(p, changedQuery) {
+      st.visible = true;
       if (!st.notebooks.length) return;
-      if (changedQuery && (p.n || p.nb)) route(p);
-      else if ((ctx.version || 0) !== st.version) openNotebook(st.nb, st.node);
-      else trail();
+      if (version !== st.version) {
+        const nb = p.nb && st.notebooks.includes(p.nb) ? p.nb : st.nb;
+        openNotebook(nb, changedQuery ? p.n || null : st.node);
+        trail();
+      } else if (changedQuery) route(p);
+      else { address(); trail(); }
     },
+    hide() { st.visible = false; setMenu(false); },
     unmount() {
       window.removeEventListener("lastro-theme", onTheme);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onPoint, true);
+      if (ro) ro.disconnect();
+      Object.defineProperty(ctx, "version", { configurable: true, enumerable: true, writable: true, value: version });
       if (st.graph) st.graph.destroy();
       graphStyles(false);
     },
-
   };
 }

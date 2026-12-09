@@ -1,0 +1,168 @@
+"""The Map screen of `lastro app --demo` against the QA report of 09/12/2026, in a real headless Chrome
+(skipped without one), plus the API the Map reads. Each test fails on the code the QA saw."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from lastro.app import start
+from lastro.app.api import Api
+from lastro.app.server import AppServer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from graph_browser import Browser, find_chrome  # noqa: E402
+
+NODE = "Decision/harvest-board-deploy-1a35bb"  # constitution.md line 17 of the invented notebook
+MAP = "document.querySelector('.mp').parentNode.lastroGraph()"
+
+
+class App:
+    def __init__(self):
+        self.ctx = start.demo_context("pt")
+        self.api = Api(self.ctx)
+        self.server = AppServer(self.api)
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.ctx.workdir, ignore_errors=True)
+
+
+@pytest.fixture()
+def app():
+    running = App()
+    yield running
+    running.stop()
+
+
+# --- the API: the drawer's "Decide" never leads to an item already decided (001d) ------------------
+
+
+def test_the_map_drawer_lists_only_items_that_still_wait(app):
+    api = app.api
+    about = api.node("studio", NODE)
+    assert about["items"], "the deploy decision has open items in the invented notebook"
+    first = about["items"][0]["id"]
+    api.decide(first, "approve")
+    again = api.node("studio", NODE)
+    assert first not in [i["id"] for i in again["items"]]
+    # the map's queue items and the app's follow one rule: open or deferred
+    nodes = api.graph_data("studio")["data"]["nodes"]
+    waiting = {n["id"].split("/", 1)[1] for n in nodes if n["type"] == "Resolution" and n["status"] in ("open", "deferred")}
+    items = api.knowledge.get().items.values()
+    assert waiting == {i["name"] for i in items if "studio" in i["vaults"] and i.get("status") in ("open", "deferred")}
+
+
+# --- the screen ------------------------------------------------------------------------------------
+
+chrome = pytest.mark.skipif(find_chrome() is None, reason="Chrome is not installed")
+
+
+def open_map(b: Browser, app: App, route: str = "#/mapa") -> None:
+    b.open("about:blank", wait=0.1)
+    b.open(app.server.url(route))
+    b.wait_for(f"document.querySelector('.mp') && {MAP} && document.documentElement.getAttribute('data-entrance-done-ms')", 30)
+    time.sleep(0.8)
+
+
+def resize(b: Browser, width: int, height: int) -> None:
+    b.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": width < 760})
+
+
+def select(b: Browser, node: str = NODE) -> None:
+    b.eval(f"{MAP}.focus({json.dumps(node)})")
+    b.wait_for("document.querySelector('.note-drawer') && !document.querySelector('.note-drawer').hidden", 10)
+    time.sleep(0.6)
+
+
+@chrome
+def test_after_a_decision_the_map_counts_what_still_waits_without_reloading(app):
+    """QA-2026-12-09-001: the map kept saying 24 waiting and 3 blocking after decisions."""
+    summary = "document.querySelector('.mp .lt-graph .summary').textContent"
+    count = "document.querySelector('.mp .lt-graph [id$=\"queue-count\"]').textContent"
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        before = int(b.eval(count))
+        counts = app.api.state()["counts"]  # the map says the numbers Decisions says
+        assert before == counts["waiting"]
+        assert (f"{counts['blocking']} bloqueante" in b.eval(summary)) == bool(counts["blocking"])
+        b.eval("location.hash = '#/decisoes'")
+        b.wait_for("!!document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])')", 15)
+        b.eval("document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])').click()")
+        time.sleep(0.3)
+        b.eval("location.hash = '#/mapa'")  # leaving Decisions sends the decision; the map hears it land
+        b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{before - 1}';}})()", 20)
+        assert int(b.eval(count)) == app.api.state()["counts"]["waiting"]
+        assert f"{before - 1} esperando" in b.eval(summary)
+
+
+@chrome
+def test_the_more_menu_opens_over_the_drawer_and_fits(app):
+    """QA-2026-12-09-006: with a note open, the "more" menu opened behind the drawer, cut."""
+    probe = ("JSON.stringify(Array.from(document.querySelectorAll('.mp .menu [role=menuitem]')).map(function(it){"
+             "var r=it.getBoundingClientRect();return [[r.left+r.width/2,r.top+r.height/2],[r.right-4,r.top+r.height/2]].map(function(p){"
+             "var e=document.elementFromPoint(p[0],p[1]);return !!e&&it.contains(e);}).concat([r.right<=innerWidth,r.left>=0]);}))")
+    with Browser(size=(1440, 900)) as b:
+        for width, height in ((1440, 900), (1100, 700)):
+            resize(b, width, height)
+            open_map(b, app)
+            select(b)
+            b.eval("document.querySelector('.mp .mp-more').click()")
+            time.sleep(0.3)
+            hits = json.loads(b.eval(probe))
+            assert hits and all(all(h) for h in hits), (width, hits)
+
+
+@chrome
+def test_the_more_menu_closes_with_escape_and_a_click_outside(app):
+    """QA-2026-12-09-007: the menu stayed open after Escape and after a click elsewhere."""
+    is_open = "!document.querySelector('.mp .menu').hidden"
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        b.eval("document.querySelector('.mp .mp-more').click()")
+        assert b.eval(is_open)
+        b.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+        assert not b.eval(is_open)
+        assert b.eval("document.querySelector('.mp .mp-more').getAttribute('aria-expanded')") == "false"
+        assert b.eval("document.activeElement === document.querySelector('.mp .mp-more')")
+        b.eval("document.querySelector('.mp .mp-more').click()")
+        assert b.eval(is_open)
+        b.click(700, 500)  # on the map
+        assert not b.eval(is_open)
+
+
+@chrome
+def test_the_address_says_which_note_is_open(app):
+    """QA-2026-12-09-042: #/mapa did not say the selected note, and #/mapa without n= kept it."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        select(b)
+        b.wait_for(f"decodeURIComponent(location.hash).indexOf('n={NODE}') >= 0", 5)
+        b.eval("location.hash = '#/mapa'")
+        b.wait_for("document.querySelector('.note-drawer').hidden", 5)
+        assert b.eval(f"{MAP}.inspect().selected") is None
+        # a link with the note opens it again
+        b.eval(f"location.hash = '#/mapa?nb=studio&n=' + encodeURIComponent({json.dumps(NODE)})")
+        b.wait_for(f"{MAP}.inspect().selected === {json.dumps(NODE)}", 5)
+
+
+@chrome
+def test_on_a_phone_the_questions_show_they_scroll(app):
+    """QA-2026-12-09-023: on a phone the questions were cut at the edge with no sign that the bar scrolls."""
+    with Browser(size=(390, 844)) as b:
+        open_map(b, app)
+        assert b.eval("document.querySelector('.mp-top').hasAttribute('data-more-right')")
+        fade = "getComputedStyle(document.querySelector('.mp-top'), '::after').opacity"
+        b.wait_for(f"{fade} === '1'", 3)
+        b.eval("var bar=document.querySelector('.mp-bar');bar.scrollLeft=bar.scrollWidth;bar.dispatchEvent(new Event('scroll'))")
+        time.sleep(0.2)
+        assert not b.eval("document.querySelector('.mp-top').hasAttribute('data-more-right')")
+        assert b.eval("document.querySelector('.mp-top').hasAttribute('data-more-left')")

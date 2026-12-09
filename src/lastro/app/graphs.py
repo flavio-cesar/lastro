@@ -21,6 +21,13 @@ from typing import Any
 from lastro.decide import Vault
 
 
+WAITING = ("open", "deferred")  # the queue's rule (Api.state): only these still wait for the person
+
+
+def _waits(node: dict[str, Any]) -> bool:
+    return node.get("status") in WAITING
+
+
 class Graphs:
     def __init__(self, vaults: list[Vault], folder: Path, lang: str):
         self.vaults = {v.notebook: v for v in vaults}
@@ -81,7 +88,8 @@ class Graphs:
         if base is None:
             return None
         detail = index["nodes"].get(node_id) or {}
-        queue = [q for q in index["queue"] if node_id in (q.get("about") or []) or q.get("id") == node_id]
+        queue = [q for q in index["queue"] if (node_id in (q.get("about") or []) or q.get("id") == node_id)
+                 and _waits(index["skeleton"].get(q.get("id")) or {})]
         return {
             "id": node_id, "type": base.get("type"), "label": base.get("label"), "status": base.get("status"),
             "weight": base.get("weight"), "agents": base.get("agents") or [], "read_mode": base.get("read_mode"),
