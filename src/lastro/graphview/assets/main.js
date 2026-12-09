@@ -62,7 +62,7 @@ export function mountGraph(el, opts) {
   var v = { el: el, opts: opts, LANG: lang, T: STRINGS[lang], p: "lg" + (++mounted) + "-", dead: false, sectorNames: opts.sectors || {} };
   var cleanups = [], ids = {}, sprite = typeof opts.icons === "string" ? opts.icons : "";
   v.icon = function (icon, cls) { return iconSvg(sprite, icon, cls); };
-  el.innerHTML = graphMarkup(v.p, v.icon); // constant markup, no data in it
+  el.innerHTML = graphMarkup(v.p, v.icon, !!opts.embedded); // constant markup, no data in it
   v.root = el.firstElementChild;
   v.$ = function (id) { return ids[id] || (ids[id] = v.root.querySelector("#" + v.p + id)); };
   v.listen = function (target, type, fn, o) { target.addEventListener(type, fn, o); cleanups.push(function () { target.removeEventListener(type, fn, o); }); };
@@ -85,6 +85,7 @@ export function mountGraph(el, opts) {
     v.$("btn-theme").hidden = true;
     v.$("h-ask").parentNode.hidden = true;
     v.root.setAttribute("data-embedded", "");
+    v.$("stage").setAttribute("aria-label", T.mapRegion);
   }
   // the theme is always a data-theme on the block; with none given it follows the system
   v.followSystem = !(opts.theme === "dark" || opts.theme === "light");
@@ -195,6 +196,7 @@ export function mountGraph(el, opts) {
       return {
         cards: v.cardRects.slice(), selected: v.selected >= 0 ? v.nodes[v.selected].id : null,
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
+        marked: v.marked >= 0 ? v.nodes[v.marked].id : null, // the note the overlay marks as under the pointer
         blocked: v.blocked.slice(), // what no card may cover: the controls, the panels, the host's drawer
         size: { w: v.W, h: v.H }, cover: { right: v.cover.right, bottom: v.cover.bottom },
         orb: { x: v.W / 2 - cam.x * cam.k, y: v.H / 2 - cam.y * cam.k, r: ORB * 0.4 * cam.k },
