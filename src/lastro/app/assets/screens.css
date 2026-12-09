@@ -23,6 +23,8 @@
 .rd-tree-list .chev { width: 14px; height: 14px; color: var(--lt-muted); }
 .tree-file .ic, .tree-dir .ic:not(.chev) { width: 16px; height: 16px; color: var(--lt-muted); }
 .tree-file { padding-left: calc(var(--d, 0) * 14px + 27px); }
+.tree-none { display: grid; justify-items: start; gap: 10px; padding: 14px 8px; }
+.tree-none p { margin: 0; }
 .tree-file.on { background: var(--lt-accent-soft); color: var(--lt-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--lt-accent); }
 .tree-file.on .ic { color: var(--lt-accent); }
 
@@ -37,6 +39,14 @@
 .rd-alert { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--lt-radius-m); background: color-mix(in oklab, var(--lt-danger) 10%, var(--lt-surface)); color: var(--lt-text); border: 1px solid color-mix(in oklab, var(--lt-danger) 40%, transparent); }
 .rd-alert > .ic { color: var(--lt-danger); }
 .rd-edit { display: block; width: 100%; height: 100%; min-height: 60vh; padding: 0; border: 0; outline: none; resize: none; background: transparent; color: var(--lt-text); font: 400 var(--lt-fs-3)/22px var(--lt-font-mono); tab-size: 4; }
+/* the editor: the line it opens at keeps a background for a few seconds, on a layer behind the
+   transparent text area, moved with the area's scroll (note-edit.js) */
+.rd-edit-wrap { position: relative; }
+.rd-page > .rd-edit-wrap { height: 100%; }
+.rd-edit-wrap > .rd-edit { position: relative; z-index: 1; }
+.ed-clip { position: absolute; inset: 0 -6px 0 -10px; z-index: 0; overflow: hidden; pointer-events: none; }
+.ed-mark { position: absolute; left: 0; right: 0; border-radius: var(--lt-radius-s); background: color-mix(in oklab, var(--lt-accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--lt-accent); animation: ed-mark 4200ms var(--lt-ease) both; }
+@keyframes ed-mark { 0% { opacity: 0; } 8%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .rd-diff { font: 400 var(--lt-fs-1)/1.6 var(--lt-font-mono); border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m); overflow: hidden; }
 .df { display: grid; grid-template-columns: 52px 20px minmax(0, 1fr); }
 .df-n { text-align: right; padding-right: 10px; color: var(--lt-muted); user-select: none; }
@@ -61,13 +71,16 @@
 .fact.lit { border-color: var(--lt-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--lt-accent) 18%, transparent); }
 .fact.item-blocking { border-left: 3px solid var(--lt-danger); }
 .fact.item-important { border-left: 3px solid var(--lt-warn); }
-.fact-go { display: grid; grid-template-columns: auto auto 1fr; align-items: start; gap: 8px; width: 100%; padding: 10px 10px 6px; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--lt-text); }
+/* one row: the line, the kind, the state, then the ways out; the ways out go under when the row is full */
+.fact { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; padding-right: 6px; }
+.fact > .fact-acts { margin-left: auto; padding: 6px 0; }
+.fact-go { flex: 1 0 auto; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 2px 6px 6px; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--lt-text); }
 .fact-go:hover { background: var(--lt-surface-2); }
-.fact-line { font: 600 var(--lt-fs-1)/18px var(--lt-font-mono); color: var(--lt-muted); min-width: 22px; text-align: right; }
-.fact-go .ic { width: 16px; height: 16px; margin-top: 1px; color: var(--lt-text-2); }
-.fact-text { font-size: var(--lt-fs-1); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.fact-acts { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px 40px; }
-.fact-status { font-size: var(--lt-fs-1); color: var(--lt-muted); margin-right: auto; }
+.fact-line { flex: none; font: 600 var(--lt-fs-1)/18px var(--lt-font-mono); color: var(--lt-muted); min-width: 22px; text-align: right; }
+.fact-go .ic { width: 16px; height: 16px; color: var(--lt-text-2); }
+.fact-kind { font-size: var(--lt-fs-1); font-weight: 600; white-space: nowrap; }
+.fact-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.fact-status { font-size: var(--lt-fs-1); color: var(--lt-muted); white-space: nowrap; }
 .fact-status.st-superseded, .fact-status.st-archived { color: var(--lt-warn); }
 .chip-link { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; min-width: 30px; justify-content: center; padding: 0 8px; border-radius: var(--lt-radius-s); border: 1px solid var(--lt-line); background: var(--lt-surface); font-size: var(--lt-fs-1); font-weight: 600; text-decoration: none; color: var(--lt-text-2); }
 .chip-link:hover { border-color: var(--lt-accent); color: var(--lt-text); }
@@ -126,14 +139,18 @@ span.md-wiki { text-decoration-style: dotted; }
 .md-front dt { color: var(--lt-muted); }
 .md-front dd { margin: 0; }
 
+/* the bar in the margin of a line Lastro knows: a real element (wider than it looks, to be pointed at),
+   so it carries the brand's tooltip saying what its colour means */
 .has-fact { position: relative; }
-.has-fact::before { content: ""; position: absolute; left: -16px; top: 0.35em; bottom: 0.35em; width: 3px; border-radius: 2px; background: var(--lt-fam-1); opacity: 0.7; cursor: pointer; }
-li.has-fact::before { left: calc(-1.4em - 16px); }
-.fact-decision::before { background: var(--lt-fam-2); }
-.fact-state::before { background: var(--lt-fam-3); }
-.fact-memory::before { background: var(--lt-fam-4); }
-.has-item.item-blocking::before { background: var(--lt-danger); opacity: 1; width: 4px; }
-.has-item.item-important::before { background: var(--lt-warn); opacity: 1; }
+.fact-bar { position: absolute; left: -21px; top: 0.35em; bottom: 0.35em; width: 13px; cursor: pointer; }
+.fact-bar::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--lt-fam-1); opacity: 0.7; transition: opacity var(--lt-dur) var(--lt-ease), transform var(--lt-dur) var(--lt-ease); }
+.fact-bar:hover::before { opacity: 1; transform: scaleX(1.5); }
+li.has-fact > .fact-bar { left: calc(-1.4em - 21px); }
+.fact-decision > .fact-bar::before { background: var(--lt-fam-2); }
+.fact-state > .fact-bar::before { background: var(--lt-fam-3); }
+.fact-memory > .fact-bar::before { background: var(--lt-fam-4); }
+.has-item.item-blocking > .fact-bar::before { background: var(--lt-danger); opacity: 1; width: 4px; }
+.has-item.item-important > .fact-bar::before { background: var(--lt-warn); opacity: 1; }
 .is-target { border-radius: var(--lt-radius-s); background: color-mix(in oklab, var(--lt-accent) 13%, transparent); box-shadow: 0 0 0 7px color-mix(in oklab, var(--lt-accent) 13%, transparent); animation: target 1900ms var(--lt-ease); }
 @keyframes target { 0%, 35% { background: color-mix(in oklab, var(--lt-accent) 34%, transparent); box-shadow: 0 0 0 10px color-mix(in oklab, var(--lt-accent) 24%, transparent); } }
 
@@ -176,8 +193,8 @@ li.has-fact::before { left: calc(-1.4em - 16px); }
   .seg .lbl, .rd-bar .opt .lbl { display: none; }
   .rd-changes { display: none; }
   .md { font-size: var(--lt-fs-2); }
-  .has-fact::before { left: -10px; }
-  li.has-fact::before { left: calc(-1.4em - 10px); }
+  .fact-bar { left: -15px; }
+  li.has-fact > .fact-bar { left: calc(-1.4em - 15px); }
   .mp-bar { padding: 8px 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .mp-asks { flex-wrap: nowrap; }
   .mp-ask, .seg > a { flex: none; }

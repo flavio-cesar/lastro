@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { createTree } from "./leitor-tree.js";
-import { renderNote, showLine } from "./note-view.js";
+import { fileProblem, groupFacts, renderNote, showLine } from "./note-view.js";
 
 export function mount(el, params, ctx) {
   const st = { roots: [], note: null, mode: "read", draft: "", path: null, line: null, body: null, token: 0 };
@@ -64,7 +64,7 @@ export function mount(el, params, ctx) {
       if (ticket !== st.token) return;
       st.note = null;
       drawBar();
-      page.replaceChildren(problem(err));
+      page.replaceChildren(problem(fileProblem(err)));
       clear(facts);
     }
   }
@@ -157,23 +157,30 @@ export function mount(el, params, ctx) {
     facts.appendChild(h("h2", { class: "pane-title" }, [icon("target"), h("span", { text: t("knows") })]));
     if (!known.lines.length) { facts.appendChild(h("p", { class: "muted", text: t("noFacts") })); return; }
     const nb = st.note.notebook || (known.lines[0].notebooks || [])[0];
-    facts.appendChild(h("ol", { class: "rd-fact-list" }, known.lines.map((f) => h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.line) }, [
-      h("button", { type: "button", class: "fact-go", on: { click: () => { panel(""); st.line = f.line; trail(st.note.path, f.line); if (st.mode === "read") showLine(st.body, f.line, page); } } }, [
-        h("span", { class: "fact-line", text: String(f.line) }), icon(CATEGORY_ICON[f.category] || "note"), h("span", { class: "fact-text", text: f.text }),
-      ]),
-      h("div", { class: "fact-acts" }, [
-        h("span", { class: "fact-status st-" + (f.status || "active"), text: f.status ? t("status." + f.status) : "" }),
-        f.items.length ? h("a", { class: "chip-link prio-" + f.items[0].priority, href: decisionHref(f.items[0].id), "data-tip": t("decide") },
-          [icon(f.items[0].priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (f.items.length > 1 ? ` · ${f.items.length}` : "") })]) : null,
-        h("a", { class: "chip-link", href: mapHref(f.claim, (f.notebooks || []).includes(nb) ? nb : (f.notebooks || [])[0]), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("map")]),
-      ]),
-    ]))));
+    // the sentence is beside it, in the note: the panel says what the note does not (line, kind, state,
+    // decisions), and facts that would read the same are one, with all their lines
+    facts.appendChild(h("ol", { class: "rd-fact-list" }, groupFacts(known.lines).map((f) => {
+      const where = f.lines.length > 3 ? `${f.lines.slice(0, 3).join(", ")}…` : f.lines.join(", ");
+      const kind = t("cat." + f.category), status = f.status ? t("status." + f.status) : "";
+      return h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.lines[0]), "data-lines": f.lines.join(" ") }, [
+        h("button", { type: "button", class: "fact-go", "aria-label": `${t("line")} ${where}: ${[kind, status].filter(Boolean).join(", ")}`,
+          on: { click: () => { panel(""); st.line = f.lines[0]; trail(st.note.path, f.lines[0]); if (st.mode === "read") showLine(st.body, f.lines[0], page); } } }, [
+          h("span", { class: "fact-line", text: where }), icon(CATEGORY_ICON[f.category] || "note"), h("span", { class: "fact-kind", text: kind }),
+          status ? h("span", { class: "fact-status st-" + (f.status || "active"), text: status }) : null,
+        ]),
+        h("div", { class: "fact-acts" }, [
+          f.items.length ? h("a", { class: "chip-link prio-" + f.items[0].priority, href: decisionHref(f.items[0].id), "data-tip": t("decide") },
+            [icon(f.items[0].priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (f.items.length > 1 ? ` · ${f.items.length}` : "") })]) : null,
+          h("a", { class: "chip-link", href: mapHref(f.claims[0], f.notebooks.includes(nb) ? nb : f.notebooks[0]), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("map")]),
+        ]),
+      ]);
+    })));
   }
 
   function highlightFact(from, to) {
     for (const li of facts.querySelectorAll(".fact")) {
-      const line = +li.getAttribute("data-line");
-      li.classList.toggle("lit", line >= from && line <= to);
+      const lines = (li.getAttribute("data-lines") || li.getAttribute("data-line")).split(" ").map(Number);
+      li.classList.toggle("lit", lines.some((line) => line >= from && line <= to));
     }
     const lit = facts.querySelector(".fact.lit");
     if (lit) { lit.scrollIntoView({ block: "nearest", behavior: "smooth" }); if (matchMedia("(max-width: 1099px)").matches) panel("facts"); }
@@ -199,11 +206,21 @@ export function mount(el, params, ctx) {
     } catch (err) { /* the tree is still there */ }
   }
 
+  // "/" goes to the search, as on the Map: only while the Reader is in front and nothing is being typed
+  function onKey(ev) {
+    if (ev.key !== "/" || ev.ctrlKey || ev.metaKey || ev.altKey || !tree || el.hasAttribute("data-hidden")) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
+    ev.preventDefault();
+    if (matchMedia("(max-width: 760px)").matches) panel("tree", true);
+    tree.focusSearch();
+  }
+  document.addEventListener("keydown", onKey);
+
   start();
   return {
     update(p) { route(p); },
     // back from another tab: the same file at the same place; a link with another file opens it
     show(p, changedQuery) { if (changedQuery && p.f) route(p); else if (st.path) trail(st.path, st.line); },
-    unmount() {},
+    unmount() { document.removeEventListener("keydown", onKey); },
   };
 }

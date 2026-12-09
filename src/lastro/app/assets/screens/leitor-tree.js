@@ -26,17 +26,19 @@ export function createTree(roots, onPick) {
   const open = new Set();
   let current = null;
   let query = "";
-  const input = h("input", { type: "search", class: "tree-q", placeholder: t("searchNotes"), "aria-label": t("searchNotes"), autocomplete: "off", spellcheck: "false" });
+  // it searches the names of the notes (the tree holds no text): the field says so
+  const input = h("input", { type: "search", class: "tree-q", name: "q", placeholder: t("searchByName"), "aria-label": t("searchByName"), autocomplete: "off", spellcheck: "false" });
   const list = h("div", { class: "rd-tree-list scroll", role: "tree" });
   const el = h("div", { class: "tree-box" }, [h("label", { class: "rd-tree-search" }, [icon("search"), input]), list]);
   let timer = 0;
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { query = norm(input.value.trim()); draw(); }, 100); });
+  function clearSearch() { input.value = ""; query = ""; draw(); input.focus(); }
 
   function fileRow(root, rel, depth) {
     const name = rel.split("/").pop();
     const path = `${root}/${rel}`;
     const a = h("a", { class: "tree-file" + (path === current ? " on" : ""), href: readerHref(path), role: "treeitem", style: { "--d": String(depth) },
-      "data-tip": path, on: { click: () => onPick && onPick(path) } }, [icon("file"), h("span", { text: name.replace(/\.md$/i, "") })]);
+      "data-tip": path, on: { click: () => onPick && onPick(path) } }, [icon("file"), h("span", { text: name })]);
     if (path === current) a.setAttribute("aria-current", "page");
     return a;
   }
@@ -53,6 +55,11 @@ export function createTree(roots, onPick) {
 
   function draw() {
     clear(list);
+    if (query && !roots.some((r) => r.files.some((f) => norm(`${r.root}/${f}`).includes(query)))) {
+      list.appendChild(h("div", { class: "tree-none" }, [h("p", { class: "muted", text: t("searchNone") }),
+        h("button", { type: "button", class: "opt", on: { click: clearSearch } }, [icon("x"), h("span", { text: t("clearSearch") })])]));
+      return;
+    }
     for (const r of roots) {
       const files = query ? r.files.filter((f) => norm(`${r.root}/${f}`).includes(query)) : r.files;
       if (query && !files.length) continue;
@@ -92,5 +99,5 @@ export function createTree(roots, onPick) {
     if (head) { head.scrollIntoView({ block: "start", behavior: "smooth" }); head.focus({ preventScroll: true }); }
   }
 
-  return { el, select, reveal };
+  return { el, select, reveal, focusSearch: () => { input.focus(); input.select(); } };
 }

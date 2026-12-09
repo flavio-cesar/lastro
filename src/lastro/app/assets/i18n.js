@@ -33,6 +33,11 @@ const STRINGS = {
     // errors
     offline: "The local server is not answering. Is `lastro app` still running?", errorTitle: "Something failed",
     noteDrawer: "The note beside the decision", openReaderFull: "Open in the Reader (full screen)", decideLater: "Decide later", answers: "Answers", suggested: "Suggested", option: "Option", otherLabel: "Your answer: the text that should be in the file", otherPlaceholder: "Write the rule as it should read", recordThis: "Record this answer", filter: "Filter",
+    // qa-telas
+    darkTheme: "Dark theme", trail: "Trail", searchByName: "Search by name", searchNone: "No note with that name", clearSearch: "Clear the search",
+    fileErr: { gone: "This file is not there any more.", notebook: "This notebook is not part of the workspace.", outside: "This file leaves its notebook.",
+      excluded: "The notebook's profile leaves this file out.", notNote: "Only Markdown and text notes open here.", large: "This note is too large to open here.",
+      encoding: "This file is not UTF-8 text.", path: "This path does not name a note.", readOnly: "Read only: nothing is written." },
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -63,6 +68,11 @@ const STRINGS = {
     openReader: "Abrir no leitor", close: "Fechar", weight: "peso", noSource: "Este ponto não tem arquivo próprio",
     offline: "O servidor local não responde. O `lastro app` ainda está aberto?", errorTitle: "Algo falhou",
     noteDrawer: "A nota ao lado da decisão", openReaderFull: "Abrir no Leitor (tela cheia)", decideLater: "Decidir depois", answers: "Respostas", suggested: "Sugerida", option: "Opção", otherLabel: "Sua resposta: o texto que deve ficar no arquivo", otherPlaceholder: "Escreva a regra como ela deve ficar", recordThis: "Gravar esta resposta", filter: "Filtro",
+    // qa-telas
+    darkTheme: "Tema escuro", trail: "Trilha", searchByName: "Buscar pelo nome", searchNone: "Nenhuma nota com esse nome", clearSearch: "Limpar a busca",
+    fileErr: { gone: "Este arquivo não existe mais.", notebook: "Este caderno não faz parte do espaço de trabalho.", outside: "Este arquivo sai do caderno.",
+      excluded: "O perfil do caderno deixa este arquivo de fora.", notNote: "Só notas em Markdown ou texto abrem aqui.", large: "Esta nota é grande demais para abrir aqui.",
+      encoding: "Este arquivo não é texto UTF-8.", path: "Este caminho não aponta para uma nota.", readOnly: "Só leitura: nada é gravado." },
   },
 };
 

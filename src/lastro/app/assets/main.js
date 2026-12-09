@@ -13,6 +13,7 @@ function applyTheme(theme) {
   root.setAttribute("data-theme", theme);
   const use = $("theme").querySelector("use");
   use.setAttribute("href", iconHref(theme === "dark" ? "sun" : "moon"));
+  $("theme").setAttribute("aria-pressed", theme === "dark" ? "true" : "false"); // named "Dark theme": pressed = dark
   window.dispatchEvent(new CustomEvent("lastro-theme", { detail: theme }));
 }
 
@@ -63,6 +64,7 @@ function hideToast() {
 // --- the trail: where you are inside a screen, each step a way back to that level -----------
 // Each screen keeps its own trail; the bar shows the one of the screen in front, and only when it
 // goes deeper than the tab itself (three levels or more: a tab, a context, the thing open).
+// It lives inside the top bar, in the room beside the tabs: coming and going, it pushes nothing down.
 const trails = {};
 let front = null;
 function trail(route, steps) {
@@ -111,8 +113,9 @@ async function boot() {
   }
   setLang(state.lang);
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.getAttribute("data-t")); });
-  $("theme").setAttribute("aria-label", t("theme"));
+  $("theme").setAttribute("aria-label", t("darkTheme"));
   $("theme").setAttribute("data-tip", t("theme"));
+  $("trail").setAttribute("aria-label", t("trail"));
   installTips();
   $("ro").hidden = !state.read_only;
   if (state.demo) { $("brand-tag").hidden = false; $("brand-tag").textContent = t("demo"); }
