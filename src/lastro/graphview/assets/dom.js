@@ -64,9 +64,6 @@ export function graphMarkup(p, I) {
     '<canvas class="map" id="' + p + 'map" tabindex="0" role="img"></canvas>' +
     '<canvas class="overlay" id="' + p + 'overlay" aria-hidden="true"></canvas>' +
     '<canvas class="labels" id="' + p + 'labels" aria-hidden="true"></canvas>' +
-    // the name of the note under the pointer when no card fits by it; the canvas already says the selected
-    // note out loud, and a pointer is not how a screen reader moves: read once, not twice
-    '<div class="strip" id="' + p + 'strip" aria-hidden="true"></div>' +
     '<div class="key" id="' + p + 'key" aria-hidden="true"></div>' +
     // on a phone the key folds away behind this button, so it never sits on the notes
     '<button class="icon key-btn only-small" id="' + p + 'key-btn" type="button" aria-controls="' + p + 'key" aria-expanded="false">' + I(KEY_GLYPH) +

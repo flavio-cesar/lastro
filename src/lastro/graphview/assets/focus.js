@@ -49,9 +49,16 @@ export function installFocus(v) {
   // does not flicker), the note under the pointer and its neighbours stay lit,
   // their links grow out, and the rest steps back. A click keeps it; leaving
   // lets everything come back on the same spring.
+  // The note under the pointer wears its card once that intent has passed (labels.js), selected
+  // note or not, so the card and the quick look arrive in the same frame.
+  v.hoverCard = -1;
   v.hoverIntent = function (i) {
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(function () { if (!v.dead) setHover(i); }, i >= 0 ? 70 : 160);
+    hoverTimer = setTimeout(function () {
+      if (v.dead) return;
+      if (i >= 0 && i === v.hovered && v.hoverCard !== i) { v.hoverCard = i; v.kick(); }
+      setHover(i);
+    }, i >= 0 ? 70 : 160);
   };
   function setHover(i) {
     if (v.selected >= 0 || i === v.hoverI || (i >= 0 && v.isQueue(i))) return;
@@ -73,7 +80,7 @@ export function installFocus(v) {
     opts = opts || {};
     if (i < 0 || i >= v.N) return;
     v.selected = i;
-    v.hovered = -1;
+    v.hovered = -1; v.hoverCard = -1;
     v.pulse = { i: i, t: performance.now() };
     v.selT = clock(); v.focusT = v.selT; v.hoverI = -1; clearTimeout(hoverTimer);
     if (v.searchSet) { v.searchSet = null; v.searchList = []; }
@@ -124,7 +131,7 @@ export function installFocus(v) {
         d.members.edges.forEach(function (m) { v.edges.push(m); });
         v.rebuild();
         v.selected = v.byId.get(keepId);
-        v.hovered = -1; v.searchSet = null; v.searchList = [];
+        v.hovered = -1; v.hoverCard = -1; v.searchSet = null; v.searchList = [];
         v.applyQueue(); // the rings and the alert list follow the new indices
         v.computeHubs();
       }

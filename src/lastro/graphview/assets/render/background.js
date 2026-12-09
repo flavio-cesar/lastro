@@ -92,42 +92,16 @@ export function installBackground(v) {
     ctx.globalAlpha = 1;
   };
 
-  // The map's foot (camera.js): what was drawn there goes, fading out just above it; on the notes'
-  // layer the field comes back under it (`field`), on the layers above it is simply clear.
-  v.clearFoot = function (g, field) {
-    var W = v.W, H = v.H, top = v.footTop, from = top - v.FOOT_FADE;
-    if (!(top < H)) return;
-    g.save();
-    g.globalCompositeOperation = "destination-out";
-    var fade = g.createLinearGradient(0, from, 0, top);
-    fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "rgba(0,0,0,1)");
-    g.fillStyle = fade; g.fillRect(0, from, W, top - from);
-    g.fillStyle = "#000"; g.fillRect(0, top, W, H - top);
-    if (field) { // drawn behind what is left: the light round the orb first, then the field behind it
-      var y0 = Math.max(0, from), plate = stagePlate(), DPR = v.DPR;
-      g.globalCompositeOperation = "destination-over";
-      g.beginPath(); g.rect(0, y0, W, H - y0); g.clip();
-      orbLight(g, light.cx, light.cy, light.k, y0);
-      g.drawImage(plate, 0, y0 * DPR, plate.width, plate.height - y0 * DPR, 0, y0, W, H - y0);
-    }
-    g.restore();
-  };
-
-  var light = { cx: 0, cy: 0, k: 1 };
-  function orbLight(g, cx, cy, k, y0) {
-    var dark = v.dark, reach = Math.max(160, v.rFit * k * (dark ? 1.1 : 1.5));
-    var pool = g.createRadialGradient(cx, cy, 0, cx, cy, reach);
+  v.paintBackground = function (cx, cy, k) {
+    var ctx = v.ctx, W = v.W, H = v.H, dark = v.dark;
+    ctx.drawImage(stagePlate(), 0, 0, W, H);
+    var reach = Math.max(160, v.rFit * k * (dark ? 1.1 : 1.5));
+    var pool = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
     pool.addColorStop(0, v.colors.pool);
     pool.addColorStop(1, "rgba(0,0,0,0)");
-    g.globalAlpha = dark ? 0.75 : 0.5;
-    g.fillStyle = pool;
-    g.fillRect(0, y0, v.W, v.H - y0);
-    g.globalAlpha = 1;
-  }
-  v.paintBackground = function (cx, cy, k) {
-    var ctx = v.ctx;
-    light.cx = cx; light.cy = cy; light.k = k;
-    ctx.drawImage(stagePlate(), 0, 0, v.W, v.H);
-    orbLight(ctx, cx, cy, k, 0);
+    ctx.globalAlpha = dark ? 0.75 : 0.5;
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
   };
 }

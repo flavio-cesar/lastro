@@ -1,15 +1,19 @@
 /* Names, on their own canvas above the notes, the links and the focus rings, so a
  * word is never behind a point. Cards first, by importance (the note in focus,
  * then the neighbours by weight, then the hubs): when two would collide, the
- * lighter one is left out, and it shows on hover. With a note selected, the note
- * under the pointer comes last, close to its note or not at all (the strip then), so
- * no card already placed moves for a hover. Every point on screen that is not
- * stepped back is an obstacle, tested as the circle it is (for the hover card and
- * the plain names, every point drawn); nothing sits on the orb, the zoom buttons,
- * the key, the strip or the panel.
+ * lighter one is left out, and it shows on hover.
+ * The note under the pointer always wears a card of its own, fixed right by it
+ * (never further than HOVER_REACH px off its edge), with its whole name and state:
+ * of the places round it, the one that covers the fewest points and cards. It may
+ * cover a neighbour while the pointer is there, as any tip does, but never the
+ * selected note's card, a control or a panel. With a note selected it comes last,
+ * so no card already placed moves for a hover; a note that already wears a card
+ * shows that same card, whole. Every point on screen that is not stepped back is
+ * an obstacle for the other cards, tested as the circle it is (for the plain names,
+ * every point drawn); nothing sits on the orb, the zoom buttons, the key or a panel.
  * A grid of screen cells keeps this cheap. */
 
-import { ORB, catOf } from "../state.js";
+import { ORB, catOf, humanLabel } from "../state.js";
 import { ramp } from "../motion.js";
 import { TILT } from "../camera.js";
 
@@ -20,11 +24,12 @@ const SOLID = 0.2; // a point this visible is an obstacle for every card and nam
 const ANGLES = [0, 30, 60, 90, 120, 150, 180, -150, -120, -90, -60, -30];
 const RINGS = [0, 16, 36, 60, 90];
 const HOVER_RINGS = 2; // a hover card stays right by its note: the first two rings only
+const HOVER_MAX = 340; // a hover card wider than this ends its name in an ellipsis
 const DEG = Math.PI / 180;
 function angleGap(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
 
 export function installLabels(v) {
-  var occRects = [], occGrid = new Map(), labelled = new Int32Array(0), carded = new Int32Array(0), labelPass = 0;
+  var occRects = [], occGrid = new Map(), labelled = new Int32Array(0), carded = new Int32Array(0), labelPass = 0, hoverSpot = null, hoverMemo = null;
   v.cardRects = [];
 
   function occCells(x, y, w, hgt, visit) {
@@ -75,39 +80,45 @@ export function installLabels(v) {
     return dx || dy ? Math.atan2(dy, dx) / DEG : 0;
   }
   v.hasCard = function (i) { return i >= 0 && i < carded.length && carded[i] === labelPass; };
+  v.blocked = []; // what no card may cover, the hover card included: the controls, the panels, the host's drawer
+  function block(x, y, w, hgt) { v.blocked.push({ x: x, y: y, w: w, h: hgt }); occAdd(x, y, w, hgt); }
 
   v.drawLabels = function (ts, cx, cy, k, focus, entering, focusing) {
     var g = v.lctx, W = v.W, H = v.H, N = v.N, nodes = v.nodes, AL = v.AL, SR = v.SR, SX = v.SX, SY = v.SY, HUB = v.HUB;
     g.setTransform(v.DPR, 0, 0, v.DPR, 0, 0);
     g.clearRect(0, 0, W, H);
-    v.cardRects = [];
+    v.cardRects = []; v.blocked = [];
     frame.cx = cx; frame.cy = cy; frame.k = k; frame.sectors = {}; frame.ids = {};
     v.sectors.forEach(function (s, at) { frame.sectors[s.name] = s; frame.ids[s.name] = at + 1; });
     if (labelled.length !== N) { labelled = new Int32Array(N); carded = new Int32Array(N); }
     labelPass++;
     occRects.length = 0; occGrid.clear();
-    occAdd(8, H - 132, 50, 124); // the zoom buttons
+    block(8, H - 132, 50, 124); // the zoom buttons
     var key = v.$("key");
-    if (key && key.offsetWidth) occAdd(W - key.offsetWidth - 20, H - key.offsetHeight - 20, key.offsetWidth + 20, key.offsetHeight + 20);
+    if (key && key.offsetWidth) block(W - key.offsetWidth - 20, H - key.offsetHeight - 20, key.offsetWidth + 20, key.offsetHeight + 20);
     var keyBtn = v.$("key-btn");
-    if (keyBtn && keyBtn.offsetWidth) occAdd(W - keyBtn.offsetWidth - 16, H - keyBtn.offsetHeight - 16, keyBtn.offsetWidth + 16, keyBtn.offsetHeight + 16);
-    if (v.panelOpen() && W > 760) occAdd(W - Math.min(400, W - 24) - 24, 0, Math.min(400, W - 24) + 24, H); // under the side panel
+    if (keyBtn && keyBtn.offsetWidth) block(W - keyBtn.offsetWidth - 16, H - keyBtn.offsetHeight - 16, keyBtn.offsetWidth + 16, keyBtn.offsetHeight + 16);
+    if (v.panelOpen() && W > 760) block(W - Math.min(400, W - 24) - 24, 0, Math.min(400, W - 24) + 24, H); // under the side panel
     var sheet = v.sheetH();
-    if (sheet) occAdd(0, H - sheet, W, sheet); // under the bottom sheet
-    // the map's foot, where the strip has its place: free whether the strip shows or not, so no card moves for it
-    if (v.footTop < H) occAdd(0, v.footTop, W, H - v.footTop);
+    if (sheet) block(0, H - sheet, W, sheet); // under the bottom sheet (or the host's drawer from below)
+    if (v.cover.right) block(W - v.cover.right, 0, v.cover.right, H); // under the host's drawer on the right
     var orbR = ORB * 0.86 * k; occAdd(cx - orbR, cy - orbR, orbR * 2, orbR * 2); // labels keep off the orb
     g.textBaseline = "middle"; g.lineJoin = "round";
     if (!focusing) orbName(g, cx, cy, k, ts, entering, false);
     var namesIn = ts < v.labelsAt + 0.25 ? ramp(ts, v.labelsAt, 0.25) : 1;
     if (namesIn <= 0) return;
     var FI = v.focusIndex(), j, i;
-    // With a note selected, the one under the pointer wears a card too, but last: every other card is
-    // placed as if nothing were hovered, so the selected note's card never moves for a hover.
-    var HV = v.selected >= 0 && v.hovered >= 0 && v.hovered !== v.selected && !v.isQueue(v.hovered) ? v.hovered : -1;
+    // The note under the pointer (once the short hover intent has passed, focus.js) wears a card of its
+    // own. With nothing selected it is the note in focus and its card goes first, by it; the neighbours'
+    // cards find room round it. With a note selected it goes last: every other card is placed as if
+    // nothing were hovered, so the selected note's card never moves for a hover.
+    var HV = v.hoverCard >= 0 && v.hoverCard === v.hovered && v.hovered !== v.selected && v.nodeBucket[v.hovered] >= 0 ? v.hovered : -1;
+    hoverSpot = null;
+    if (HV < 0) hoverMemo = null;
 
     // the points on screen keep their place: no card or name covers them
     for (var d0 = 0; d0 < v.drawnCount; d0++) { var p0 = v.nodeOrder[d0]; if (AL[p0] > SOLID) occNode(p0); }
+    if (HV >= 0 && v.selected < 0) { labelled[HV] = labelPass; hoverCardOf(g, HV, namesIn); }
     var cards = [];
     if (FI >= 0) {
       var near = [];
@@ -137,22 +148,17 @@ export function installLabels(v) {
       if (labelled[i] === labelPass) continue; // a neighbour linked twice is still named once
       labelled[i] = labelPass;
       if (v.isQueue(i)) continue;
-      if (AL[i] < (j < forced ? 0.2 : 0.55) || v.nodeBucket[i] < 0 || SY[i] >= v.footTop) continue; // a note in the foot is not drawn: no card
-      if (drawCard(g, i, namesIn * Math.min(1, AL[i] / 0.25), RINGS.length)) shown++;
+      if (AL[i] < (j < forced ? 0.2 : 0.55) || v.nodeBucket[i] < 0) continue;
+      // the hovered note keeps the place its card has without the hover, and is drawn last, whole
+      if (drawCard(g, i, namesIn * Math.min(1, AL[i] / 0.25), RINGS.length, i === HV)) shown++;
     }
-    // Every point drawn, even stepped back, is an obstacle from here on: the hovered note's card and
-    // the plain names leave each one in sight.
+    if (HV >= 0 && v.selected >= 0) { if (hoverCardOf(g, HV, namesIn)) shown++; }
+    // Every point drawn, even stepped back, is an obstacle from here on: the plain names leave each one in sight.
     var stepped = false;
     function stepBack() {
       if (stepped) return;
       stepped = true;
       for (var d = 0; d < v.drawnCount; d++) { var dn = v.nodeOrder[d]; if (AL[dn] > 0.02 && AL[dn] <= SOLID) occNode(dn); }
-    }
-    // the hovered note: its card right by it, never far off over other points; with no room the strip says it
-    if (HV >= 0 && !v.hasCard(HV)) {
-      stepBack();
-      if (AL[HV] <= SOLID) occNode(HV);
-      if (drawCard(g, HV, namesIn, HOVER_RINGS)) shown++;
     }
     if (focusing) orbName(g, cx, cy, k, ts, entering, true);
     // then plain names, only once the eye has come closer: every point drawn is an obstacle
@@ -164,7 +170,7 @@ export function installLabels(v) {
         i = v.bySize[j];
         if (labelled[i] === labelPass) continue;
         labelled[i] = labelPass;
-        if (AL[i] < 0.55 || v.nodeBucket[i] < 0 || v.isQueue(i) || SR[i] < 9 || SY[i] >= v.footTop) continue;
+        if (AL[i] < 0.55 || v.nodeBucket[i] < 0 || v.isQueue(i) || SR[i] < 9) continue;
         if (v.labelW[i] < 0) v.labelW[i] = g.measureText(v.labelText[i]).width;
         var w = v.labelW[i], hh = 17, gap = SR[i] + 5, x = SX[i] + gap, y = SY[i] - hh / 2;
         var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && fits(lx - 2, y, w + 4, hh); };
@@ -178,7 +184,6 @@ export function installLabels(v) {
     }
     if (focus) sectorNames(g, cx, cy, k, focus, namesIn);
     g.globalAlpha = 1;
-    v.syncStrip();
   };
   function byWeight(a, b) { return (v.nodes[b].weight || 0) - (v.nodes[a].weight || 0) || (v.nodes[a].id < v.nodes[b].id ? -1 : 1); }
   function fsPx(n) { return v.fs[n - 1]; }
@@ -220,37 +225,139 @@ export function installLabels(v) {
     });
   }
 
-  // A label card: the note's title and one supporting line (its kind and weight, or
-  // what it waits for), on a small opaque panel beside it. Cards never cover one another.
-  function drawCard(g, n, alpha, rings) { // rings: how many of RINGS it may try, nearest first
-    var T = v.T, title = v.labelText[n], node = v.nodes[n], NPR = v.NPR, colors = v.colors, SX = v.SX, SY = v.SY, W = v.W, H = v.H;
+  // what a card says: the title and one supporting line (its kind and weight, or what it waits for).
+  // The hover card says the whole name, up to HOVER_MAX (or the width of the map), and the whole state.
+  function cardText(g, n, whole) {
+    var side = v.panelOpen() && v.W > 760 ? Math.min(400, v.W - 24) + 24 : 0, most = Math.max(120, Math.min(HOVER_MAX, v.W - Math.max(side, v.cover.right) - 8));
+    var T = v.T, node = v.nodes[n], NPR = v.NPR;
     var sub = (T.cat[catOf(node)] || node.type) + (node.weight != null && node.type !== "Group" && node.type !== "Agent" ? " · " + T.weightOf(node.weight) : "");
     if (NPR[n] >= 2) sub = T.prio[NPR[n] === 3 ? "blocking" : "important"] + " · " + sub;
-    g.font = "600 " + fsPx(1) + "px " + v.FONT;
-    var tw = g.measureText(title).width;
+    if (whole && node.type !== "Group") sub = v.statusText(node);
+    var title = whole ? humanLabel(node) : v.labelText[n];
     g.font = fsPx(1) + "px " + v.FONT;
     var sw = g.measureText(sub).width;
-    var w = Math.max(tw, sw) + 18, hh = 40, gap = v.SR[n] + 8;
+    g.font = "600 " + fsPx(1) + "px " + v.FONT;
+    var tw = g.measureText(title).width;
+    if (whole && tw > most - 18) { // only past the widest a tip should be (or the map is): an ellipsis
+      var lo = 0, hi = title.length;
+      while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (g.measureText(title.slice(0, mid).trimEnd() + "…").width <= most - 18) lo = mid; else hi = mid - 1; }
+      title = title.slice(0, lo).trimEnd() + "…";
+      tw = g.measureText(title).width;
+    }
+    return { title: title, sub: sub, w: whole ? Math.min(most, Math.max(tw, sw) + 18) : Math.max(tw, sw) + 18 };
+  }
+  // where a card goes round its note: the point at that direction and distance, the card on its far side
+  function spot(n, angle, off, w, hh) {
+    var c = Math.cos(angle * DEG), s = Math.sin(angle * DEG), ax = v.SX[n] + c * off, ay = v.SY[n] + s * off;
+    return { x: c > 0.35 ? ax : c < -0.35 ? ax - w : ax - w / 2, y: s > 0.35 ? ay : s < -0.35 ? ay - hh : ay - hh / 2, c: c, s: s };
+  }
+
+  // A label card: the note's title and one supporting line, on a small opaque panel beside it.
+  // Cards never cover one another. `hover`: the note under the pointer, which keeps this place but
+  // is drawn last, whole (hoverCardOf).
+  function drawCard(g, n, alpha, rings, hover) { // rings: how many of RINGS it may try, nearest first
+    var node = v.nodes[n], W = v.W, H = v.H, text = cardText(g, n, false);
+    var w = text.w, hh = 40, gap = v.SR[n] + 8;
     // Right beside the note first, on the side that leads out of its community (where the
     // other points are not); then a ring further out each time, tied back by a fine line.
     var away = outward(n), order = ANGLES.slice().sort(function (a, b) { return angleGap(a, away) - angleGap(b, away) || a - b; });
-    var x = 0, y = 0, c = 0, s = 0, ring = 0, found = false;
+    var at = null, ring = 0, found = false;
     for (var f = 0; f < Math.min(rings, RINGS.length) && !found; f++) {
-      var off = gap + RINGS[f];
       for (var o = 0; o < order.length && !found; o++) {
-        c = Math.cos(order[o] * DEG); s = Math.sin(order[o] * DEG);
-        var ax = SX[n] + c * off, ay = SY[n] + s * off;
-        x = c > 0.35 ? ax : c < -0.35 ? ax - w : ax - w / 2;
-        y = s > 0.35 ? ay : s < -0.35 ? ay - hh : ay - hh / 2;
-        found = x >= 4 && x + w <= W - 4 && y >= 4 && y + hh <= H - 4 && fits(x, y, w, hh);
+        at = spot(n, order[o], gap + RINGS[f], w, hh);
+        found = at.x >= 4 && at.x + w <= W - 4 && at.y >= 4 && at.y + hh <= H - 4 && fits(at.x, at.y, w, hh);
         ring = RINGS[f];
-        if (found && ring) found = clearLine(SX[n] + c * (v.SR[n] + 5), SY[n] + s * (v.SR[n] + 5), x, y, w, hh, 1 + (frame.ids[node.sector] || 0));
+        if (found && ring) found = clearLine(v.SX[n] + at.c * (v.SR[n] + 5), v.SY[n] + at.s * (v.SR[n] + 5), at.x, at.y, w, hh, 1 + (frame.ids[node.sector] || 0));
       }
     }
     if (!found) return false;
+    occAdd(at.x, at.y, w, hh);
+    carded[n] = labelPass;
+    var rect = { id: node.id, x: at.x, y: at.y, w: w, h: hh, title: text.title, sub: text.sub };
+    v.cardRects.push(rect);
+    if (hover) { hoverSpot = { rect: rect, c: at.c, s: at.s, ring: ring }; return true; }
+    paintCard(g, n, rect, at.c, at.s, ring, alpha);
+    return true;
+  }
+
+  // The card of the note under the pointer. A note that wears a card already shows that card whole,
+  // grown from the side that faces its note. Any other gets one now: of the places right by it (the
+  // first HOVER_RINGS rings, so never far off over the group), the one that covers the fewest points
+  // and cards, on screen and off every control, panel and the selected note's card.
+  function hoverCardOf(g, n, alpha) {
+    var node = v.nodes[n], W = v.W, H = v.H, text = cardText(g, n, true), w = text.w, hh = 40;
+    var no = v.blocked.slice(), sel = v.selected;
+    if (sel >= 0) v.cardRects.forEach(function (r) { if (r.id === v.nodes[sel].id) no.push(r); });
+    var free = function (x, y) {
+      if (x < 4 || x + w > W - 4 || y < 4 || y + hh > H - 4) return false;
+      for (var q = 0; q < no.length; q++) { var b = no[q]; if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + hh > b.y) return false; }
+      return true;
+    };
+    var c = 0, s = 0, ring = 0, x = 0, y = 0, found = false;
+    if (hoverSpot && hoverSpot.rect.id === node.id) { // its own card, whole: the edge that faces the note stays
+      var r = hoverSpot.rect;
+      c = hoverSpot.c; s = hoverSpot.s; ring = hoverSpot.ring;
+      x = c > 0.35 ? r.x : c < -0.35 ? r.x + r.w - w : r.x + r.w / 2 - w / 2;
+      y = r.y;
+      x = Math.max(4, Math.min(x, W - 4 - w));
+      if (w > r.w && !free(x, y)) { w = r.w; x = r.x; text = { title: r.title, sub: r.sub }; } // no room to grow: as it was
+      v.cardRects.splice(v.cardRects.indexOf(r), 1);
+      found = true;
+    } else if (hoverMemo && hoverMemo.id === node.id && hoverMemo.w === w && free(v.SX[n] + hoverMemo.dx, v.SY[n] + hoverMemo.dy)) {
+      // the same hover as in the last frame: the card keeps its place by the note, even while the note swells
+      x = v.SX[n] + hoverMemo.dx; y = v.SY[n] + hoverMemo.dy; c = hoverMemo.c; s = hoverMemo.s; ring = hoverMemo.ring;
+      found = true;
+    } else {
+      // what each place would cover: the points drawn round the note, and the cards placed before it
+      var reach = Math.max(w, hh) + v.SR[n] + 8 + RINGS[RINGS.length - 1] + 4, near = [];
+      for (var d = 0; d < v.drawnCount; d++) {
+        var p = v.nodeOrder[d];
+        if (p === n || v.AL[p] <= 0.02 || Math.abs(v.SX[p] - v.SX[n]) > reach + v.SR[p] || Math.abs(v.SY[p] - v.SY[n]) > reach + v.SR[p]) continue;
+        near.push(p);
+      }
+      var cost = function (x0, y0) {
+        var hit = 0;
+        for (var q = 0; q < near.length; q++) {
+          var m = near[q], rr = v.SR[m] - 0.5, mx = v.SX[m], my = v.SY[m];
+          var nx = mx < x0 ? x0 : mx > x0 + w ? x0 + w : mx, ny = my < y0 ? y0 : my > y0 + hh ? y0 + hh : my;
+          if ((nx - mx) * (nx - mx) + (ny - my) * (ny - my) < rr * rr) hit++;
+        }
+        v.cardRects.forEach(function (b) { if (x0 < b.x + b.w && x0 + w > b.x && y0 < b.y + b.h && y0 + hh > b.y) hit += 2; });
+        return hit;
+      };
+      var away = outward(n), order = ANGLES.slice().sort(function (a, b) { return angleGap(a, away) - angleGap(b, away) || a - b; });
+      var best = Infinity, sx = v.SX[n], sy = v.SY[n];
+      // each place round the note, then the card slid along the side it sits on (still touching the
+      // note's span): above or below it, to either side; beside it, up or down. Further rings only
+      // when nothing right by it is free.
+      for (var f = 0; f < RINGS.length && (f < HOVER_RINGS || !found); f++) {
+        var places = [];
+        order.forEach(function (angle) { places.push(spot(n, angle, v.SR[n] + 8 + RINGS[f], w, hh)); });
+        places.slice().forEach(function (at) {
+          if (Math.abs(at.s) > 0.9) places.push({ x: sx - w + 14, y: at.y, c: 0, s: at.s }, { x: sx - 14, y: at.y, c: 0, s: at.s }, { x: Math.max(4, Math.min(sx - w / 2, W - 4 - w)), y: at.y, c: 0, s: at.s });
+          else if (Math.abs(at.c) > 0.9) places.push({ x: at.x, y: sy - hh + 8, c: at.c, s: 0 }, { x: at.x, y: sy - 8, c: at.c, s: 0 });
+        });
+        for (var o = 0; o < places.length && best > 0; o++) {
+          var at = places[o];
+          if (!free(at.x, at.y)) continue;
+          var hit = cost(at.x, at.y);
+          if (hit < best) { best = hit; x = at.x; y = at.y; c = at.c; s = at.s; ring = RINGS[f]; found = true; }
+        }
+        if (best === 0) break;
+      }
+    }
+    hoverMemo = found ? { id: node.id, w: w, dx: x - v.SX[n], dy: y - v.SY[n], c: c, s: s, ring: ring } : null;
+    if (!found) return false;
     occAdd(x, y, w, hh);
     carded[n] = labelPass;
-    v.cardRects.push({ id: node.id, x: x, y: y, w: w, h: hh });
+    var rect = { id: node.id, x: x, y: y, w: w, h: hh, title: text.title, sub: text.sub, hover: true };
+    v.cardRects.push(rect);
+    paintCard(g, n, rect, c, s, ring, alpha);
+    return true;
+  }
+
+  function paintCard(g, n, rect, c, s, ring, alpha) {
+    var NPR = v.NPR, colors = v.colors, SX = v.SX, SY = v.SY, x = rect.x, y = rect.y, w = rect.w, hh = rect.h;
     var alert = NPR[n] >= 2 ? (NPR[n] === 3 ? colors.conflict : colors.pending) : null;
     var tone = v.styles[v.STY[n]].color;
     if (ring) { // the fine line from the note's edge to the card, so a card further out still says whose it is
@@ -271,9 +378,8 @@ export function installLabels(v) {
     if (c > 0.35 || c < -0.35) g.fillRect(c < 0 ? x + w - 2.5 : x, y + 7, 2.5, hh - 14);
     else g.fillRect(x + 9, s < 0 ? y + hh - 2.5 : y, w - 18, 2.5);
     g.textAlign = "left";
-    g.font = "600 " + fsPx(1) + "px " + v.FONT; g.fillStyle = v.FADED[n] ? colors.ink2 : colors.ink; g.fillText(title, x + 10, y + 13.5);
+    g.font = "600 " + fsPx(1) + "px " + v.FONT; g.fillStyle = v.FADED[n] ? colors.ink2 : colors.ink; g.fillText(rect.title, x + 10, y + 13.5);
     g.font = fsPx(1) + "px " + v.FONT; g.fillStyle = alert || colors.ink2;
-    g.fillText(sub, x + 10, y + 28);
-    return true;
+    g.fillText(rect.sub, x + 10, y + 28);
   }
 }

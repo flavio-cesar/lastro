@@ -34,7 +34,6 @@ export function installFrame(v) {
     var cx = W / 2 - cam.x * k, cy = H / 2 - cam.y * ky;
     var ts = now / 1000, entering = ts < v.entranceEnd;
     ctx.setTransform(v.DPR, 0, 0, v.DPR, 0, 0);
-    v.slot = v.measureFoot(); // the strip's place and the foot under it, for this frame's layers
     v.paintBackground(cx, cy, k);
     // where each note lands: its depth (outer rings sit back a touch) and, while the
     // hand drags, a parallax that lets the far rings trail behind the near ones
@@ -58,7 +57,6 @@ export function installFrame(v) {
     var FI = v.focusIndex();
     v.drawEdges(ts, focusing, FI);
     v.drawNodes(ts, entering, focusing, FI, k);
-    v.clearFoot(ctx, true); // the foot shows the field alone
     // names come last, on their own layer above everything, once the shapes have settled
     v.drawLabels(ts, cx, cy, k, focusing, entering, focusing);
   };

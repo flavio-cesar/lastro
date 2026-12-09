@@ -133,16 +133,6 @@ fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
 .map.dragging { cursor: grabbing; }
 .map.over { cursor: pointer; }
 .map:focus-visible { box-shadow: inset 0 0 0 2px var(--lt-focus); }
-/* the note under the pointer, when no card fits by it: one line in its own place at the foot of the map,
-   beside the zoom buttons. It never follows the pointer; it fades in and is gone at once. */
-.strip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 8px; height: 34px; min-width: 0; padding: 0 12px 0 10px; border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m);
-  background: color-mix(in srgb, var(--lt-surface-2) 94%, transparent); box-shadow: var(--lt-shadow-1); font-size: var(--lt-fs-1); line-height: 1; white-space: nowrap; pointer-events: none;
-  opacity: 0; visibility: hidden; }
-.strip[data-on] { opacity: 1; visibility: inherit; transition: opacity calc(var(--lt-dur) * .6) var(--lt-ease); }
-.strip .dot { flex: none; width: 9px; height: 9px; }
-.strip b, .strip span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.strip b { flex: 0 1 auto; font-weight: 600; color: var(--lt-text); }
-.strip span:last-child { flex: 0 4 auto; color: var(--lt-text-2); } /* the state gives way first: the name is what the eye looks for */
 .zoom { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 2px; padding: 3px; background: var(--lt-surface-2); border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m); box-shadow: var(--lt-shadow-2); z-index: 3; }
 .message { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--lt-text); font-size: var(--lt-fs-3); background: var(--lt-surface); z-index: 8; }
 
