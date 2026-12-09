@@ -55,7 +55,9 @@ export const STRINGS = {
     // qa-mapa
     canvasLabelApp: function (n) { return "Map of " + n + " notes. Use the search box, the questions at the top or the queue to reach a note with the keyboard."; },
     // qa3-mapa
-    inNotebook: "in the notebook"
+    inNotebook: "in the notebook",
+    // qa5-mapa
+    mapRegion: "Map"
   },
   pt: {
     filters: "Filtros", search: "Buscar no mapa", searchPh: "Buscar no mapa",
@@ -110,7 +112,9 @@ export const STRINGS = {
     // qa-mapa
     canvasLabelApp: function (n) { return "Mapa de " + n + " anotações. Use a busca, as perguntas no topo ou a fila para chegar a uma anotação pelo teclado."; },
     // qa3-mapa
-    inNotebook: "no caderno"
+    inNotebook: "no caderno",
+    // qa5-mapa
+    mapRegion: "Mapa"
   }
 };
 

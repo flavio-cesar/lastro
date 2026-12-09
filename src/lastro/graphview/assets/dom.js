@@ -28,8 +28,9 @@ export function withAlpha(colour, a) {
 // the whole block; `p` prefixes every id so two graphs can live on one page, `I` draws an icon
 var KEY_GLYPH = '<circle cx="6" cy="7" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="6" cy="17" r="1.6"/><path d="M10.5 7h8M10.5 12h8M10.5 17h8"/>';
 
-export function graphMarkup(p, I) {
-  var CLOSE = I("i-close"), LENS = I("i-search");
+// in a host that has its own main landmark (the app), the stage is a labelled region (QA-2026-12-09-405)
+export function graphMarkup(p, I, embedded) {
+  var CLOSE = I("i-close"), LENS = I("i-search"), STAGE = embedded ? "section" : "main";
   return '<div class="lt-graph" data-lastro-graph>' +
   '<header class="bar">' +
     '<button class="icon only-small" id="' + p + 'btn-side" type="button" aria-controls="' + p + 'side" aria-expanded="false">' + I("i-filter") + '<span class="sr-only" data-t="filters"></span></button>' +
@@ -60,7 +61,7 @@ export function graphMarkup(p, I) {
       '<label class="switch"><input id="' + p + 'f-edges" name="all-links" type="checkbox"><span data-t="allLinks"></span></label>' +
     '</div></details>' +
   '</aside>' +
-  '<main class="stage" id="' + p + 'stage">' +
+  '<' + STAGE + ' class="stage" id="' + p + 'stage">' +
     '<canvas class="map" id="' + p + 'map" tabindex="0" role="img"></canvas>' +
     '<canvas class="overlay" id="' + p + 'overlay" aria-hidden="true"></canvas>' +
     '<canvas class="labels" id="' + p + 'labels" aria-hidden="true"></canvas>' +
@@ -74,7 +75,7 @@ export function graphMarkup(p, I) {
       '<button class="icon" id="' + p + 'z-fit" type="button">' + I("i-fit") + '<span class="sr-only" data-t="fit"></span></button>' +
     '</div>' +
     '<div class="message" id="' + p + 'message" hidden></div>' +
-  '</main>' +
+  '</' + STAGE + '>' +
   '<aside class="panel" id="' + p + 'panel" aria-labelledby="' + p + 'p-title">' +
     '<div class="panel-head"><p class="kind" id="' + p + 'p-kind"></p><button class="icon" id="' + p + 'p-close" type="button">' + CLOSE + '<span class="sr-only" data-t="close"></span></button></div>' +
     '<h2 class="panel-title" id="' + p + 'p-title" tabindex="-1"></h2><div id="' + p + 'p-body"></div>' +

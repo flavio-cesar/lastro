@@ -293,3 +293,23 @@ button.summary-line:hover { color: var(--lt-focus); }
   .key { display: none; right: 10px; bottom: 58px; max-width: calc(100% - 20px); }
   .key[data-open] { display: grid; animation: open-down var(--lt-dur) var(--lt-ease); }
 }
+
+/* A host's drawer over the map's right side (a tablet, camera.js room()): the top bar, the panels and the key
+   keep left of it (--graph-cover-r). When the map beside the list of notes would be too narrow, the list folds
+   away behind its button (data-compact), as on a phone; on a narrow map the key folds behind its button
+   (data-key-fold), so it never covers the notes (QA-2026-12-09-402, 406). */
+.lt-graph[data-compact] { grid-template-columns: minmax(0, 1fr); }
+.lt-graph[data-compact] .stage { grid-column: 1; }
+.lt-graph[data-compact] .bar { gap: 8px; padding: 0 calc(8px + var(--graph-cover-r, 0px)) 0 8px; }
+.lt-graph[data-compact] .bar .only-small { display: inline-grid; }
+.lt-graph[data-compact] .summary { display: none; }
+.lt-graph[data-compact] .search { flex: 1 1 0; min-width: 0; }
+.lt-graph[data-compact] .btn-queue { padding: 0 10px; }
+.lt-graph[data-compact] .side { position: absolute; top: 56px; bottom: 0; left: 0; width: min(330px, calc(100% - var(--graph-cover-r, 0px) - 16px)); transform: translateX(-104%); visibility: hidden; box-shadow: var(--lt-shadow-2); z-index: 9;
+  transition: transform var(--lt-dur) var(--lt-ease), visibility 0s linear var(--lt-dur); }
+.lt-graph[data-compact] .side[data-open] { transform: none; visibility: visible; transition: transform var(--lt-dur) var(--lt-ease), visibility 0s; }
+.lt-graph[data-compact] .panel { right: calc(12px + var(--graph-cover-r, 0px)); width: min(400px, calc(100% - 24px - var(--graph-cover-r, 0px))); }
+.lt-graph[data-compact] .key { right: calc(14px + var(--graph-cover-r, 0px)); }
+.lt-graph[data-key-fold] .key-btn { display: inline-grid; right: calc(10px + var(--graph-cover-r, 0px)); }
+.lt-graph[data-key-fold] .key { display: none; right: calc(10px + var(--graph-cover-r, 0px)); bottom: 58px; max-width: calc(100% - 20px - var(--graph-cover-r, 0px)); }
+.lt-graph[data-key-fold] .key[data-open] { display: grid; animation: open-down var(--lt-dur) var(--lt-ease); }

@@ -69,10 +69,15 @@ export function installInteraction(v) {
     }
     var hit = hitTest(p.x, p.y);
     if (hit === v.hovered) return; // the card stays as it is while the pointer moves over the same note
-    // the ring comes at once; the card after the short hover intent (focus.js), so passing over the
-    // map does not flash a card on every note; the card of the note left goes at once
+    // The ring comes at once; the card after the short hover intent (focus.js), so passing over the map
+    // does not flash a card on every note. With a card already showing (on a note, or lingering a moment
+    // after the pointer left it), the next note's card takes over at once, with no frame without a card
+    // (QA-2026-12-09-407); leaving for the empty map, the card goes after that moment.
     var had = v.hoverCard >= 0;
-    v.hovered = hit; v.hoverCard = -1; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit);
+    v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay();
+    if (hit >= 0 && had) { v.hoverCard = hit; v.hoverIntent(hit, true); v.kick(); return; }
+    if (hit >= 0) v.hoverCard = -1;
+    v.hoverIntent(hit);
     if (had) v.kick();
   });
   function endPointer(ev) {

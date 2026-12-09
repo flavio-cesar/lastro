@@ -11,7 +11,7 @@ const LEVELS = 11;
 const RING_DEPTH = [1, 1, 1, 1, 1, 0.85, 1, 0.9, 0.7];
 const RING_HAZE = [1, 1, 1, 1, 1, 0.55, 0.85, 0.7, 0.5];
 
-function shapePath(ctx, shape, x, y, r) {
+export function shapePath(ctx, shape, x, y, r) {
   if (r < 1.2) { ctx.rect(x - 1, y - 1, 2, 2); return; }
   if (shape === 1) { var q = r * 0.86; ctx.rect(x - q, y - q, q * 2, q * 2); }
   else if (shape === 2) { var d = r * 1.18; ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); }

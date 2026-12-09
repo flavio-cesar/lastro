@@ -65,6 +65,8 @@ def test_the_page_opens_from_file_and_draws(browser: Browser, page: Path) -> Non
     attrs = json.loads(browser.eval("JSON.stringify(Object.fromEntries([...document.documentElement.attributes].map(a=>[a.name,a.value])))"))
     assert browser.eval("location.protocol") == "file:"
     assert float(attrs["data-first-draw-ms"]) > 0 and int(attrs["data-nodes"]) > 300
+    # the static page has no host around it: its stage is the page's one main landmark (QA-2026-12-09-405)
+    assert browser.eval("document.querySelectorAll('main').length === 1 && !!document.querySelector('main.stage')")
     # something was drawn: the names layer holds cards and the notes layer is not blank
     assert inspect(browser)["cards"]
     painted = browser.eval("(function(){var c=document.querySelector('.lt-graph .map');var d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;"

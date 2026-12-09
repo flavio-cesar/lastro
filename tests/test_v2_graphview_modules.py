@@ -64,6 +64,7 @@ def test_the_canvas_reads_the_brand_tokens_only(tmp_path: Path) -> None:
     allowed |= {f"--lt-fam-{i}" for i in range(1, 9)} | {f"--lt-fs-{i}" for i in range(1, 7)}
     allowed |= {f"--lt-radius-{s}" for s in "sml"} | {"--lt-shadow-1", "--lt-shadow-2"}
     allowed |= {"--dc", "--qc"}  # a dot's and a quote's own colour, set inline from a token
+    allowed |= {"--graph-cover-r"}  # how much of the block a host's drawer covers on the right, a length set inline (camera.js)
     assert used <= allowed, used - allowed
     script = bundle("page.js")
     assert 'return "--lt-" + (key.indexOf("fam-")' in script and "--lt-font-ui" in script  # families and fonts come from the tokens

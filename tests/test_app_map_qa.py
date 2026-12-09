@@ -594,3 +594,250 @@ def test_the_map_summary_ends_in_an_ellipsis_when_it_is_cut(app):
                 cuts += 1
                 assert (seen["tip"] or "").replace(" ", "").replace("·", "") == seen["text"].replace(" ", "").replace("·", ""), (width, seen)
     assert cuts >= 1, "no width cut the summary: the test means nothing"
+
+
+# --- reteste 4 of 09/12/2026 -----------------------------------------------------------------------
+
+def stage_box(b: Browser) -> dict:
+    return json.loads(b.eval("JSON.stringify(document.querySelector('.mp .lt-graph .map').getBoundingClientRect())"))
+
+
+def hover(b: Browser, stage: dict, dot: dict, hold: float = 0.6) -> list[dict]:
+    """From an empty corner onto `dot`, held there with a hand's small moves; every frame recorded."""
+    b.move(2, 2)
+    time.sleep(0.3)
+    b.eval(map_hover.WATCH % MAP)
+    end, step = time.time() + hold, 0
+    while time.time() < end:
+        b.move(stage["left"] + dot["x"] + (step % 3) - 1, stage["top"] + dot["y"] + (step % 2))
+        step += 1
+        time.sleep(0.008)
+    return json.loads(b.eval(map_hover.STOP))
+
+
+@chrome
+def test_a_hover_card_never_covers_the_selected_note_and_says_the_whole_name(app):
+    """QA-2026-12-09-403 and 105: the hover card covered the selected note (2 of 13 hovers at 1440, 6 of 9 at 1100), and
+    it cut the name with an ellipsis in 10 of 13 hovers. The selected note and its ring are a place no hover card covers;
+    the name runs on two lines before it is cut, so most names show whole."""
+    note = "Rule/commit-author-82df14"
+    nodes = {n["id"]: n for n in app.api.graph_data("studio")["data"]["nodes"]}
+    named = cut = 0
+    with Browser(size=(1440, 900)) as b:
+        for width, height in ((1440, 900), (1100, 700)):
+            resize(b, width, height)
+            open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+            b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
+            time.sleep(1.2)
+            rest = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+            stage, size = stage_box(b), rest["size"]
+            sel = next(d for d in rest["dots"] if d["id"] == note)
+            near = sorted((d for d in rest["dots"] if d["id"] != note and 20 < d["x"] < size["w"] - rest["cover"]["right"] - 20
+                           and 20 < d["y"] < size["h"] - 20), key=lambda d: abs(d["x"] - sel["x"]) + abs(d["y"] - sel["y"]))
+            checked = 0
+            for dot in near[:12]:
+                frames = hover(b, stage, dot)
+                now = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+                if now["hovered"] != dot["id"]:
+                    continue
+                card = next((c for c in now["cards"] if c["id"] == dot["id"]), None)
+                assert card, (width, dot["id"], "no card")
+                for f in frames:  # in no frame does a card of the hover cover the selected note or its ring
+                    ring = map_hover.selected_ring(f, dot["id"])
+                    for c in f["cards"]:
+                        if c.get("hover") and ring:
+                            assert not map_hover.covers(c, ring), (width, dot["id"], "covers the selected note", c, ring)
+                meta = nodes[dot["id"]]
+                if meta["type"] not in ("Source", "Group"):
+                    named += 1
+                    cut += card["title"].endswith("…")
+                    if not card["title"].endswith("…"):
+                        assert card["title"] == meta["label"], (card["title"], meta["label"])
+                checked += 1
+            assert checked >= 6, (width, checked)
+    assert named >= 8 and cut <= named // 5, f"{cut} of {named} names cut"
+
+
+@chrome
+def test_in_a_dense_group_the_hovered_note_stands_out_and_its_card_points_to_it(app):
+    """QA-2026-12-09-404: in the dense "Planning" group, the card of the middle note sat with its colour bar right by the
+    note above it, and the note under the pointer stayed as faded as the rest. The note under the pointer wears a mark
+    (its ring), and a line ties its card to it; the card touches no other note where a place round it touches none."""
+    note = "Rule/agenda-at-session-start-12bdcc"
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+        b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
+        time.sleep(1.2)
+        rest = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+        stage, size = stage_box(b), rest["size"]
+        dots = [d for d in rest["dots"] if d["id"] != note and 30 < d["x"] < size["w"] - rest["cover"]["right"] - 30 and 30 < d["y"] < size["h"] - 30]
+        dense = sorted(dots, key=lambda d: -sum(1 for e in dots if e is not d and abs(e["x"] - d["x"]) + abs(e["y"] - d["y"]) < 50))
+        checked = 0
+        carded = {c["id"] for c in rest["cards"]}
+        for dot in dense[:8]:
+            frames = hover(b, stage, dot)
+            now = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+            if now["hovered"] != dot["id"]:
+                continue
+            assert now.get("marked") == dot["id"], (dot["id"], "the note under the pointer wears no mark", now.get("marked"))
+            card = next(c for c in now["cards"] if c["id"] == dot["id"])
+            tie = card.get("tie")
+            assert tie, (dot["id"], "no line ties the card to its note")
+            here = next(d for d in now["dots"] if d["id"] == dot["id"])
+            assert abs(((tie[0] - here["x"]) ** 2 + (tie[1] - here["y"]) ** 2) ** 0.5 - here["r"]) < 4, (tie, here)
+            assert card["x"] - 0.5 <= tie[2] <= card["x"] + card["w"] + 0.5 and card["y"] - 0.5 <= tie[3] <= card["y"] + card["h"] + 0.5, (tie, card)
+            if dot["id"] not in carded:  # a place chosen for the hover: the one that covers, then touches, the least
+                bad = map_hover.problems(map_hover.chosen_at(frames, now, dot["id"]), dot["id"])
+                assert not bad, bad
+            checked += 1
+        assert checked >= 4, checked
+
+
+SWITCH = """(function(){
+  window.__sw = []; window.__swOn = true;
+  (function tick(){ if (!window.__swOn) return;
+    var s = %s.inspect();
+    window.__sw.push({t: performance.now(), hovered: s.hovered, hover: s.cards.filter(function (c) { return c.hover; }).map(function (c) { return c.id; })});
+    requestAnimationFrame(tick); })();
+})()""" % MAP
+
+
+@chrome
+def test_from_one_note_straight_to_the_next_the_card_changes_with_no_gap(app):
+    """QA-2026-12-09-407: passing from a note to the one beside it, the card went away about 100 ms before the next
+    came. Already on a note, the next one's card comes at once, with no frame without a card; arriving from the empty
+    map still waits out the short hover intent."""
+    with Browser(size=(1440, 900)) as b:
+        for route in ("#/mapa?nb=studio", "#/mapa?nb=studio&n=" + "Rule/commit-author-82df14".replace("/", "%2F")):
+            open_map(b, app, route)
+            time.sleep(1.0)
+            rest = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+            stage, size = stage_box(b), rest["size"]
+            dots = [d for d in rest["dots"] if d["id"] != rest["selected"] and d["r"] >= 3 and 40 < d["x"] < size["w"] - rest["cover"]["right"] - 40 and 40 < d["y"] < size["h"] - 40]
+            pairs = sorted(((abs(a["x"] - z["x"]) + abs(a["y"] - z["y"]), a, z) for a in dots for z in dots
+                            if a is not z and 14 < ((a["x"] - z["x"]) ** 2 + (a["y"] - z["y"]) ** 2) ** 0.5 - a["r"] - z["r"] < 40), key=lambda p: p[0])
+            switched = 0
+            for _, a, z in pairs[:10]:
+                b.move(2, 2)
+                time.sleep(0.4)
+                for step in range(40):  # on a, long enough for its card
+                    b.move(stage["left"] + a["x"] + step % 2, stage["top"] + a["y"])
+                    time.sleep(0.008)
+                if json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))["hovered"] != a["id"]:
+                    continue
+                b.eval(SWITCH)
+                for step in range(1, 7):  # across, in six steps, as the QA did
+                    f = step / 6
+                    b.move(stage["left"] + a["x"] + (z["x"] - a["x"]) * f, stage["top"] + a["y"] + (z["y"] - a["y"]) * f)
+                    time.sleep(0.016)
+                for step in range(20):
+                    b.move(stage["left"] + z["x"] + step % 2, stage["top"] + z["y"])
+                    time.sleep(0.008)
+                frames = json.loads(b.eval("(function(){window.__swOn=false;return JSON.stringify(window.__sw);})()"))
+                if not frames or frames[-1]["hovered"] != z["id"]:
+                    continue
+                assert all(f["hover"] for f in frames), (route, a["id"], z["id"], "a frame with no card", [f["hover"] for f in frames])
+                arrived = next(f["t"] for f in frames if f["hovered"] == z["id"])
+                shown = next(f["t"] for f in frames if z["id"] in f["hover"])
+                assert shown - arrived < 40, (route, z["id"], round(shown - arrived))
+                switched += 1
+            assert switched >= 3, (route, switched)
+
+
+@chrome
+def test_the_map_has_one_main_landmark(app):
+    """QA-2026-12-09-405: the Map had a main inside the app's main; embedded, the graph's stage is a labelled region."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        assert b.eval("document.querySelectorAll('main').length") == 1
+        stage = json.loads(b.eval("JSON.stringify((function(){var s=document.querySelector('.mp .lt-graph .stage');"
+                                  "return {tag: s.tagName, label: s.getAttribute('aria-label')};})())"))
+        assert stage["tag"] in ("SECTION", "DIV") and stage["label"], stage
+
+
+UNDER = """JSON.stringify((function(){
+  var g = %s, s = g.inspect(), c = document.querySelector('.mp .lt-graph .map').getBoundingClientRect();
+  var boxes = Array.from(document.querySelectorAll('.mp .lt-graph .key, .mp .lt-graph .key-btn, .mp .lt-graph .zoom')).filter(function (e) {
+    return getComputedStyle(e).display !== 'none' && e.offsetWidth; }).map(function (e) { var r = e.getBoundingClientRect();
+    return {cls: e.className, x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height}; });
+  return {boxes: boxes, lit: s.lit, cards: s.cards, selected: s.selected};
+})())""" % MAP
+
+
+@chrome
+def test_at_1100_nothing_of_the_selected_note_sits_under_the_key(app):
+    """QA-2026-12-09-406: at 1100 px the key covered the file label of the selected note (the map is 360 px wide there).
+    On a narrow map the key folds behind its button; no lit note and no card sits under the key, its button or the
+    zoom."""
+    note = "Rule/commit-author-82df14"
+    with Browser(size=(1100, 700)) as b:
+        open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+        b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
+        time.sleep(1.6)
+        seen = json.loads(b.eval(UNDER))
+        assert seen["boxes"], "the controls are on the map"
+        for box in seen["boxes"]:
+            for dot in seen["lit"]:
+                assert not map_hover.covers(box, dot), (box["cls"], dot["id"])
+            for card in seen["cards"]:
+                assert not map_hover.overlaps(box, card), (box["cls"], card["id"])
+        assert b.eval("getComputedStyle(document.querySelector('.mp .lt-graph .key')).display") == "none"
+        btn = json.loads(b.eval("JSON.stringify(document.querySelector('.mp .lt-graph .key-btn').getBoundingClientRect())"))
+        assert b.eval(f"document.querySelector('.mp .lt-graph .key-btn').contains(document.elementFromPoint({btn['left'] + btn['width'] / 2}, {btn['top'] + btn['height'] / 2}))")
+
+
+TABLET = """JSON.stringify((function(id){
+  var g = %s, c = document.querySelector('.mp .lt-graph .map').getBoundingClientRect(), d = document.querySelector('.mp .note-drawer').getBoundingClientRect();
+  var side = document.querySelector('.mp .lt-graph .side'), sr = side.getBoundingClientRect(), p = g.where(id);
+  var sideShown = getComputedStyle(side).visibility !== 'hidden' && sr.right > c.left + 1 && sr.width > 0 && sr.left >= c.left - 1 && sr.right <= d.left;
+  var left = sideShown ? Math.max(c.left, sr.right) : c.left;
+  function hit(sel) { var e = document.querySelector(sel), r = e.getBoundingClientRect();
+    var at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return {ok: !!at && e.contains(at), right: r.right}; }
+  return {free: d.left - left, x: c.left + p.x, y: c.top + p.y, r: p.r, left: left, right: d.left, top: c.top, bottom: c.bottom,
+    queue: hit('.mp .lt-graph [id$="btn-queue"]'), search: hit('.mp .lt-graph .search input'), zin: hit('.mp .lt-graph [id$="z-in"]'),
+    zfit: hit('.mp .lt-graph [id$="z-fit"]'), side: hit('.mp .lt-graph [id$="btn-side"]')};
+})(%%s))""" % MAP
+
+
+@chrome
+def test_on_a_tablet_the_open_note_leaves_the_map_and_the_queue_button_usable(app):
+    """QA-2026-12-09-402 (the Map's part): at 900 px the drawer left 41 px of map and covered the Queue button; at 1000
+    px, 140 px. With a note open, at least 320 px of map stay beside the drawer with the note whole in them, and the
+    graph's top bar (search, Queue) and the zoom stay out from under the drawer; also after a resize from 1100."""
+    note = "Rule/commit-author-82df14"
+    with Browser(size=(1000, 700)) as b:
+        for width, start in ((1000, 1000), (900, 900), (900, 1100)):
+            resize(b, start, 700)
+            open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+            b.wait_for("document.querySelector('.mp .note-drawer') && !document.querySelector('.mp .note-drawer').hidden", 10)
+            time.sleep(1.4)
+            if start != width:
+                resize(b, width, 700)
+                time.sleep(1.6)
+            at = json.loads(b.eval(TABLET % json.dumps(note)))
+            assert at["free"] >= 320, (width, start, at)
+            r = max(at["r"], 3)
+            assert at["left"] <= at["x"] - r and at["x"] + r <= at["right"] and at["top"] <= at["y"] - r and at["y"] + r <= at["bottom"], (width, start, at)
+            for part in ("queue", "search", "zin", "zfit", "side"):  # the list folded away, its button at hand
+                assert at[part]["ok"], (width, start, part, at)
+            assert at["queue"]["right"] <= at["right"], (width, start, at)
+
+
+@chrome
+def test_a_map_opened_for_the_first_time_in_the_undo_window_counts_the_decision(app):
+    """QA-2026-12-09-301 and 401: decisions are sent when their undo window ends, on any tab. A Map mounted for the first
+    time inside that window counted one too many: it kept its own set of pending decisions and had not heard the
+    event. It reads the app's one set (pending.js)."""
+    waiting = app.api.state()["counts"]["waiting"]
+    card = next(c for c in app.api.queue()["items"] if c["notebook"] == "studio")
+    with Browser(size=(1440, 900)) as b:
+        b.open("about:blank", wait=0.1)
+        b.open(app.server.url("#/decisoes"))
+        b.wait_for("!!document.querySelector('.dec-opt')", 20)
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": False}))  # decided in Decisions, nothing sent yet
+        b.eval("location.hash = '#/mapa?nb=studio'")
+        b.wait_for(f"document.querySelector('.mp') && {MAP} && !!document.querySelector('.mp .lt-graph [id$=\"queue-count\"]')", 20)
+        time.sleep(0.5)
+        assert b.eval(COUNT) == str(waiting - 1)
+        assert "Resolution/" + card["id"] not in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        assert app.api.state()["counts"]["waiting"] == waiting, "the test sent nothing"
