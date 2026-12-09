@@ -16,6 +16,7 @@ item gets its default options below.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from lastro.app.knowledge import Snapshot, claim_date, claim_text
@@ -31,7 +32,7 @@ SUMMARY = {
         "revoked_or_superseded_by_owner": "your dated words replace {side}", "owner_over_agent": "your words beat an agent's note",
         "seal_dated": "your words of {date} revoked this rule", "seal_undated": "your dated words revoked this rule",
         "side": "note {letter}", "this": "this note",
-        "law_over_memory": "the law outranks the other note", "law_over_memory_newer": "{fl} still says the old thing",
+        "law_over_memory": "the rule outranks the other note", "law_over_memory_newer": "{fl} still says the old thing",
         "newer_same_level": "the newer date wins",
         "dated_over_undated": "the dated one holds until you check",
         "settled": "the notes already say so: approve to close",
@@ -53,7 +54,7 @@ SUMMARY = {
         "revoked_or_superseded_by_owner": "sua fala datada substitui {side}", "owner_over_agent": "sua fala vence a nota do agente",
         "seal_dated": "sua fala de {date} revogou esta regra", "seal_undated": "sua fala datada revogou esta regra",
         "side": "a nota {letter}", "this": "esta nota",
-        "law_over_memory": "a lei está acima da outra nota", "law_over_memory_newer": "{fl} ainda diz o antigo",
+        "law_over_memory": "a regra está acima da outra nota", "law_over_memory_newer": "{fl} ainda diz o antigo",
         "newer_same_level": "vale a data mais nova",
         "dated_over_undated": "a datada vale até você conferir",
         "settled": "as notas já dizem isso: aprove para fechar",
@@ -73,7 +74,7 @@ LABELS = {
         "new_wins": "The new one wins", "old_holds": "The old one holds", "scope": "Different scope",
         "not_conflict": "Not a conflict", "a_wins": "Option A wins", "b_wins": "Option B wins",
         "one_copy": "Keep just one", "reinforce": "Keep both", "mark_revoked": "Mark it revoked",
-        "still_rule": "It is still a rule", "memory_wins": "Your newer words win", "law_holds": "The law still holds",
+        "still_rule": "It is still a rule", "memory_wins": "Your newer words win", "law_holds": "The rule still holds",
         "dated_wins": "The dated one holds", "undated_wins": "The undated one holds", "write": "Other: write it",
         "close": "Close it", "a_holds": "A holds", "b_holds": "B holds",
     },
@@ -81,7 +82,7 @@ LABELS = {
         "new_wins": "A nova vence", "old_holds": "A antiga vale", "scope": "Escopo diferente",
         "not_conflict": "Não é conflito", "a_wins": "Opção A vence", "b_wins": "Opção B vence",
         "one_copy": "Fica uma só", "reinforce": "Manter as duas", "mark_revoked": "Marcar como revogada",
-        "still_rule": "Ainda é regra", "memory_wins": "Sua fala nova vence", "law_holds": "A lei continua valendo",
+        "still_rule": "Ainda é regra", "memory_wins": "Sua fala nova vence", "law_holds": "A regra continua valendo",
         "dated_wins": "A datada vale", "undated_wins": "A sem data vale", "write": "Outra: escrever",
         "close": "Fechar", "a_holds": "A vale", "b_holds": "B vale",
     },
@@ -297,17 +298,34 @@ def edit_place(item: dict[str, Any], found: list[dict[str, Any]]) -> list[dict[s
     return [at(s, s.get("line")) for s in found[:2] if s.get("path")]
 
 
+RULE_WORD = re.compile(r"\b(lei|leis|law|laws)\b", re.IGNORECASE)
+RULE_FOR = {"lei": "regra", "leis": "regras", "law": "rule", "laws": "rules"}
+
+
+def rule_words(text: Any) -> Any:
+    """A card says "Regra" / "rule", as every other screen does (QA-2026-12-09-207). The words of the queue
+    (`pairs/`, the proposal) and of an agent's own options are kept as they are on disk and only said so here."""
+    if not isinstance(text, str):
+        return text
+
+    def swap(m: re.Match) -> str:
+        word = RULE_FOR[m.group(0).lower()]
+        return word[:1].upper() + word[1:] if m.group(0)[:1].isupper() else word
+
+    return RULE_WORD.sub(swap, text)
+
+
 def card(snap: Snapshot, item: dict[str, Any], record: dict[str, Any] | None, lang: str,
          others: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     found = sides(snap, item)
     title, why = summary(item, found, lang)
-    answers = options(item, record, lang)
+    answers = [{**o, "label": rule_words(o.get("label"))} for o in options(item, record, lang)]
     return {
         "id": item["name"], "twins": [o["name"] for o in others or []],
         "notebook": item.get("notebook"), "priority": item.get("priority"),
         "kind": item.get("kind"), "shape": shape(item), "status": item.get("status"),
         "title": title, "why": why, "summary": f"{title}: {why[:1].lower()}{why[1:]}",
-        "proposal": item.get("proposal"), "rule": item.get("rule_applied"),
+        "proposal": rule_words(item.get("proposal")), "rule": item.get("rule_applied"),
         "sides": found, "options": answers,
         "edit_at": edit_place(item, found) if any(o["effect"] == "edit" for o in answers) else [],
         "decided_by": item.get("decided_by"), "decided_on": item.get("decided_on"), "reason": item.get("reason"),
