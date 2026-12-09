@@ -16,7 +16,36 @@ export function installCamera(v) {
   // What lies over the map: the panel on the right, or on a phone the sheet from below; in a host, its
   // own drawer over the map (setCover). The camera aims at the part of the map left in view.
   v.cover = { right: 0, bottom: 0 };
-  function panelW() { return Math.max(v.panelOpen() && v.W > 760 ? Math.min(420, v.W * 0.45) : 0, Math.min(v.cover.right, v.W - 40)); }
+  function panelW() { var own = v.panelOpen() && v.W > 760 ? Math.min(420, (v.W - v.cover.right) * 0.45) : 0; return Math.min(v.cover.right + own, v.W - 40); }
+
+  // Room (QA-2026-12-09-402 and 406). With the host's drawer over its right side (a tablet), the block keeps
+  // its top bar, panels and key left of the drawer (--graph-cover-r), and the list of notes folds away behind
+  // its button, as on a phone, so the map keeps the room beside the drawer; so does it whenever the map beside
+  // the list would be narrower than MAP_MIN. On a narrow map the key folds behind its button too, so it never
+  // sits on the notes.
+  var MAP_MIN = 320, SIDE_W = 300, KEY_MIN = 560;
+  v.room = function () {
+    var root = v.root, full = root.clientWidth, right = v.cover.right;
+    if (!full) return;
+    var phone = window.matchMedia ? matchMedia("(max-width: 760px)").matches : full <= 760;
+    var compact = !phone && (right > 0 || full - right - SIDE_W < MAP_MIN);
+    var mapW = full - right - (phone || compact ? 0 : SIDE_W);
+    root.style.setProperty("--graph-cover-r", right + "px");
+    var changed = root.hasAttribute("data-compact") !== compact || root.hasAttribute("data-key-fold") !== (!phone && mapW < KEY_MIN);
+    root.toggleAttribute("data-compact", compact);
+    root.toggleAttribute("data-key-fold", !phone && mapW < KEY_MIN);
+    if (changed) v.kick(); // the names step aside from the key, or take the room back
+  };
+  // the selected note stays in the part of the map left in view: if the camera would leave it out, it moves to
+  // put it in the middle of that part, at the same zoom
+  function keepInView() {
+    var i = v.selected, tgt = v.tgt, k = tgt.k, r = v.R[i] * k + 12;
+    var sx = v.W / 2 + (v.X[i] - tgt.x) * k, sy = v.H / 2 + (v.Y[i] - tgt.y) * k * TILT;
+    if (sx - r < 0 || sx + r > v.W - panelW() || sy - r < 0 || sy + r > v.H - v.sheetH()) {
+      tgt.x = v.X[i] + v.insetX() / k; tgt.y = v.Y[i] + v.insetY() / (k * TILT);
+      v.camSpring = CAM.focus;
+    }
+  }
   v.fitK = function () {
     var box = v.box, bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
     var freeW = v.W - panelW(), freeH = Math.max(40, v.H - v.sheetH());
@@ -34,14 +63,9 @@ export function installCamera(v) {
     var right = Math.max(0, Math.round(+(c && c.right) || 0)), bottom = Math.max(0, Math.round(+(c && c.bottom) || 0));
     if (right === v.cover.right && bottom === v.cover.bottom) return;
     v.cover = { right: right, bottom: bottom };
-    if (v.selected >= 0) {
-      var i = v.selected, tgt = v.tgt, k = tgt.k, r = v.R[i] * k + 12;
-      var sx = v.W / 2 + (v.X[i] - tgt.x) * k, sy = v.H / 2 + (v.Y[i] - tgt.y) * k * TILT;
-      if (sx - r < 0 || sx + r > v.W - panelW() || sy - r < 0 || sy + r > v.H - v.sheetH()) {
-        tgt.x = v.X[i] + v.insetX() / k; tgt.y = v.Y[i] + v.insetY() / (k * TILT);
-        v.camSpring = CAM.focus;
-      }
-    } else if (!v.userMoved) v.fit();
+    v.room();
+    if (v.selected >= 0) keepInView();
+    else if (!v.userMoved) v.fit();
     v.kick();
   };
   function opticalY(k) { return v.H * 0.025 / (k * TILT); }
@@ -94,12 +118,14 @@ export function installCamera(v) {
     return true;
   };
   v.resize = function () {
+    v.room();
     var rect = v.canvas.getBoundingClientRect();
     if (rect.width === v.W && rect.height === v.H) return;
     v.DPR = Math.min(window.devicePixelRatio || 1, 2);
     v.W = Math.max(1, rect.width); v.H = Math.max(1, rect.height);
     [v.canvas, v.overlay, v.labelCanvas].forEach(function (c) { c.width = Math.round(v.W * v.DPR); c.height = Math.round(v.H * v.DPR); });
     if (!v.userMoved) v.fit(true);
+    else if (v.selected >= 0) keepInView(); // a resized window keeps the selected note in sight (QA-2026-12-09-402)
     v.kick();
   };
 }
