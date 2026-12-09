@@ -42,7 +42,7 @@ export function mount(el, params, ctx) {
   let mountGraph = null;
 
   // A decision waits out its undo window in Decisions before it is sent (QA-2026-12-09-301). Decisions
-  // say it the moment it is taken, and say an undo, with `lastro-pending` {items: [card ids], undone}:
+  // say it the moment it is taken, and say an undo, with `lastro:pending` {items: [card ids], undone}:
   // the Map counts and lists the queue without those cards at once (read again now if on screen,
   // else on its next visit), and takes them back on an undo.
   const pending = new Set();
@@ -57,7 +57,7 @@ export function mount(el, params, ctx) {
     if (st.visible && st.nb && !fresh()) openNotebook(st.nb, st.node);
   };
   const onDecided = (ev) => idsOf(ev).forEach((id) => { pending.delete(id); landed.add(id); });
-  window.addEventListener("lastro-pending", onPending);
+  window.addEventListener("lastro:pending", onPending);
   window.addEventListener("lastro-decided", onDecided);
   // the mounted map says what the vault and the decisions still in their undo window say: a decision
   // that lands after the map left its card out needs no second reading
@@ -348,7 +348,7 @@ export function mount(el, params, ctx) {
     hide() { st.visible = false; setMenu(false); },
     unmount() {
       window.removeEventListener("lastro-theme", onTheme);
-      window.removeEventListener("lastro-pending", onPending);
+      window.removeEventListener("lastro:pending", onPending);
       window.removeEventListener("lastro-decided", onDecided);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPoint, true);

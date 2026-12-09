@@ -514,7 +514,7 @@ def test_with_a_note_open_on_a_phone_or_a_tablet_the_note_stays_in_sight(app):
                 assert inside, (width, note, "the selected note is out of the map left in view", at, free)
 
 
-PENDING = "window.dispatchEvent(new CustomEvent('lastro-pending', {detail: %s}))"
+PENDING = "window.dispatchEvent(new CustomEvent('lastro:pending', {detail: %s}))"
 COUNT = "document.querySelector('.mp .lt-graph [id$=\"queue-count\"]').textContent"
 SUMMARY = "document.querySelector('.mp .lt-graph .summary').textContent"
 
@@ -523,7 +523,7 @@ SUMMARY = "document.querySelector('.mp .lt-graph .summary').textContent"
 def test_the_map_counts_a_decision_still_in_its_undo_window(app):
     """QA-2026-12-09-301: for up to 6 s after a decision (its undo window, before it is sent), the Map kept the old
     queue: the bar and both Queue buttons one too many, the card still listed. Decisions say a decision the moment it
-    is taken, and an undo, with `lastro-pending` {items: [card ids], undone}; the Map takes it as taken at once."""
+    is taken, and an undo, with `lastro:pending` {items: [card ids], undone}; the Map takes it as taken at once."""
     waiting = app.api.state()["counts"]["waiting"]
     card = next(c for c in app.api.queue()["items"] if c["notebook"] == "studio")
     with Browser(size=(1440, 900)) as b:
