@@ -143,9 +143,16 @@ async function main() {
 
   if (all) {
     // --- 010: one "Decide · N", counting the open items about this note -----------------------------
+    // the cards waiting about this node: the server's facts of the note the drawer opened, each item
+    // named by its card (twins are one card), kept only when the card is in the queue
     const decideCount = async () => {
-      const queue = await call("queue");
-      return queue.items.filter((c) => c.sides.some((s) => s.claim === mapNode)).map((c) => c.id);
+      const path = await ev(`(() => { const e = performance.getEntriesByType('resource').filter((r) => r.name.includes('/api/file?path=')).pop();
+        return e ? decodeURIComponent(e.name.split('path=')[1]) : null; })()`);
+      const note = await call("file?path=" + encodeURIComponent(path));
+      const queue = new Set((await call("queue")).items.map((c) => c.id));
+      const cardsAbout = new Set();
+      for (const f of note.facts.lines) if (f.claim === mapNode) for (const i of f.items) cardsAbout.add(i.card);
+      return [...cardsAbout].filter((id) => queue.has(id));
     };
     await until(`!!document.querySelector('.mp .note-drawer .nd-read')`);
     await sleep(300);

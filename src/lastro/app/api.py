@@ -170,6 +170,8 @@ class Api:
     def facts(self, path: str) -> dict[str, Any]:
         """What Lastro knows about a file: who reads it, and each claim on its lines with the items about it."""
         snap = self.knowledge.get()
+        # each waiting item names the card it is shown on, so a note counts cases as the Decisions do
+        case_of = {i["name"]: case[0]["name"] for case in self._cases(snap) for i in case}
         lines = []
         for mention in sorted(snap.by_path.get(path, []), key=lambda m: (m["line_start"] or 0, m["claim"])):
             props = snap.claims.get(mention["claim"], {})
@@ -179,7 +181,8 @@ class Api:
                 "category": (props.get("label") or "").lower(), "status": props.get("status"),
                 "text": claim_text(props), "copy_state": mention.get("copy_state"), "weight": props.get("weight"),
                 "notebooks": sorted(snap.notebooks_of_claim.get(mention["claim"], ())),
-                "items": [{"id": i["name"], "priority": i.get("priority"), "kind": i.get("kind")} for i in items],
+                "items": [{"id": i["name"], "card": case_of.get(i["name"], i["name"]), "priority": i.get("priority"),
+                           "kind": i.get("kind")} for i in items],
             })
         readers = [{"agent": agent, "mode": mode} for agent, mode in sorted(snap.loads.get(path, {}).items())]
         return {"readers": readers, "lines": lines}

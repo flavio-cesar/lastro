@@ -70,7 +70,7 @@ export function createNoteDrawer(ctx, opts) {
     if (st.closing) { clearTimeout(st.closing); st.closing = 0; el.classList.remove("nd-out"); }
     clear(extra);
     // the Map's own "Decide" buttons give way to the one counted from the note (drawDecide)
-    if (target.head) extra.append(...[].concat(target.head).filter((n) => n && !(n.classList && n.classList.contains("dr-acts"))));
+    if (target.head) extra.append(...[].concat(target.head).filter(Boolean));
     drawHead();
     keepInPlace(wasHidden ? anchor() : null, () => { el.hidden = false; report(); });
     if (wasHidden) { el.classList.remove("nd-in"); void el.offsetWidth; el.classList.add("nd-in"); }

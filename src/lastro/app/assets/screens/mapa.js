@@ -200,10 +200,8 @@ export function mount(el, params, ctx) {
         h("p", { class: "dr-kind" }, [icon(CATEGORY_ICON[kind] || "note"), h("span", { text: [t("cat." + kind), node.status ? t("status." + node.status) : null, node.weight != null ? `${t("weight")} ${node.weight}` : null].filter(Boolean).join(" · ") })]),
         h("h2", { class: "dr-title", text: node.statement || node.label }),
         node.agents.length ? h("p", { class: "dr-agents" }, [icon("agent"), h("span", { text: node.agents.join(", ") })]) : null,
-        node.items.length ? h("div", { class: "dr-acts" }, node.items.slice(0, 3).map((item) => h("a", { class: "opt prio-" + item.priority, href: decisionHref(item.id) },
-          [icon(item.priority === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") })]))) : null,
       ];
-      drawer.open({ path: node.source || null, line: node.line, notebook: st.nb, title: node.label, head });
+      drawer.open({ path: node.source || null, line: node.line, node: id, notebook: st.nb, title: node.label, head });
     } catch (err) {
       if (ticket === st.ticket) ctx.toast(err.message || String(err), { tone: "bad", icon: "alert" });
     }

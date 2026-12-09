@@ -56,6 +56,16 @@ def test_counts_are_cards(api):
     assert counts["decided"] == 0
 
 
+def test_a_note_names_the_card_of_each_item_it_waits_on(api):
+    """The drawer's "Decide · N" counts cards: every item a note lists points to a card of the queue."""
+    queue = api.queue()
+    card_of = {c["id"]: c["id"] for c in queue["items"]} | {t: c["id"] for c in queue["items"] for t in c["twins"]}
+    facts = api.facts("studio/constitution.md")
+    items = [i for f in facts["lines"] for i in f["items"]]
+    assert items and all(i["card"] == card_of[i["id"]] for i in items)
+    assert len({i["card"] for i in items}) < len({i["id"] for i in items}), "twins are counted once"
+
+
 def test_an_answer_closes_every_twin(api):
     queue = api.queue()
     card = next(c for c in queue["items"] if places(c) == SHARED)

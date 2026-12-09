@@ -135,7 +135,8 @@ export function openItems(note, claim) {
   const lines = (note && note.facts && note.facts.lines) || [];
   const about = claim && lines.some((f) => f.claim === claim) ? lines.filter((f) => f.claim === claim) : lines;
   const seen = new Map();
-  for (const f of about) for (const i of f.items || []) if (!seen.has(i.id)) seen.set(i.id, i);
+  // one per card: twins (the same case left by several detectors) are decided together
+  for (const f of about) for (const i of f.items || []) { const card = i.card || i.id; if (!seen.has(card)) seen.set(card, { ...i, id: card }); }
   const rank = { blocking: 0, important: 1, can_wait: 2 };
   return [...seen.values()].sort((p, q) => (rank[p.priority] ?? 9) - (rank[q.priority] ?? 9));
 }

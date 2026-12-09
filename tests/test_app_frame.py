@@ -82,7 +82,10 @@ def test_drawer_reader_and_frame_details():
     # QA-2026-12-09-010: one control, counting only what is still open, leading to one of those
     for step in ("decide1", "decide2"):
         d = r[step]
-        assert d["n"] == 1 and not d["dupNames"], d
+        if not d["open"]:  # the last case about the note was decided: no way to Decisions is left
+            assert d["n"] == 0, (step, d)
+            continue
+        assert d["n"] == 1 and not d["dupNames"], (step, d["open"], r.get("mapBar"), d)
         n = len(d["open"])
         assert d["text"][0] == ("Decidir" if n == 1 else f"Decidir · {n}"), d
         assert d["href"][0].split("i=")[1] in d["open"], d
