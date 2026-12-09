@@ -2,11 +2,11 @@
  * word is never behind a point. Cards first, by importance (the note in focus,
  * then the neighbours by weight, then the hubs): when two would collide, the
  * lighter one is left out, and it shows on hover. With a note selected, the note
- * under the pointer comes last, close to its note or not at all (the tip then), so
+ * under the pointer comes last, close to its note or not at all (the strip then), so
  * no card already placed moves for a hover. Every point on screen that is not
  * stepped back is an obstacle, tested as the circle it is (for the hover card and
  * the plain names, every point drawn); nothing sits on the orb, the zoom buttons,
- * the key or the panel.
+ * the key, the strip or the panel.
  * A grid of screen cells keeps this cheap. */
 
 import { ORB, catOf } from "../state.js";
@@ -94,6 +94,8 @@ export function installLabels(v) {
     if (v.panelOpen() && W > 760) occAdd(W - Math.min(400, W - 24) - 24, 0, Math.min(400, W - 24) + 24, H); // under the side panel
     var sheet = v.sheetH();
     if (sheet) occAdd(0, H - sheet, W, sheet); // under the bottom sheet
+    // the map's foot, where the strip has its place: free whether the strip shows or not, so no card moves for it
+    if (v.footTop < H) occAdd(0, v.footTop, W, H - v.footTop);
     var orbR = ORB * 0.86 * k; occAdd(cx - orbR, cy - orbR, orbR * 2, orbR * 2); // labels keep off the orb
     g.textBaseline = "middle"; g.lineJoin = "round";
     if (!focusing) orbName(g, cx, cy, k, ts, entering, false);
@@ -135,7 +137,7 @@ export function installLabels(v) {
       if (labelled[i] === labelPass) continue; // a neighbour linked twice is still named once
       labelled[i] = labelPass;
       if (v.isQueue(i)) continue;
-      if (AL[i] < (j < forced ? 0.2 : 0.55) || v.nodeBucket[i] < 0) continue;
+      if (AL[i] < (j < forced ? 0.2 : 0.55) || v.nodeBucket[i] < 0 || SY[i] >= v.footTop) continue; // a note in the foot is not drawn: no card
       if (drawCard(g, i, namesIn * Math.min(1, AL[i] / 0.25), RINGS.length)) shown++;
     }
     // Every point drawn, even stepped back, is an obstacle from here on: the hovered note's card and
@@ -146,7 +148,7 @@ export function installLabels(v) {
       stepped = true;
       for (var d = 0; d < v.drawnCount; d++) { var dn = v.nodeOrder[d]; if (AL[dn] > 0.02 && AL[dn] <= SOLID) occNode(dn); }
     }
-    // the hovered note: its card right by it, never far off over other points; with no room the tip says it
+    // the hovered note: its card right by it, never far off over other points; with no room the strip says it
     if (HV >= 0 && !v.hasCard(HV)) {
       stepBack();
       if (AL[HV] <= SOLID) occNode(HV);
@@ -162,7 +164,7 @@ export function installLabels(v) {
         i = v.bySize[j];
         if (labelled[i] === labelPass) continue;
         labelled[i] = labelPass;
-        if (AL[i] < 0.55 || v.nodeBucket[i] < 0 || v.isQueue(i) || SR[i] < 9) continue;
+        if (AL[i] < 0.55 || v.nodeBucket[i] < 0 || v.isQueue(i) || SR[i] < 9 || SY[i] >= v.footTop) continue;
         if (v.labelW[i] < 0) v.labelW[i] = g.measureText(v.labelText[i]).width;
         var w = v.labelW[i], hh = 17, gap = SR[i] + 5, x = SX[i] + gap, y = SY[i] - hh / 2;
         var room = function (lx) { return lx >= 2 && lx + w <= W - 2 && y >= 2 && y + hh <= H - 2 && fits(lx - 2, y, w + 4, hh); };
@@ -176,7 +178,7 @@ export function installLabels(v) {
     }
     if (focus) sectorNames(g, cx, cy, k, focus, namesIn);
     g.globalAlpha = 1;
-    v.syncTip();
+    v.syncStrip();
   };
   function byWeight(a, b) { return (v.nodes[b].weight || 0) - (v.nodes[a].weight || 0) || (v.nodes[a].id < v.nodes[b].id ? -1 : 1); }
   function fsPx(n) { return v.fs[n - 1]; }

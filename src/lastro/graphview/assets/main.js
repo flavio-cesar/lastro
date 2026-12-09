@@ -16,6 +16,10 @@
  *     counts,      {waiting, blocking} the host already counts (the app counts its cards); without
  *                  it the map counts the queue items that still wait (open or deferred)
  *     twins,       {queue item id: id of the item that leads its case}: the queue lists a case once
+ *     queue,       [{id, notebook, priority, kind, proposal, about}] every case of the host's queue
+ *                  (the app's cards): the queue panel and list show them all, a case of another
+ *                  notebook (not on this map) with that notebook's name
+ *     onElsewhere(item)        a case of another notebook was picked: the host opens it there
  *     onOpenFile(path, line)   open a file at a line; with it, panels show "open in the file"
  *     onSelect(id)             a note was selected (id), or the selection was cleared (null)
  *     onDecide(item)           a queue item {id, priority, kind, proposal, about, command};
@@ -181,21 +185,22 @@ export function mountGraph(el, opts) {
       cleanups.forEach(function (fn) { fn(); });
       el.replaceChildren();
     },
-    // for tests: what is on screen now (cards drawn, the tip, the layers)
+    // for tests: what is on screen now (cards drawn, the strip and its place, the layers)
     inspect: function () {
-      var tip = v.$("tip");
+      var strip = v.$("strip");
       return {
         cards: v.cardRects.slice(), selected: v.selected >= 0 ? v.nodes[v.selected].id : null,
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
-        tip: tip.hidden ? null : { node: v.tipNode >= 0 ? v.nodes[v.tipNode].id : null, text: tip.textContent,
-          x: tip.offsetLeft, y: tip.offsetTop, w: tip.offsetWidth, h: tip.offsetHeight },
+        strip: !strip.hasAttribute("data-on") ? null : { node: strip.getAttribute("data-node"), text: strip.textContent,
+          x: strip.offsetLeft, y: strip.offsetTop, w: strip.offsetWidth, h: strip.offsetHeight },
+        slot: v.slot || null, foot: v.footTop, // the map shows no note from foot down (camera.js)
         layers: Array.from(v.$("stage").querySelectorAll("canvas")).map(function (c) { return c.className; }),
         alerts: v.ALERTS.map(function (i) { return { id: v.nodes[i].id, rank: v.NPR[i] }; }),
         queue: v.queueEntries().map(function (q) { return q.id; }),
-        lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5; })
+        lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5 && v.SY[i] < v.footTop; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; }),
-        // every point drawn, lit or stepped back: what a card must leave in sight
-        dots: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.02; })
+        // every point drawn, lit or stepped back, above the foot: what a card or the strip must leave in sight
+        dots: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.02 && v.SY[i] < v.footTop; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; })
       };
     },

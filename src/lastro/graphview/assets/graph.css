@@ -133,10 +133,16 @@ fieldset { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
 .map.dragging { cursor: grabbing; }
 .map.over { cursor: pointer; }
 .map:focus-visible { box-shadow: inset 0 0 0 2px var(--lt-focus); }
-/* hover says little, close to the pointer, and only when the note wears no card */
-.tip { position: absolute; z-index: 6; max-width: 260px; padding: 5px 9px; border-radius: var(--lt-radius-s); background: var(--lt-surface-2); color: var(--lt-text); border: 1px solid var(--lt-line); font-size: var(--lt-fs-1); line-height: 1.35; pointer-events: none; box-shadow: var(--lt-shadow-1); }
-.tip b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tip span { color: var(--lt-text-2); font-size: var(--lt-fs-1); }
+/* the note under the pointer, when no card fits by it: one line in its own place at the foot of the map,
+   beside the zoom buttons. It never follows the pointer; it fades in and is gone at once. */
+.strip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 8px; height: 34px; min-width: 0; padding: 0 12px 0 10px; border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m);
+  background: color-mix(in srgb, var(--lt-surface-2) 94%, transparent); box-shadow: var(--lt-shadow-1); font-size: var(--lt-fs-1); line-height: 1; white-space: nowrap; pointer-events: none;
+  opacity: 0; visibility: hidden; }
+.strip[data-on] { opacity: 1; visibility: inherit; transition: opacity calc(var(--lt-dur) * .6) var(--lt-ease); }
+.strip .dot { flex: none; width: 9px; height: 9px; }
+.strip b, .strip span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.strip b { flex: 0 1 auto; font-weight: 600; color: var(--lt-text); }
+.strip span:last-child { flex: 0 4 auto; color: var(--lt-text-2); } /* the state gives way first: the name is what the eye looks for */
 .zoom { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 2px; padding: 3px; background: var(--lt-surface-2); border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m); box-shadow: var(--lt-shadow-2); z-index: 3; }
 .message { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--lt-text); font-size: var(--lt-fs-3); background: var(--lt-surface); z-index: 8; }
 
@@ -232,6 +238,10 @@ button.summary-line:hover { color: var(--lt-focus); }
 .prio.blocking .prio-mark { color: var(--lt-danger); }
 .prio.important .prio-mark { color: var(--lt-warn); }
 .queue-list .about { margin: 0 0 8px; }
+/* a card of another notebook: whose it is, quiet, after its text (never a button of its own) */
+.where { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 40%; color: var(--lt-text-2); font-size: var(--lt-fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.where svg { width: 13px; height: 13px; flex: none; }
+.queue-list .top .where { margin-left: auto; max-width: 50%; }
 
 @media (max-width: 1100px) { .summary { display: none; } }
 @media (max-width: 760px) {

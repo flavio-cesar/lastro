@@ -70,27 +70,55 @@ def test_the_page_opens_from_file_and_draws(browser: Browser, page: Path) -> Non
     assert painted > 20
 
 
-def test_the_tip_never_repeats_a_card(browser: Browser, page: Path) -> None:
+# Every frame while the pointer sits on a note: the strip (null when it does not show) and the cards drawn.
+# The strip replaced the tip that followed the pointer (QA-2026-12-09-009 and 105, the owner's call).
+WATCH = """(function(){
+  window.__frames = []; window.__watch = true;
+  (function tick(){ if (!window.__watch) return;
+    var s = %s.inspect();
+    window.__frames.push({strip: s.strip || null, cards: s.cards.map(function (c) { return c.id; }), hovered: s.hovered});
+    requestAnimationFrame(tick); })();
+})()"""
+STOP = "(function(){window.__watch=false;return JSON.stringify(window.__frames);})()"
+NO_TIP = "!document.querySelector('.lt-graph .tip')"
+
+
+def hover_frames(b: Browser, x: float, y: float, view: str = "window.LASTRO_VIEW", wait: float = 0.45) -> list[dict]:
+    """Move onto (x, y) and keep moving a little over it, as a hand does, recording every frame."""
+    b.eval(WATCH % view)
+    end, step = time.time() + wait, 0
+    while time.time() < end:
+        b.move(x + (step % 3) - 1, y + (step % 2))
+        step += 1
+        time.sleep(0.008)
+    time.sleep(0.05)
+    return json.loads(b.eval(STOP))
+
+
+def strip_and_card_together(frames: list[dict]) -> list[str]:
+    return [f["strip"]["node"] for f in frames if f["strip"] and f["strip"]["node"] in f["cards"]]
+
+
+def test_the_strip_never_repeats_a_card(browser: Browser, page: Path) -> None:
     open_page(browser, page, "node=r-001")
     seen = inspect(browser)
     assert "r-001" in [c["id"] for c in seen["cards"]]
+    assert browser.eval(NO_TIP), "the tip that follows the pointer is still in the page"
     checked = 0
     for node in ["r-001"] + [c["id"] for c in seen["cards"]][:6] + [n["id"] for n in seen["lit"]][:12]:
         x, y = screen_of(browser, node)
-        browser.move(x, y)
-        time.sleep(0.45)
+        frames = hover_frames(browser, x, y)
+        assert not strip_and_card_together(frames), f"strip and card together on {strip_and_card_together(frames)[:1]}"
         now = inspect(browser)
-        cards = {c["id"] for c in now["cards"]}
-        if now["tip"]:
-            assert now["tip"]["node"] not in cards, f"tip and card together on {now['tip']['node']}"
-        if now["hovered"] in cards:
-            assert now["tip"] is None, f"{now['hovered']} wears a card and a tip"
+        if now["hovered"] in {c["id"] for c in now["cards"]}:
+            assert now["strip"] is None, f"{now['hovered']} wears a card and the strip"
             checked += 1
     assert checked >= 3
 
 
-def test_hovering_a_note_shows_its_card_without_a_tip_first(browser: Browser, page: Path) -> None:
-    """09/12: with nothing selected, the tip flashed by the pointer for a frame before the card came."""
+def test_hovering_a_note_shows_its_card_without_a_strip_first(browser: Browser, page: Path) -> None:
+    """09/12: with nothing selected, the tip flashed by the pointer for a frame before the card came;
+    the strip that replaced it must not flash either."""
     open_page(browser, page)
     rest = inspect(browser)
     carded = {c["id"] for c in rest["cards"]}  # a note already wearing a card at rest never flashed
@@ -100,20 +128,11 @@ def test_hovering_a_note_shows_its_card_without_a_tip_first(browser: Browser, pa
     for node in nodes:
         browser.move(5, 5)
         time.sleep(0.5)
-        browser.eval("(function(){var t=document.querySelector('.lt-graph .tip');window.__tips=0;"
-                     "if(window.__tipObs)window.__tipObs.disconnect();"
-                     "window.__tipObs=new MutationObserver(function(){if(!t.hidden)window.__tips++;});"
-                     "window.__tipObs.observe(t,{attributes:true});})()")
         x, y = screen_of(browser, node)
-        end = time.time() + 0.45
-        step = 0
-        while time.time() < end:  # the pointer keeps moving a little over the note, as a hand does
-            browser.move(x + (step % 3) - 1, y + (step % 2))
-            step += 1
-            time.sleep(0.008)
+        frames = hover_frames(browser, x, y)
         now = inspect(browser)
         if now["hovered"] in {c["id"] for c in now["cards"]}:
-            assert browser.eval("window.__tips") == 0, f"the tip showed before the card of {now['hovered']}"
+            assert not [f for f in frames if f["strip"]], f"the strip showed before the card of {now['hovered']}"
             checked += 1
     assert checked >= 3
 
@@ -276,11 +295,50 @@ def test_cards_never_cover_a_note_at_rest_or_on_a_question(browser: Browser, pag
         resize(browser, 1440, 900)
 
 
-def test_with_a_note_selected_hover_shows_its_card_not_the_tip(browser: Browser, page: Path) -> None:
-    """QA-2026-12-09-009: with a note selected, hovering another showed the tip that follows the pointer."""
+def overlaps(a: dict, b: dict) -> bool:
+    return not (a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"])
+
+
+def covers(card: dict, dot: dict) -> bool:
+    nx = min(max(dot["x"], card["x"]), card["x"] + card["w"])
+    ny = min(max(dot["y"], card["y"]), card["y"] + card["h"])
+    return (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2
+
+
+# the zoom buttons and the key, in the map's own pixels (as the cards and the strip are)
+CONTROLS = """JSON.stringify((function(){
+  var s = document.querySelector('.lt-graph .map').getBoundingClientRect();
+  return Array.from(document.querySelectorAll('.lt-graph .zoom, .lt-graph .key, .lt-graph .key-btn')).filter(function (e) { return e.offsetWidth; })
+    .map(function (e) { var r = e.getBoundingClientRect(); return {id: e.className, x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height}; });
+})())"""
+
+
+def check_strip(b: Browser, now: dict, node: str) -> None:
+    """The strip of `node`: in its place, one line, over no card, no point and no control, silent for a screen reader."""
+    strip = now["strip"]
+    assert strip and strip["node"] == node, f"no card fits by {node} and the strip does not name it: {strip}"
+    slot = now["slot"]
+    assert abs(strip["x"] - slot["x"]) < 0.5 and abs(strip["y"] - slot["y"]) < 0.5 and strip["w"] <= slot["w"] + 0.5, (strip, slot)
+    assert strip["h"] <= 40, "the strip is one line"
+    assert now["foot"] is not None and strip["y"] >= now["foot"], "the strip sits in the map's foot, where no note is drawn"
+    for card in now["cards"]:
+        assert not overlaps(strip, card), f"the strip of {node} covers the card of {card['id']}"
+    hit = [d["id"] for d in now["dots"] if covers(strip, d)]
+    assert not hit, f"the strip of {node} covers {hit[:4]}"
+    for box in json.loads(b.eval(CONTROLS)):
+        assert not overlaps(strip, box), f"the strip covers {box['id']}"
+    assert b.eval("document.querySelector('.lt-graph .strip').getAttribute('aria-hidden')") == "true"
+    fade = b.eval("getComputedStyle(document.querySelector('.lt-graph .strip')).transitionDuration")
+    assert 0 < float(fade.rstrip("s")) <= 0.2, f"the strip comes in with a short fade: {fade}"
+
+
+def test_with_a_note_selected_hover_shows_its_card_or_the_strip(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-009: with a note selected, hovering another showed the tip that follows the pointer,
+    over the notes around. The owner's call: no tip; the card by the note, else the strip at the foot of the map."""
     open_page(browser, page, "node=r-001")
     seen = inspect(browser)
     mine = next(c for c in seen["cards"] if c["id"] == "r-001")
+    assert browser.eval(NO_TIP), "the tip that follows the pointer is still in the page"
     skeleton, _ = demo_data.demo_notebook()
     notes = [n["id"] for n in skeleton["nodes"] if n["type"] in ("Rule", "Decision", "State", "Memory") and n["id"] != "r-001"]
     width = browser.eval("document.querySelector('.lt-graph .map').clientWidth")
@@ -290,45 +348,29 @@ def test_with_a_note_selected_hover_shows_its_card_not_the_tip(browser: Browser,
         if spot and 40 < spot["x"] < width - 440 and 60 < spot["y"] < 840 and spot["r"] >= 4:
             near.append((abs(spot["x"] - mine["x"]) + abs(spot["y"] - mine["y"]), node))
     near.sort()
-    checked = 0
+    carded, stripped, places = 0, 0, set()
     for _, node in near[:14]:
         browser.move(5, 5)
         time.sleep(0.3)
-        browser.eval("(function(){var t=document.querySelector('.lt-graph .tip');window.__tips=0;"
-                     "if(window.__tipObs)window.__tipObs.disconnect();"
-                     "window.__tipObs=new MutationObserver(function(){if(!t.hidden)window.__tips++;});"
-                     "window.__tipObs.observe(t,{attributes:true});})()")
         x, y = screen_of(browser, node)
-        end = time.time() + 0.45
-        step = 0
-        while time.time() < end:
-            browser.move(x + (step % 3) - 1, y + (step % 2))
-            step += 1
-            time.sleep(0.008)
+        frames = hover_frames(browser, x, y)
         now = inspect(browser)
         assert now["selected"] == "r-001"
         if now["hovered"] != node:
             continue
+        assert not strip_and_card_together(frames), f"strip and card together on {node}"
+        # nothing follows the pointer: the pointer moved over the note in every frame, the strip did not
+        places |= {(round(f["strip"]["x"], 1), round(f["strip"]["y"], 1)) for f in frames if f["strip"]}
         cards = {c["id"]: c for c in now["cards"]}
         if node in cards:
-            assert browser.eval("window.__tips") == 0, f"the tip showed over {node}, which wears a card"
-            a, b = cards[node], cards["r-001"]
-            assert a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"], \
-                f"the card of {node} covers the selected note's card"
-            checked += 1
+            assert not [f for f in frames if f["strip"]], f"the strip showed over {node}, which wears a card"
+            assert not overlaps(cards[node], cards["r-001"]), f"the card of {node} covers the selected note's card"
+            carded += 1
         else:
-            assert now["tip"] and now["tip"]["node"] == node  # no room for a card: the tip says it
-    assert checked >= 3
-
-
-def overlaps(a: dict, b: dict) -> bool:
-    return not (a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"])
-
-
-def covers(card: dict, dot: dict) -> bool:
-    nx = min(max(dot["x"], card["x"]), card["x"] + card["w"])
-    ny = min(max(dot["y"], card["y"]), card["y"] + card["h"])
-    return (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2
+            check_strip(browser, now, node)
+            stripped += 1
+    assert carded >= 3 and stripped >= 1, (carded, stripped)
+    assert len(places) == 1, f"the strip moved: {places}"
 
 
 def test_with_a_note_selected_its_card_stays_and_hover_cards_cover_no_point(browser: Browser, page: Path) -> None:
@@ -361,8 +403,10 @@ def test_with_a_note_selected_its_card_stays_and_hover_cards_cover_no_point(brow
         if card and node not in {c["id"] for c in rest["cards"]}:  # the hover card, drawn for this hover
             hit = [d["id"] for d in now["dots"] if d["id"] != node and covers(card, d)]
             assert not hit, f"the hover card of {node} covers {hit[:4]}"
-        if now["tip"]:
-            assert not overlaps(now["tip"], mine), f"the tip of {node} covers the selected note's card"
+        if now["strip"]:
+            assert not overlaps(now["strip"], same), f"the strip of {node} covers the selected note's card"
+            hit = [d["id"] for d in now["dots"] if covers(now["strip"], d)]
+            assert not hit, f"the strip of {node} covers {hit[:4]}"
     assert hovered >= 8
 
 
@@ -439,3 +483,42 @@ def test_a_host_gives_the_counts_and_the_twins_of_its_queue(browser: Browser, pa
     got = json.loads(browser.eval(script))
     assert got["count"] == "5" and "5 esperando" in got["summary"] and "1 bloqueante" in got["summary"]
     assert "q-01" in got["queue"] and "q-02" not in got["queue"] and "q-03" not in got["queue"]
+
+
+def test_a_host_queue_lists_the_cases_of_another_notebook_too(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-102: the map's queue list left out the cases of another notebook that the bar counted. With the
+    host's whole queue (opts.queue), every case is listed; one of another notebook names it and goes there on a click."""
+    open_page(browser, page)
+    script = """(async function(){
+      window.LASTRO_VIEW.destroy();
+      var el = document.getElementById('lastro-graph'), picked = [];
+      var mine = window.LASTRO_GRAPH.nodes.filter(function (n) { return n.type === 'Resolution' && (n.status === 'open' || n.status === 'deferred'); })
+        .map(function (n) { return {id: n.id, notebook: 'demo', priority: 'can_wait', kind: 'duplicate', proposal: n.label, about: []}; });
+      var away = {id: 'Resolution/r-invented', notebook: 'outro', priority: 'blocking', kind: 'conflict', proposal: 'Uma regra de outro caderno', about: ['Rule/invented']};
+      var g = LastroGraph.mountGraph(el, {data: window.LASTRO_GRAPH, lang: 'pt', icons: 'brand/icons.svg', embedded: true,
+        counts: {waiting: mine.length + 1, blocking: 1}, queue: mine.concat([away]),
+        onDecide: function (q) { picked.push(['decide', q.id]); }, onElsewhere: function (q) { picked.push(['elsewhere', q.id, q.notebook]); }});
+      await new Promise(function (r) { setTimeout(r, 1500); });
+      var head = Array.from(el.querySelectorAll('.tree-head')).filter(function (b) { return b.querySelector('.name').textContent === 'Fila'; })[0];
+      head.click();
+      var rows = el.querySelectorAll('.tree-list .tree-item').length, tree = head.querySelector('.n').textContent;
+      var where = el.querySelector('.tree-item .where');
+      var out = {mine: mine.length, tree: tree, rows: Array.from(head.parentNode.querySelectorAll('.tree-item')).length,
+        where: where && where.getAttribute('data-notebook'), first: head.parentNode.querySelector('.tree-item .txt').textContent,
+        bar: el.querySelector('[id$="queue-count"]').textContent};
+      where.closest('.tree-item').click();
+      g.setQuestion('pending');
+      await new Promise(function (r) { setTimeout(r, 700); });
+      out.panel = el.querySelectorAll('.queue-list > li').length;
+      out.panelWhere = el.querySelectorAll('.queue-list > li .where').length;
+      el.querySelector('.queue-list > li .where').closest('li').querySelector('.summary-line').click();
+      out.picked = picked;
+      g.destroy();
+      return JSON.stringify(out);
+    })()"""
+    got = json.loads(browser.eval(script))
+    total = got["mine"] + 1
+    assert got["tree"] == got["bar"] == str(total) and got["rows"] == total, got
+    assert got["where"] == "outro" and got["first"] == "Uma regra de outro caderno", got  # blocking comes first
+    assert got["panel"] == total and got["panelWhere"] == 1, got
+    assert got["picked"] == [["elsewhere", "Resolution/r-invented", "outro"]] * 2, got

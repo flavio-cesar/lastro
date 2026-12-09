@@ -1,16 +1,18 @@
-/* The hand on the map: pointer, touch (drag, pinch), wheel, keys, and the small
- * tip by the pointer. The tip never repeats a card: when the note under the
- * pointer already wears its card, the tip stays hidden. */
+/* The hand on the map: pointer, touch (drag, pinch), wheel, keys, and the strip at
+ * the foot of the map. Nothing follows the pointer: a note under it shows its card
+ * right by it, and when no card fits there, its name and state go to the strip,
+ * which stays in its place. Never both for one note. */
 
 import { h, clamp } from "./dom.js";
 import { ORB, humanLabel } from "./state.js";
 import { TILT } from "./camera.js";
 
 export function installInteraction(v) {
-  var canvas = v.canvas, tip = v.$("tip"), pointers = new Map(), drag = null, pinch = null, searchTimer = 0, treeTimer = 0;
-  v.tipNode = -1; v.tipPoint = null;
+  var canvas = v.canvas, strip = v.$("strip"), pointers = new Map(), drag = null, pinch = null, searchTimer = 0, treeTimer = 0;
+  v.stripNode = -1;
 
   function hitTest(px, py) {
+    if (py >= v.footTop) return -1; // the map's foot shows no note: there is nothing to point at
     var cam = v.cam, k = cam.k, wx = (px - v.W / 2) / k + cam.x, wy = (py - v.H / 2) / (k * TILT) + cam.y;
     var tol = 5 / k, reach = v.maxSize + tol + 2 / k, CELL = v.CELL;
     var c0 = Math.floor((wx - reach) / CELL), c1 = Math.floor((wx + reach) / CELL);
@@ -30,44 +32,55 @@ export function installInteraction(v) {
   }
   v.hitTest = hitTest;
 
-  // --- the tip -------------------------------------------------------------------
-  function showTip(i, p) {
-    var n = v.nodes[i];
-    tip.replaceChildren(h("b", { text: humanLabel(n) }), h("span", { text: n.type === "Group" ? v.T.groupHint : v.statusText(n) }));
-    tip.hidden = false;
-    tip.style.left = "0px"; tip.style.top = "0px"; // measured where nothing squeezes it
-    // small and just above the pointer, so the notes around stay in sight; never over a card (the
-    // selected note's first): the corners round the pointer in turn, the first that is free and on screen
-    var w = tip.offsetWidth, hh = tip.offsetHeight, cards = v.cardRects.slice(), best = null;
-    if (v.selected >= 0) { var sr = v.SR[v.selected] + 6; cards.push({ x: v.SX[v.selected] - sr, y: v.SY[v.selected] - sr, w: sr * 2, h: sr * 2 }); } // and off the selected note
-    var spots = [[p.x + 12, p.y - hh - 10], [p.x - w - 12, p.y - hh - 10], [p.x + 12, p.y + 16], [p.x - w - 12, p.y + 16]], more = [];
-    cards.forEach(function (c) { // a card in the way: just above it or just below it, nearest the pointer first
-      [c.y - hh - 6, c.y + c.h + 6].forEach(function (y) { if (Math.abs(y + hh / 2 - p.y) < 120) more.push([p.x + 12, y], [p.x - w - 12, y]); });
-    });
-    more.sort(function (a, b) { return Math.abs(a[1] + hh / 2 - p.y) - Math.abs(b[1] + hh / 2 - p.y); });
-    spots = spots.concat(more);
-    var inside = function (s) { return s[0] >= 6 && s[0] + w <= v.W - 6 && s[1] >= 6 && s[1] + hh <= v.H - 6; };
-    var clear = function (s) {
-      return cards.every(function (c) { return s[0] + w <= c.x || c.x + c.w <= s[0] || s[1] + hh <= c.y || c.y + c.h <= s[1]; });
-    };
-    for (var k = 0; k < spots.length && !best; k++) if (inside(spots[k]) && clear(spots[k])) best = spots[k];
-    if (!best) { // no free corner: keep at least off the selected note's card
-      var mine = v.selected >= 0 ? cards.filter(function (c) { return c.id === v.nodes[v.selected].id; }) : [];
-      best = spots.filter(function (s) {
-        return inside(s) && mine.every(function (c) { return s[0] + w <= c.x || c.x + c.w <= s[0] || s[1] + hh <= c.y || c.y + c.h <= s[1]; });
-      })[0] || [clamp(spots[0][0], 6, v.W - w - 6), clamp(spots[0][1] < 6 ? spots[2][1] : spots[0][1], 6, v.H - hh - 6)];
-    }
-    tip.style.left = best[0] + "px"; tip.style.top = best[1] + "px";
+  // --- the strip -------------------------------------------------------------------
+  // Its place: one line at the foot of the map, beside the zoom buttons and short of the key (or of
+  // the panel); where that is too narrow, just above the two of them, as wide as the map. Everything
+  // below the top of that place is the map's foot (camera.js): no note is drawn there and no card or
+  // name goes there, whether the strip shows or not, so the strip covers nothing and moves nothing.
+  var zoomBox = v.root.querySelector(".zoom"), STRIP_H = 34, GAP = 10;
+  function boxIn(el, stage) {
+    if (!el || !el.offsetWidth || el.hidden) return null;
+    var r = el.getBoundingClientRect();
+    return { x: r.left - stage.left, y: r.top - stage.top, w: r.width, h: r.height };
   }
-  v.hideTip = function () { tip.hidden = true; };
-  // one of the two, never both: the card when the note has one, else the tip
-  v.syncTip = function () {
-    var i = v.tipNode;
-    if (i < 0 || i !== v.hovered || !v.tipPoint || v.hasCard(i)) { v.hideTip(); return; }
+  v.stripSlot = function () {
+    var stage = canvas.getBoundingClientRect(), W = v.W, H = v.H;
+    var zoom = boxIn(zoomBox, stage) || { x: 14, y: H - 14, w: 0, h: 0 };
+    var edge = W - 14, bottom = zoom.y + zoom.h, top = zoom.y;
+    if (v.panelOpen() && W > 760) {
+      var panel = boxIn(v.$(v.$("panel").hasAttribute("data-open") ? "panel" : "queue"), stage);
+      if (panel) edge = Math.min(edge, panel.x - GAP);
+    }
+    var right = edge;
+    [v.$("key"), v.$("key-btn")].forEach(function (el) {
+      var b = boxIn(el, stage);
+      if (b && b.y < bottom && b.x < edge) { right = Math.min(right, b.x - GAP); top = Math.min(top, b.y); }
+    });
+    var x = zoom.x + zoom.w + GAP, y = bottom - STRIP_H;
+    if (right - x < 200) { x = zoom.x; y = top - GAP - STRIP_H; right = edge; } // too narrow beside them: above them
+    var sheet = v.sheetH();
+    if (sheet) y = Math.min(y, H - sheet - GAP - STRIP_H);
+    return { x: x, y: y, w: Math.max(0, right - x), h: STRIP_H };
+  };
+  function showStrip(i) {
+    var n = v.nodes[i], slot = v.slot || v.stripSlot();
+    if (strip.getAttribute("data-node") !== n.id) {
+      strip.replaceChildren(v.noteDot(i), h("b", { text: humanLabel(n) }), h("span", { text: n.type === "Group" ? v.T.groupHint : v.statusText(n) }));
+      strip.setAttribute("data-node", n.id);
+    }
+    strip.style.left = slot.x + "px"; strip.style.top = slot.y + "px"; strip.style.maxWidth = slot.w + "px";
+    strip.setAttribute("data-on", "");
+  }
+  // gone at once when the pointer leaves the note; only coming in fades
+  v.hideStrip = function () { strip.removeAttribute("data-on"); strip.removeAttribute("data-node"); };
+  // one of the two, never both: the card when the note has one, else the strip
+  v.syncStrip = function () {
+    var i = v.stripNode;
+    if (i < 0 || i !== v.hovered || v.hasCard(i)) { v.hideStrip(); return; }
     // nothing selected: the note under the pointer is about to be focused and wear its card,
-    // so the tip waits out the short hover intent instead of flashing before the card
-    if (v.selected < 0 && i !== v.hoverI && !v.isQueue(i)) { v.hideTip(); return; }
-    showTip(i, v.tipPoint);
+    // so the strip waits out the short hover intent instead of flashing before the card
+    if (v.selected < 0 && i !== v.hoverI && !v.isQueue(i)) { v.hideStrip(); return; }
+    showStrip(i);
   };
 
   // --- pointer -------------------------------------------------------------------
@@ -105,20 +118,18 @@ export function installInteraction(v) {
         cam.x = tgt.x = drag.cx - dx / cam.k; cam.y = tgt.y = drag.cy - dy / (cam.k * TILT); v.camV.x = v.camV.y = v.camV.z = 0;
         para.tx = clamp(para.tx - (p.x - (drag.lx || p.x)) * 0.9, -12, 12); para.ty = clamp(para.ty - (p.y - (drag.ly || p.y)) * 0.9, -12, 12);
         drag.lx = p.x; drag.ly = p.y;
-        v.userMoved = true; v.tipNode = -1; v.hideTip(); v.kick();
+        v.userMoved = true; v.stripNode = -1; v.hideStrip(); v.kick();
       }
       return;
     }
     var hit = hitTest(p.x, p.y), changed = hit !== v.hovered;
-    if (changed) {
-      v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit);
-      if (v.selected >= 0) v.kick(); // with a note selected, the one under the pointer gets its card in the next drawing
-    }
-    v.tipNode = hit; v.tipPoint = p;
-    // the card of the note under the pointer comes with the next drawing, which decides
-    // between card and tip; deciding here would show the tip for the one frame before the
-    // card is drawn. Once decided, a tip (only where no card fits) follows the pointer.
-    if (hit >= 0 && v.selected >= 0 && !changed) v.syncTip(); else v.hideTip();
+    v.stripNode = hit;
+    if (!changed) return; // the strip stays as it is while the pointer moves over the same note
+    // the card of the note under the pointer comes with the next drawing, which decides between
+    // card and strip; deciding here would show the strip for the one frame before the card is drawn
+    v.hovered = hit; canvas.classList.toggle("over", hit >= 0); v.kickOverlay(); v.hoverIntent(hit);
+    v.hideStrip();
+    if (hit >= 0) v.kick();
   });
   function endPointer(ev) {
     var wasDrag = drag, p = point(ev);
@@ -140,7 +151,7 @@ export function installInteraction(v) {
   v.listen(canvas, "pointerleave", function () {
     if (drag) return;
     var had = v.hovered >= 0;
-    v.hovered = -1; v.tipNode = -1; v.hideTip(); v.kickOverlay(); v.hoverIntent(-1);
+    v.hovered = -1; v.stripNode = -1; v.hideStrip(); v.kickOverlay(); v.hoverIntent(-1);
     if (had && v.selected >= 0) v.kick();
   });
   v.listen(canvas, "wheel", function (ev) {
