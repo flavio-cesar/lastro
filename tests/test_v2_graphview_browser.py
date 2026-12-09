@@ -321,6 +321,51 @@ def test_with_a_note_selected_hover_shows_its_card_not_the_tip(browser: Browser,
     assert checked >= 3
 
 
+def overlaps(a: dict, b: dict) -> bool:
+    return not (a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"])
+
+
+def covers(card: dict, dot: dict) -> bool:
+    nx = min(max(dot["x"], card["x"]), card["x"] + card["w"])
+    ny = min(max(dot["y"], card["y"]), card["y"] + card["h"])
+    return (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2
+
+
+def test_with_a_note_selected_its_card_stays_and_hover_cards_cover_no_point(browser: Browser, page: Path) -> None:
+    """QA-2026-12-09-104 and 105: with a note selected, hovering a neighbour moved the selected note's card 80 px,
+    and the hovered note's card went far off, over the points of the group."""
+    open_page(browser, page, "node=r-001")
+    rest = inspect(browser)
+    mine = next(c for c in rest["cards"] if c["id"] == "r-001")
+    width = browser.eval("document.querySelector('.lt-graph .map').clientWidth")
+    near = sorted((abs(d["x"] - mine["x"] - mine["w"] / 2) + abs(d["y"] - mine["y"] - mine["h"] / 2), d["id"]) for d in rest["dots"]
+                  if d["id"] != "r-001" and 30 < d["x"] < width - 440 and 40 < d["y"] < 860 and d["r"] >= 3)
+    hovered = 0
+    for _, node in near[:14]:
+        browser.move(5, 5)
+        time.sleep(0.3)
+        x, y = screen_of(browser, node)
+        end, step = time.time() + 0.45, 0
+        while time.time() < end:
+            browser.move(x + (step % 3) - 1, y + (step % 2))
+            step += 1
+            time.sleep(0.008)
+        now = inspect(browser)
+        assert now["selected"] == "r-001"
+        if now["hovered"] != node:
+            continue
+        hovered += 1
+        same = next(c for c in now["cards"] if c["id"] == "r-001")
+        assert all(abs(same[k] - mine[k]) < 0.5 for k in ("x", "y", "w", "h")), f"hovering {node} moved the selected card: {mine} -> {same}"
+        card = next((c for c in now["cards"] if c["id"] == node), None)
+        if card and node not in {c["id"] for c in rest["cards"]}:  # the hover card, drawn for this hover
+            hit = [d["id"] for d in now["dots"] if d["id"] != node and covers(card, d)]
+            assert not hit, f"the hover card of {node} covers {hit[:4]}"
+        if now["tip"]:
+            assert not overlaps(now["tip"], mine), f"the tip of {node} covers the selected note's card"
+    assert hovered >= 8
+
+
 def test_search_results_are_options_of_the_list_box(browser: Browser, page: Path) -> None:
     """QA-2026-12-09-018: a screen reader got an empty list box; the active result was not said."""
     open_page(browser, page)

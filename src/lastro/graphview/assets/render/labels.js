@@ -1,9 +1,12 @@
 /* Names, on their own canvas above the notes, the links and the focus rings, so a
  * word is never behind a point. Cards first, by importance (the note in focus,
- * the note under the pointer, then the neighbours by weight, then the hubs):
- * when two would collide, the lighter one is left out, and it shows on hover.
- * Every point on screen that is not stepped back is an obstacle, tested as the
- * circle it is; nothing sits on the orb, the zoom buttons, the key or the panel.
+ * then the neighbours by weight, then the hubs): when two would collide, the
+ * lighter one is left out, and it shows on hover. With a note selected, the note
+ * under the pointer comes last, close to its note or not at all (the tip then), so
+ * no card already placed moves for a hover. Every point on screen that is not
+ * stepped back is an obstacle, tested as the circle it is (for the hover card and
+ * the plain names, every point drawn); nothing sits on the orb, the zoom buttons,
+ * the key or the panel.
  * A grid of screen cells keeps this cheap. */
 
 import { ORB, catOf } from "../state.js";
@@ -16,6 +19,7 @@ const SOLID = 0.2; // a point this visible is an obstacle for every card and nam
 // and how far beyond its note's edge, ring by ring
 const ANGLES = [0, 30, 60, 90, 120, 150, 180, -150, -120, -90, -60, -30];
 const RINGS = [0, 16, 36, 60, 90];
+const HOVER_RINGS = 2; // a hover card stays right by its note: the first two rings only
 const DEG = Math.PI / 180;
 function angleGap(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
 
@@ -96,7 +100,8 @@ export function installLabels(v) {
     var namesIn = ts < v.labelsAt + 0.25 ? ramp(ts, v.labelsAt, 0.25) : 1;
     if (namesIn <= 0) return;
     var FI = v.focusIndex(), j, i;
-    // with a note selected, the one under the pointer wears the same card, placed off the selected one's
+    // With a note selected, the one under the pointer wears a card too, but last: every other card is
+    // placed as if nothing were hovered, so the selected note's card never moves for a hover.
     var HV = v.selected >= 0 && v.hovered >= 0 && v.hovered !== v.selected && !v.isQueue(v.hovered) ? v.hovered : -1;
 
     // the points on screen keep their place: no card or name covers them
@@ -104,10 +109,9 @@ export function installLabels(v) {
     var cards = [];
     if (FI >= 0) {
       var near = [];
-      for (j = v.adjStart[FI]; j < v.adjStart[FI + 1]; j++) { i = v.other(v.adjList[j], FI); if (near.indexOf(i) < 0 && i !== FI && i !== HV) near.push(i); }
+      for (j = v.adjStart[FI]; j < v.adjStart[FI + 1]; j++) { i = v.other(v.adjList[j], FI); if (near.indexOf(i) < 0 && i !== FI) near.push(i); }
       near.sort(byWeight);
       cards.push(FI);
-      if (HV >= 0) { cards.push(HV); if (AL[HV] <= SOLID) occNode(HV); }
       near.forEach(function (n) { cards.push(n); });
       if (AL[FI] <= SOLID) occNode(FI);
     } else if (v.searchSet) cards = v.searchList.slice(0, 30);
@@ -131,15 +135,28 @@ export function installLabels(v) {
       if (labelled[i] === labelPass) continue; // a neighbour linked twice is still named once
       labelled[i] = labelPass;
       if (v.isQueue(i)) continue;
-      if (i === HV) { if (drawCard(g, i, namesIn, true)) shown++; continue; } // under the pointer: lit or not
       if (AL[i] < (j < forced ? 0.2 : 0.55) || v.nodeBucket[i] < 0) continue;
-      if (drawCard(g, i, namesIn * Math.min(1, AL[i] / 0.25), j < forced)) shown++;
+      if (drawCard(g, i, namesIn * Math.min(1, AL[i] / 0.25), RINGS.length)) shown++;
+    }
+    // Every point drawn, even stepped back, is an obstacle from here on: the hovered note's card and
+    // the plain names leave each one in sight.
+    var stepped = false;
+    function stepBack() {
+      if (stepped) return;
+      stepped = true;
+      for (var d = 0; d < v.drawnCount; d++) { var dn = v.nodeOrder[d]; if (AL[dn] > 0.02 && AL[dn] <= SOLID) occNode(dn); }
+    }
+    // the hovered note: its card right by it, never far off over other points; with no room the tip says it
+    if (HV >= 0 && !v.hasCard(HV)) {
+      stepBack();
+      if (AL[HV] <= SOLID) occNode(HV);
+      if (drawCard(g, HV, namesIn, HOVER_RINGS)) shown++;
     }
     if (focusing) orbName(g, cx, cy, k, ts, entering, true);
     // then plain names, only once the eye has come closer: every point drawn is an obstacle
     var closer = k > v.fitK() * 1.5;
     if (closer) {
-      for (var d = 0; d < v.drawnCount; d++) { var dn = v.nodeOrder[d]; if (AL[dn] > 0.02 && AL[dn] <= SOLID) occNode(dn); }
+      stepBack();
       g.font = fsPx(1) + "px " + v.FONT; g.textAlign = "left";
       for (j = 0; j < N && shown < limit; j++) {
         i = v.bySize[j];
@@ -203,7 +220,7 @@ export function installLabels(v) {
 
   // A label card: the note's title and one supporting line (its kind and weight, or
   // what it waits for), on a small opaque panel beside it. Cards never cover one another.
-  function drawCard(g, n, alpha, wanted) {
+  function drawCard(g, n, alpha, rings) { // rings: how many of RINGS it may try, nearest first
     var T = v.T, title = v.labelText[n], node = v.nodes[n], NPR = v.NPR, colors = v.colors, SX = v.SX, SY = v.SY, W = v.W, H = v.H;
     var sub = (T.cat[catOf(node)] || node.type) + (node.weight != null && node.type !== "Group" && node.type !== "Agent" ? " · " + T.weightOf(node.weight) : "");
     if (NPR[n] >= 2) sub = T.prio[NPR[n] === 3 ? "blocking" : "important"] + " · " + sub;
@@ -216,7 +233,7 @@ export function installLabels(v) {
     // other points are not); then a ring further out each time, tied back by a fine line.
     var away = outward(n), order = ANGLES.slice().sort(function (a, b) { return angleGap(a, away) - angleGap(b, away) || a - b; });
     var x = 0, y = 0, c = 0, s = 0, ring = 0, found = false;
-    for (var f = 0; f < RINGS.length && !found; f++) {
+    for (var f = 0; f < Math.min(rings, RINGS.length) && !found; f++) {
       var off = gap + RINGS[f];
       for (var o = 0; o < order.length && !found; o++) {
         c = Math.cos(order[o] * DEG); s = Math.sin(order[o] * DEG);

@@ -35,11 +35,29 @@ export function installInteraction(v) {
     var n = v.nodes[i];
     tip.replaceChildren(h("b", { text: humanLabel(n) }), h("span", { text: n.type === "Group" ? v.T.groupHint : v.statusText(n) }));
     tip.hidden = false;
-    // small and just above the pointer, so the notes around stay in sight
-    var x = p.x + 12, y = p.y - tip.offsetHeight - 10, w = tip.offsetWidth;
-    if (x + w > v.W - 8) x = p.x - w - 12;
-    if (y < 6) y = p.y + 16;
-    tip.style.left = x + "px"; tip.style.top = y + "px";
+    tip.style.left = "0px"; tip.style.top = "0px"; // measured where nothing squeezes it
+    // small and just above the pointer, so the notes around stay in sight; never over a card (the
+    // selected note's first): the corners round the pointer in turn, the first that is free and on screen
+    var w = tip.offsetWidth, hh = tip.offsetHeight, cards = v.cardRects.slice(), best = null;
+    if (v.selected >= 0) { var sr = v.SR[v.selected] + 6; cards.push({ x: v.SX[v.selected] - sr, y: v.SY[v.selected] - sr, w: sr * 2, h: sr * 2 }); } // and off the selected note
+    var spots = [[p.x + 12, p.y - hh - 10], [p.x - w - 12, p.y - hh - 10], [p.x + 12, p.y + 16], [p.x - w - 12, p.y + 16]], more = [];
+    cards.forEach(function (c) { // a card in the way: just above it or just below it, nearest the pointer first
+      [c.y - hh - 6, c.y + c.h + 6].forEach(function (y) { if (Math.abs(y + hh / 2 - p.y) < 120) more.push([p.x + 12, y], [p.x - w - 12, y]); });
+    });
+    more.sort(function (a, b) { return Math.abs(a[1] + hh / 2 - p.y) - Math.abs(b[1] + hh / 2 - p.y); });
+    spots = spots.concat(more);
+    var inside = function (s) { return s[0] >= 6 && s[0] + w <= v.W - 6 && s[1] >= 6 && s[1] + hh <= v.H - 6; };
+    var clear = function (s) {
+      return cards.every(function (c) { return s[0] + w <= c.x || c.x + c.w <= s[0] || s[1] + hh <= c.y || c.y + c.h <= s[1]; });
+    };
+    for (var k = 0; k < spots.length && !best; k++) if (inside(spots[k]) && clear(spots[k])) best = spots[k];
+    if (!best) { // no free corner: keep at least off the selected note's card
+      var mine = v.selected >= 0 ? cards.filter(function (c) { return c.id === v.nodes[v.selected].id; }) : [];
+      best = spots.filter(function (s) {
+        return inside(s) && mine.every(function (c) { return s[0] + w <= c.x || c.x + c.w <= s[0] || s[1] + hh <= c.y || c.y + c.h <= s[1]; });
+      })[0] || [clamp(spots[0][0], 6, v.W - w - 6), clamp(spots[0][1] < 6 ? spots[2][1] : spots[0][1], 6, v.H - hh - 6)];
+    }
+    tip.style.left = best[0] + "px"; tip.style.top = best[1] + "px";
   }
   v.hideTip = function () { tip.hidden = true; };
   // one of the two, never both: the card when the note has one, else the tip

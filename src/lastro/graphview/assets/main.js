@@ -187,11 +187,15 @@ export function mountGraph(el, opts) {
       return {
         cards: v.cardRects.slice(), selected: v.selected >= 0 ? v.nodes[v.selected].id : null,
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
-        tip: tip.hidden ? null : { node: v.tipNode >= 0 ? v.nodes[v.tipNode].id : null, text: tip.textContent },
+        tip: tip.hidden ? null : { node: v.tipNode >= 0 ? v.nodes[v.tipNode].id : null, text: tip.textContent,
+          x: tip.offsetLeft, y: tip.offsetTop, w: tip.offsetWidth, h: tip.offsetHeight },
         layers: Array.from(v.$("stage").querySelectorAll("canvas")).map(function (c) { return c.className; }),
         alerts: v.ALERTS.map(function (i) { return { id: v.nodes[i].id, rank: v.NPR[i] }; }),
         queue: v.queueEntries().map(function (q) { return q.id; }),
         lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5; })
+          .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; }),
+        // every point drawn, lit or stepped back: what a card must leave in sight
+        dots: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.02; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; })
       };
     },
