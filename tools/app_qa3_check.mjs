@@ -213,6 +213,7 @@ async function main() {
     const chip = document.querySelector('.dec .chip-note');
     const cards = [...document.querySelectorAll('.dec .card')].map((c) => ({ id: c.dataset.item,
       marked: [...c.querySelectorAll('.dec-side.on-note')].map((s) => (s.querySelector('.loc-path') || {}).textContent || ''),
+      rule: [...c.querySelectorAll('.dec-side.on-rule')].map((s) => (s.querySelector('.loc-path') || {}).textContent || ''),
       sides: [...c.querySelectorAll('.dec-side')].length }));
     return { chip: chip.querySelector('.lbl').textContent, label: chip.getAttribute('aria-label'), claimText: fact ? fact.text : null, file: ${JSON.stringify(AGENDA_NOTE.split("/").pop())}, cards };
   })()`);

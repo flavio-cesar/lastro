@@ -147,3 +147,80 @@ def test_a_decision_is_sent_when_its_window_ends_on_another_tab_and_at_once_when
         while time.time() < end and app.api.state()["counts"]["waiting"] != waiting - 2:
             time.sleep(0.2)
         assert app.api.state()["counts"]["waiting"] == waiting - 2
+
+
+# --- 206: the note filter names the file you opened, and each card says how it is about it -----------------
+
+AGENDA_NOTE = "claude-memory/feedback-read-whole-agenda.md"
+AGENDA_RULE = "Rule/agenda-at-session-start-12bdcc"
+CONSTITUTION = "studio/constitution.md"
+AGENDA_DECISION = "Decision/agenda-at-session-start-602dbc"  # constitution.md line 18, against the agenda rule
+
+FILTERED = """JSON.stringify((() => { const chip = document.querySelector('.dec .chip-note');
+  return { chip: chip && chip.querySelector('.lbl').textContent, n: chip && chip.querySelector('.n').textContent,
+    cards: [...document.querySelectorAll('.dec .card')].map((c) => [...c.querySelectorAll('.dec-side')].map((s) => ({
+      place: (s.querySelector('.loc-path') || {}).textContent || '',
+      mark: s.classList.contains('on-note') ? 'note' : s.classList.contains('on-rule') ? 'rule' : null,
+      label: (s.querySelector('.side-on') || {}).textContent || null }))) }; })())"""
+DECIDE_LINK = "(() => { const a = [...document.querySelectorAll('.mp .note-drawer .nd-decide a')].find((x) => x.getClientRects().length); return a ? a.textContent.trim() : null; })()"
+
+
+def server_cards(app: App, path: str, claims: list[str]) -> set[str]:
+    """The cards a note's drawer counts (note-view.js openItems), from what the server says of the note."""
+    lines = app.api.read_file(path)["facts"]["lines"]
+    about = [f for f in lines if f["claim"] in claims] if claims and any(f["claim"] in claims for f in lines) else lines
+    return {i["card"] for f in about for i in f["items"]}
+
+
+def check_filter(seen: dict, path: str, expected: int) -> None:
+    name = path.split("/")[-1]
+    assert seen["chip"] == name, seen  # the file you opened, never the place of one card
+    assert seen["n"] == str(len(seen["cards"])) == str(expected), seen
+    for sides in seen["cards"]:
+        marks = [s["mark"] for s in sides if s["mark"]]
+        assert marks, ("every card says how it is about the note", sides)
+        here = [s for s in sides if s["place"].split(":")[0] == path]
+        for s in sides:
+            if s["mark"] == "note":  # only a side written in the note itself
+                assert s["place"].split(":")[0] == path and s["label"] == "Nesta nota", sides
+            elif s["mark"] == "rule":  # only on a card with no side in the note
+                assert not here and s["place"].split(":")[0] != path and s["label"] == "Mesma regra em outro arquivo", sides
+        if here:
+            assert all(s["mark"] == "note" for s in here), sides
+
+
+@chrome
+def test_the_note_filter_names_the_note_and_marks_only_what_is_in_it(app):
+    """QA-2026-12-09-206: the chip named `feedback-read-whole-agenda.md:6`, a place only 1 of 3 cards showed, and
+    "Nesta nota" was on all 5 sides, even on the decision that says the opposite of the note. Now the chip names the
+    file opened; "Nesta nota" marks only a side in that file; a card that shows the same rule written in another
+    file says that instead; and the drawer's "Decidir · N" is the number of cards shown."""
+    with Browser(size=(1440, 900)) as b:
+        for path, node in ((AGENDA_NOTE, AGENDA_RULE), (CONSTITUTION, AGENDA_DECISION)):
+            expected = len(server_cards(app, path, [node]))
+            assert expected >= (2 if path == AGENDA_NOTE else 1), (path, expected)
+            b.open("about:blank", wait=0.1)
+            b.open(app.server.url("#/mapa?nb=studio&n=" + node.replace("/", "%2F")))
+            text = b.wait_for(DECIDE_LINK, 30)
+            n = int(text.split("·")[-1]) if "·" in text else 1
+            assert n == expected, (path, text, expected)
+            b.eval("[...document.querySelectorAll('.mp .note-drawer .nd-decide a')].find((x) => x.getClientRects().length).click()")
+            b.wait_for(f"{route_is('decisoes')} && !!document.querySelector('.dec .chip-note') && !document.querySelector('.dec .sk-card') && document.querySelectorAll('.dec .card').length > 0", 15)
+            time.sleep(0.8)
+            seen = json.loads(b.eval(FILTERED))
+            check_filter(seen, path, n)
+            if path == AGENDA_NOTE:
+                # the agenda rule is in this note once (a duplicate card); the other two show it in AGENTS.md
+                assert sum(1 for sides in seen["cards"] if any(s["mark"] == "note" for s in sides)) == 1, seen
+                assert sum(1 for sides in seen["cards"] if any(s["mark"] == "rule" for s in sides)) == 2, seen
+                # the decision at constitution.md:18, against the note, carries no label
+                assert all(s["mark"] is None for sides in seen["cards"] for s in sides if s["place"] == "studio/constitution.md:18"), seen
+            else:
+                # the replaced rule, in AGENTS.md, is not "in" the constitution
+                assert all(s["mark"] != "note" for sides in seen["cards"] for s in sides if s["place"].startswith("global/")), seen
+        # the whole constitution, from the address alone
+        expected = len(server_cards(app, CONSTITUTION, []))
+        b.eval(f"location.hash = {json.dumps('#/decisoes?nota=' + CONSTITUTION.replace('/', '%2F'))}")
+        b.wait_for(f"!!document.querySelector('.dec .chip-note') && document.querySelector('.dec .chip-note .n').textContent === '{expected}'", 10)
+        time.sleep(0.6)
+        check_filter(json.loads(b.eval(FILTERED)), CONSTITUTION, expected)

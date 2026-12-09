@@ -26,6 +26,7 @@ from lastro.app.api import Api
 from lastro.app.server import AppServer
 from test_app_browser import TOOLS, chrome
 
+AGENDA_NOTE = "claude-memory/feedback-read-whole-agenda.md"  # the note tools/app_qa4_check.mjs filters by
 LAW = re.compile(r"\b(lei|leis|law|laws)\b", re.IGNORECASE)
 ASSETS = Path(__file__).resolve().parents[1] / "src" / "lastro" / "app" / "assets"
 
@@ -109,14 +110,14 @@ def r():
 
 @pytest.mark.slow
 def test_206_the_chip_names_the_place_and_the_side_says_it(r):
-    # QA-2026-12-09-206: the chip names the place the cards show (file:line of the side on the note), the whole
-    # sentence in its tooltip; each side on the note carries a visible, quiet "Nesta nota" that is no button
+    # QA-2026-12-09-206: the chip names the note (since the fifth round, the file you opened: test_app_qa5.py), the
+    # whole sentence in its tooltip; each card says how it is about it, and each side in the note carries a
+    # visible, quiet "Nesta nota" that is no button
     f = r["t206"]
     places = [s["place"] for s in f["sides"]]
     assert places and all(n >= 1 for n in f["cards"]), f
-    shown = {p.split("/")[-1] for p in places}
-    assert f["chip"] in shown, f
-    assert re.fullmatch(r"[^/]+:\d+", f["chip"]), f
+    assert all(p.split(":")[0] == AGENDA_NOTE for p in places), f
+    assert f["chip"] == AGENDA_NOTE.split("/")[-1], f
     assert f["claimText"] and f["claimText"] in f["tip"], f
     for s in f["sides"]:
         assert s["label"] == "Nesta nota" and s["seen"], s

@@ -127,7 +127,7 @@ async function main() {
       return { place: (s.querySelector('.loc-path') || {}).textContent || '', label: lab ? lab.textContent.trim() : null, seen: !!lab && lab.getClientRects().length > 0 && lab.getBoundingClientRect().width > 8,
         tag: lab ? lab.tagName : null, focusable: !!lab && (lab.tabIndex >= 0 || !!lab.closest('button, a')),
         bg: cs ? cs.backgroundColor : null, border: cs ? cs.borderTopWidth : null, cursor: cs ? cs.cursor : null }; });
-    const cards = [...document.querySelectorAll('.dec .card')].map((c) => c.querySelectorAll('.dec-side.on-note').length);
+    const cards = [...document.querySelectorAll('.dec .card')].map((c) => c.querySelectorAll('.dec-side.on-note, .dec-side.on-rule').length);
     return { chip: chip.querySelector('.lbl').textContent, tip: chip.getAttribute('data-tip'), label: chip.getAttribute('aria-label'),
       claimText: fact ? fact.text : null, sides, cards };
   })()`);

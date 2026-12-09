@@ -142,12 +142,13 @@ def test_third_round_in_the_browser():
         assert t["place"] in t["text"], t
         assert t["sw"] <= t["cw"] + 1 and t["sh"] <= t["ch"] + 1 and t["inside"] and not t["clipped"], t
 
-    # QA-2026-12-09-206: the chip names what the cards show for the note (since the fourth round, the file and
-    # line of its side, the sentence in its tooltip: test_app_qa4.py), and each card marks its side on that note
+    # QA-2026-12-09-206: the chip names the note (since the fifth round, the file you opened: test_app_qa5.py), and
+    # each card says how it is about it: its side in the note, or the same rule in another file
     f = r["t206"]
     assert f["claimText"], f
-    assert f["cards"] and all(c["marked"] for c in f["cards"]), f
-    assert f["chip"] in {p.split("/")[-1] for c in f["cards"] for p in c["marked"]}, f
+    assert f["cards"] and all(c["marked"] or c["rule"] for c in f["cards"]), f
+    assert f["chip"] == f["file"], f
+    assert all(p.split("/")[-1].split(":")[0] == f["file"] for c in f["cards"] for p in c["marked"]), f
 
     # QA-2026-12-09-202: after a decision about the note, the Map's drawer counts again, with no reload, and
     # the number is the number of cards the link opens
