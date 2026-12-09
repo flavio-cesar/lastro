@@ -512,3 +512,41 @@ def test_with_a_note_open_on_a_phone_or_a_tablet_the_note_stays_in_sight(app):
                 r = max(at["r"], 3)
                 inside = free["left"] <= at["x"] - r and at["x"] + r <= free["right"] and free["top"] <= at["y"] - r and at["y"] + r <= free["bottom"]
                 assert inside, (width, note, "the selected note is out of the map left in view", at, free)
+
+
+PENDING = "window.dispatchEvent(new CustomEvent('lastro-pending', {detail: %s}))"
+COUNT = "document.querySelector('.mp .lt-graph [id$=\"queue-count\"]').textContent"
+SUMMARY = "document.querySelector('.mp .lt-graph .summary').textContent"
+
+
+@chrome
+def test_the_map_counts_a_decision_still_in_its_undo_window(app):
+    """QA-2026-12-09-301: for up to 6 s after a decision (its undo window, before it is sent), the Map kept the old
+    queue: the bar and both Queue buttons one too many, the card still listed. Decisions say a decision the moment it
+    is taken, and an undo, with `lastro-pending` {items: [card ids], undone}; the Map takes it as taken at once."""
+    waiting = app.api.state()["counts"]["waiting"]
+    card = next(c for c in app.api.queue()["items"] if c["notebook"] == "studio")
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app, "#/mapa?nb=studio")
+        assert int(b.eval(COUNT)) == waiting
+        assert "Resolution/" + card["id"] in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        # decided, the Map on screen: the card leaves at once, though nothing was sent
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": False}))
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting - 1}'", 3)
+        assert f"{waiting - 1} esperando" in b.eval(SUMMARY)
+        assert "Resolution/" + card["id"] not in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        assert app.api.state()["counts"]["waiting"] == waiting, "the test sent nothing"
+        # undone: it is back
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": True}))
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting}'", 3)
+        assert "Resolution/" + card["id"] in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        # decided while the Map is hidden behind Decisions: back on the Map, the new number is there at once
+        b.eval("location.hash = '#/decisoes'")
+        b.wait_for("location.hash.indexOf('#/decisoes') === 0", 5)
+        time.sleep(0.3)
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": False}))
+        b.eval("location.hash = '#/mapa?nb=studio'")
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting - 1}'", 2)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        seen = json.loads(b.eval(TREE_QUEUE))
+        assert seen["n"] == seen["bar"] == str(waiting - 1), seen
