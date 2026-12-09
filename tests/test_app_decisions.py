@@ -107,15 +107,37 @@ def test_the_line_under_the_title_is_a_whole_sentence_with_a_fact(lang):
     assert copy["why"] == {"en": "A is read for a task; B is read always.", "pt": "A é lida por tarefa; B é lida sempre."}[lang]
 
 
-def test_no_winner_keeps_the_answers_decide_accepts(api):
-    """QA-2026-12-09-004: "A holds" and "B holds" would be approve and invert, which `lastro decide` refuses
-    for a case with no winner (record.refusal). The card offers what is accepted, and the refusal stands."""
+def test_no_winner_lets_you_pick_a_side(api):
+    """QA-2026-12-09-004: with no proposal ("<a> or <b>"), "A holds" sends approve and "B holds" sends invert;
+    A is the first name of the title. Writing a text of your own stays refused (no losing line for it)."""
+    snap = api.knowledge.get()
     conflict = next(c for c in api.queue()["items"] if c["kind"] == "conflict")
-    assert [o["effect"] for o in conflict["options"]] == ["keep_both", "refuse"]
-    for effect in ("approve", "invert"):
-        with pytest.raises(ApiError) as caught:
-            api.decide(conflict["id"], effect)
-        assert caught.value.status == 400 and "no winner" in caught.value.detail
+    assert [(o["effect"], o["label"]) for o in conflict["options"]] == [
+        ("approve", "A holds"), ("invert", "B holds"), ("keep_both", "Different scope"), ("refuse", "Not a conflict")]
+    assert not any(o.get("suggested") for o in conflict["options"])
+    first, second = snap.items[conflict["id"]]["title"].split(" or ")
+    assert [s["claim"].split("/", 1)[1] for s in conflict["sides"]] == [first, second]
+    with pytest.raises(ApiError) as caught:
+        api.decide(conflict["id"], "edit", text="Agents propose; Ana edits.")
+    assert caught.value.status == 400 and "no winner" in caught.value.detail
+
+
+@pytest.mark.parametrize("effect, status", [("approve", "approved"), ("invert", "inverted")])
+def test_post_decide_records_the_side_picked(effect, status):
+    from test_app import Running
+
+    running = Running(start.demo_context("pt"))
+    try:
+        _, queue, _ = running.call("GET", "/api/queue")
+        conflict = next(c for c in queue["items"] if c["kind"] == "conflict")
+        code, done, _ = running.call("POST", "/api/decide", {"item": conflict["id"], "effect": effect})
+        assert code == 200 and done["status"] == status, done
+        events = [e for v in running.ctx.where.vaults for e in read_log(v.log) if e.get("item") == conflict["id"]]
+        assert events and all(e["status"] == status for e in events)
+        _, after, _ = running.call("GET", "/api/queue")
+        assert conflict["id"] not in {c["id"] for c in after["items"]}
+    finally:
+        running.stop()
 
 
 # --- the screen, in a real headless Chrome (tools/app_decisions_check.mjs) -------------------------
@@ -155,6 +177,11 @@ def test_the_decisions_screen(size):
     assert len(r["blockingInFold"]) <= 2, r["blockingInFold"]
     # 015: whole sentences, no English in the screen's own words
     assert not r["words"]["english"] and not r["words"]["unfinished"], r["words"]
+    # 004: "A vale" and "B vale", keys A and B, each naming the file of its side
+    nw = r["noWinner"]
+    assert [o[:3] for o in nw["options"][:2]] == [["approve", "A vale", "A"], ["invert", "B vale", "B"]], nw
+    assert [o[3] + ".md" for o in nw["options"][:2]] == nw["sides"], nw
+    assert nw["rows"] == 1, "the four answers fit on one row"
     # 030: the keys are shown in the tooltips; A decides the card in focus, typing in a field never does
     assert ["Tecla A", "A"] in r["keyTips"]["options"] and r["keyTips"]["later"].endswith("Tecla D"), r["keyTips"]
     assert r["keyChosen"], "the key A chose the answer of the card in focus"

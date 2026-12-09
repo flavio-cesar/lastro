@@ -61,6 +61,8 @@ export function buildCard(c, k, on) {
     const e = emblem(c, o);
     const isOther = o.effect === "edit";
     const key = keyOf(c, o);
+    // with no proposal, "A holds" and "B holds" also name the file of their side (QA-2026-12-09-004)
+    const picked = c.shape === "no_winner" && (o.effect === "approve" || o.effect === "invert") ? c.sides[o.effect === "approve" ? 0 : 1] : null;
     const btn = h("button", {
       type: "button", class: "dec-opt" + (o.suggested ? " suggested" : "") + (isOther ? " other" : ""), "data-effect": o.effect,
       "aria-expanded": isOther ? "false" : null, disabled: on.readOnly,
@@ -71,6 +73,7 @@ export function buildCard(c, k, on) {
     }, [
       h("span", { class: "emb " + e.cls, "aria-hidden": "true" }, [e.letter ? e.letter : icon(e.icon)]),
       isOther ? null : h("span", { class: "opt-label", text: o.label }),
+      picked && picked.path ? h("span", { class: "opt-file", text: picked.path.split("/").pop().replace(/\.md$/i, "") }) : null,
       o.suggested ? h("span", { class: "opt-sug" }, [icon("check"), t("suggested")]) : null,
     ]);
     opts.appendChild(btn);

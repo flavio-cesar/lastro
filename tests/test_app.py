@@ -101,9 +101,10 @@ def test_options_contract_and_agent_options():
     assert validate({**base, "options": given}, "resolution") == []
     assert validate({**base, "options": [{"id": "x", "label": "y", "effect": "explode"}]}, "resolution")
     assert validate({**base, "options": [{"id": "x", "label": "y"}]}, "resolution")
-    item = {"name": "r-abc", "kind": "conflict", "title": "a or b", "status": "open"}  # no winner: approve/invert refused
+    item = {"name": "r-abc", "kind": "conflict", "title": "a or b", "status": "open"}  # no winner: the person picks a side
     chosen = cards.options(item, {**base, "options": given}, "en")
-    assert chosen == [given[0]]
+    assert chosen == given and not any(o.get("suggested") for o in chosen)
+    assert not cards.allowed(item, "edit") and cards.allowed(item, "approve") and cards.allowed(item, "invert")
     assert [o["effect"] for o in cards.options({**item, "title": "a over b"}, None, "pt")][:2] == ["approve", "invert"]
 
 

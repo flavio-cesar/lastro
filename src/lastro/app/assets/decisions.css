@@ -121,6 +121,8 @@
 .dec-opt:focus-visible { outline: 2px solid var(--lt-focus); outline-offset: 2px; }
 .dec-opt[disabled] { opacity: 0.5; cursor: not-allowed; }
 .dec-opt.suggested { border-color: var(--lt-accent); box-shadow: 0 0 0 1px var(--lt-accent), var(--lt-shadow-1); }
+.opt-file { max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--lt-fs-1)/1.2 var(--lt-font-mono); color: var(--lt-muted); }
+.dec-opt.chosen .opt-file { color: var(--lt-accent-text); }
 .opt-sug { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; font-size: var(--lt-fs-1); font-weight: 600; color: var(--lt-accent); }
 .opt-sug .ic { width: 13px; height: 13px; }
 .dec-opt.other { border-style: dashed; box-shadow: none; background: transparent; color: var(--lt-text-2); padding: 0 9px; justify-content: center; }

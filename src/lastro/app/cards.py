@@ -75,7 +75,7 @@ LABELS = {
         "one_copy": "Keep just one", "reinforce": "Keep both", "mark_revoked": "Mark it revoked",
         "still_rule": "It is still a rule", "memory_wins": "Your newer words win", "law_holds": "The law still holds",
         "dated_wins": "The dated one holds", "undated_wins": "The undated one holds", "write": "Other: write it",
-        "close": "Close it",
+        "close": "Close it", "a_holds": "A holds", "b_holds": "B holds",
     },
     "pt": {
         "new_wins": "A nova vence", "old_holds": "A antiga vale", "scope": "Escopo diferente",
@@ -83,13 +83,15 @@ LABELS = {
         "one_copy": "Fica uma só", "reinforce": "Manter as duas", "mark_revoked": "Marcar como revogada",
         "still_rule": "Ainda é regra", "memory_wins": "Sua fala nova vence", "law_holds": "A lei continua valendo",
         "dated_wins": "A datada vale", "undated_wins": "A sem data vale", "write": "Outra: escrever",
-        "close": "Fechar",
+        "close": "Fechar", "a_holds": "A vale", "b_holds": "B vale",
     },
 }
 
 DEFAULTS = {
     "duplicate": [("one", "approve", "one_copy"), ("both", "keep_both", "reinforce")],
-    "no_winner": [("scope", "keep_both", "scope"), ("not", "refuse", "not_conflict")],
+    # no proposal: the person picks a side (approve = the first of "<a> or <b>", invert = the second)
+    "no_winner": [("a", "approve", "a_holds"), ("b", "invert", "b_holds"), ("scope", "keep_both", "scope"),
+                  ("not", "refuse", "not_conflict")],
     "seal": [("revoke", "approve", "mark_revoked"), ("rule", "invert", "still_rule")],
     "settled": [("close", "approve", "close"), ("old", "invert", "old_holds")],
     "newer_memory": [("new", "approve", "memory_wins"), ("law", "invert", "law_holds"), ("scope", "keep_both", "scope"),
@@ -126,7 +128,7 @@ def allowed(item: dict[str, Any], effect: str) -> bool:
         return False
     if item.get("kind") == "duplicate" and effect in ("invert", "edit"):
         return False
-    return not (has_winner(item.get("title")) is False and effect in ("approve", "invert", "edit"))
+    return not (has_winner(item.get("title")) is False and effect == "edit")
 
 
 def options(item: dict[str, Any], record: dict[str, Any] | None, lang: str) -> list[dict[str, Any]]:
@@ -240,6 +242,12 @@ def sides(snap: Snapshot, item: dict[str, Any]) -> list[dict[str, Any]]:
         lose = next((a for a in about if a.split("/", 1)[1] == lose_name), None)
         if win and lose:
             return [_side(snap, win, None, "kept"), _side(snap, lose, None, "changed")]
+    if " or " in title:  # no winner: A and B in the order of the title, which "A holds" and "B holds" follow
+        first, second = title.split(" or ", 1)
+        a = next((x for x in about if x.split("/", 1)[1] == first), None)
+        b = next((x for x in about if x.split("/", 1)[1] == second), None)
+        if a and b:
+            return [_side(snap, a, None, None), _side(snap, b, None, None)]
     return [_side(snap, claim, None, None) for claim in about[:2]]
 
 
