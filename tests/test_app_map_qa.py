@@ -336,3 +336,79 @@ def test_on_a_phone_the_questions_show_they_scroll(app):
         time.sleep(0.2)
         assert not b.eval("document.querySelector('.mp-top').hasAttribute('data-more-right')")
         assert b.eval("document.querySelector('.mp-top').hasAttribute('data-more-left')")
+
+
+# --- reteste 2 of 09/12/2026 -----------------------------------------------------------------------
+
+FRAMES = """(function(){
+  window.__frames = []; window.__watch = true;
+  (function tick(){ if (!window.__watch) return;
+    var s = %s.inspect();
+    window.__frames.push({strip: s.strip || null, cards: s.cards.map(function (c) { return c.id; })});
+    requestAnimationFrame(tick); })();
+})()""" % MAP
+CONTROLS = """JSON.stringify((function(){
+  var s = document.querySelector('.mp .lt-graph .map').getBoundingClientRect();
+  return Array.from(document.querySelectorAll('.mp .lt-graph .zoom, .mp .lt-graph .key, .mp .lt-graph .key-btn')).filter(function (e) { return e.offsetWidth; })
+    .map(function (e) { var r = e.getBoundingClientRect(); return {id: e.className, x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height}; });
+})())"""
+
+
+def _apart(a: dict, b: dict) -> bool:
+    return a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"]
+
+
+def _covers(box: dict, dot: dict) -> bool:
+    nx = min(max(dot["x"], box["x"]), box["x"] + box["w"])
+    ny = min(max(dot["y"], box["y"]), box["y"] + box["h"])
+    return (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2
+
+
+@chrome
+def test_with_a_note_open_hover_shows_a_card_or_the_strip_never_a_tip(app):
+    """QA-2026-12-09-009 (regression) and 105: with a note open on the Map, 8 of 12 notes showed the tip that follows
+    the pointer, over up to 5 notes and a file's name. The owner's call: the card by the note, else one fixed line at
+    the foot of the map; never both for a note, nothing that follows the pointer, nothing over a note or a control."""
+    note = "Rule/commit-author-82df14"
+    with Browser(size=(1440, 900)) as b:
+        for width, height in ((1440, 900), (1100, 700)):
+            resize(b, width, height)
+            open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+            b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
+            time.sleep(1.2)
+            assert b.eval("!document.querySelector('.mp .lt-graph .tip')"), "the tip that follows the pointer is still there"
+            rest = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+            stage = json.loads(b.eval("JSON.stringify(document.querySelector('.mp .lt-graph .map').getBoundingClientRect())"))
+            mine = next(c for c in rest["cards"] if c["id"] == note)
+            near = sorted(rest["dots"], key=lambda d: abs(d["x"] - mine["x"]) + abs(d["y"] - mine["y"]))
+            places, stripped, carded = set(), 0, 0
+            for dot in [d for d in near if d["id"] != note][:12]:
+                b.move(2, 2)
+                time.sleep(0.3)
+                b.eval(FRAMES)
+                end, step = time.time() + 0.6, 0
+                while time.time() < end:
+                    b.move(stage["left"] + dot["x"] + (step % 3) - 1, stage["top"] + dot["y"] + (step % 2))
+                    step += 1
+                    time.sleep(0.008)
+                frames = json.loads(b.eval("(function(){window.__watch=false;return JSON.stringify(window.__frames);})()"))
+                now = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+                if now["hovered"] != dot["id"]:
+                    continue
+                both = [f["strip"]["node"] for f in frames if f["strip"] and f["strip"]["node"] in f["cards"]]
+                assert not both, (width, "card and strip together", both[:1])
+                places |= {(round(f["strip"]["x"]), round(f["strip"]["y"])) for f in frames if f["strip"]}
+                if dot["id"] in {c["id"] for c in now["cards"]}:
+                    assert not [f for f in frames if f["strip"]], (width, "the strip came before the card of", dot["id"])
+                    carded += 1
+                    continue
+                strip = now["strip"]
+                assert strip and strip["node"] == dot["id"], (width, dot["id"], strip)
+                assert strip["h"] <= 40 and strip["y"] >= now["foot"]
+                assert all(_apart(strip, c) for c in now["cards"]), (width, "the strip covers a card")
+                assert not [d["id"] for d in now["dots"] if _covers(strip, d)], (width, "the strip covers a note")
+                assert all(_apart(strip, box) for box in json.loads(b.eval(CONTROLS))), (width, "the strip covers the zoom or the key")
+                assert b.eval("document.querySelector('.mp .lt-graph .strip').getAttribute('aria-hidden')") == "true"
+                stripped += 1
+            assert stripped >= 1 and carded + stripped >= 6, (width, carded, stripped)
+            assert len(places) == 1, (width, "the strip moved", places)

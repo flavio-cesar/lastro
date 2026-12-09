@@ -14,19 +14,26 @@ export function installCamera(v) {
   v.para = { x: 0, y: 0, tx: 0, ty: 0 };
 
   function panelW() { return v.panelOpen() && v.W > 760 ? Math.min(420, v.W * 0.45) : 0; }
+  // The map's foot: from the top of the strip's place (interaction.js) down, no note is drawn (the
+  // notes fade out over FOOT_FADE px just above it) and no card goes; the zoom buttons, the key and
+  // the strip live there. The camera frames the map above it.
+  v.FOOT_FADE = 24; v.footTop = Infinity;
+  v.measureFoot = function () { var slot = v.stripSlot ? v.stripSlot() : null; v.footTop = slot ? slot.y - 12 : v.H; return slot; };
+  function freeH() { v.measureFoot(); return Math.max(40, Math.min(v.H, v.footTop) - v.FOOT_FADE); }
   v.fitK = function () {
     var box = v.box, bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
-    var freeW = v.W - panelW(), freeH = v.H - v.sheetH(); // on a phone, the part above the bottom sheet
-    return Math.max(0.02, Math.min(freeW * 0.84 / bw, freeH * 0.84 / bh));
+    var freeW = v.W - panelW(); // above the foot, which on a phone starts above the bottom sheet
+    return Math.max(0.02, Math.min(freeW * 0.84 / bw, freeH() * 0.84 / bh));
   };
   v.insetX = function () { return panelW() / 2; };
+  v.insetY = function () { return (v.H - freeH()) / 2; };
   // on a phone the panel is a sheet from the bottom: aim at the part of the map above it.
   // Its content arrives after the camera sets off, so count on its full height (64vh in the CSS)
   v.sheetH = function () { return v.W > 760 || !v.panelOpen() ? 0 : v.H * 0.64 + 8; };
   function opticalY(k) { return v.H * 0.025 / (k * TILT); }
   v.fit = function (instant) {
     var tgt = v.tgt, box = v.box;
-    tgt.k = v.fitK(); tgt.x = (box.x0 + box.x1) / 2 + v.insetX() / tgt.k; tgt.y = (box.y0 + box.y1) / 2 + opticalY(tgt.k) + v.sheetH() / 2 / tgt.k;
+    tgt.k = v.fitK(); tgt.x = (box.x0 + box.x1) / 2 + v.insetX() / tgt.k; tgt.y = (box.y0 + box.y1) / 2 + opticalY(tgt.k) + v.insetY() / tgt.k;
     v.camSpring = CAM.focus;
     if (instant) { v.cam.x = tgt.x; v.cam.y = tgt.y; v.cam.k = tgt.k; v.camV.x = v.camV.y = v.camV.z = 0; }
     v.kick();
@@ -43,7 +50,7 @@ export function installCamera(v) {
   v.focusNode = function (i, minK) {
     var tgt = v.tgt, k = Math.max(tgt.k, minK || v.fitK() * 1.8);
     tgt.k = Math.min(k, v.fitK() * 60);
-    tgt.x = v.X[i] + v.insetX() / tgt.k; tgt.y = v.Y[i] + v.sheetH() / 2 / (tgt.k * TILT);
+    tgt.x = v.X[i] + v.insetX() / tgt.k; tgt.y = v.Y[i] + v.insetY() / (tgt.k * TILT);
     v.camSpring = CAM.focus;
     v.userMoved = true;
     v.kick();
