@@ -96,9 +96,11 @@ export function createNoteDrawer(ctx, opts) {
     // the Map's own "Decide" buttons give way to the one counted from the note (drawDecide)
     if (target.head) extra.append(...[].concat(target.head).filter(Boolean));
     drawHead();
-    keepInPlace(wasHidden ? anchor() : null, () => { el.hidden = false; report(); });
+    st.settle = keepInPlace(wasHidden ? anchor() : null, () => { el.hidden = false; report(); });
     if (wasHidden) { el.classList.remove("nd-in"); void el.offsetWidth; el.classList.add("nd-in"); }
-    if (same) { drawRead(); return; }
+    // the same note again (the Map reads its vault again after a decision): shown at once, its facts read
+    // again behind it, so "Decide · N" counts what still waits
+    if (same) { drawRead(); refreshFacts(); return; }
     if (!target.path) { // a node with no file of its own (an agent): only its head
       st.note = null;
       drawHead();
@@ -164,6 +166,20 @@ export function createNoteDrawer(ctx, opts) {
     extra.appendChild(h("div", { class: "dr-acts nd-decide" }, [h("a", { class: "opt prio-" + top, href: noteDecisionsHref(st.target.path, st.target.node) },
       [icon(top === "blocking" ? "alert" : "diamond"), h("span", { text: t("decide") + (items.length > 1 ? ` · ${items.length}` : "") })])]));
   }
+
+  // What waits on the note changed (a decision was recorded, on any screen): its facts are read again and
+  // "Decide · N" counts anew, without a reload; the note itself stays as it is read (QA-2026-12-09-202)
+  async function refreshFacts() {
+    if (!st.note || !st.target || !st.target.path) return;
+    const ticket = st.ticket, path = st.target.path;
+    let fresh;
+    try { fresh = await api.file(path); } catch (err) { return; }
+    if (ticket !== st.ticket || !st.note || !st.target || st.target.path !== path) return;
+    if (JSON.stringify(fresh.facts) === JSON.stringify(st.note.facts)) return;
+    st.note.facts = fresh.facts;
+    drawDecide();
+  }
+  window.addEventListener("lastro-decided", refreshFacts);
 
   function drawBar() {
     clear(bar);

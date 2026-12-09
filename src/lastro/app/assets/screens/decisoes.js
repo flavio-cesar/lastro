@@ -341,6 +341,8 @@ export function mount(el, params, ctx) {
       const done = await api.decide(p.body, { keepalive });
       ctx.counts(pendingOff(done.counts));
       ctx.version = (ctx.version || 0) + 1; // the map reads the vault again on its next visit
+      // and every open note counts what still waits on it (the drawers, the Reader's panel: QA-2026-12-09-202)
+      window.dispatchEvent(new CustomEvent("lastro-decided", { detail: { items: done.items || [done.item] } }));
     } catch (err) {
       restore(p);
       state.target = p.c.id;
