@@ -45,6 +45,15 @@ def app():
     running.stop()
 
 
+def server_waits(app, expected, timeout=15.0):
+    """What the server counts as waiting, once it says `expected`: the map counts a decision at once, while
+    Decisions sends it only when its undo window ends (QA-2026-12-09-301)."""
+    end = time.time() + timeout
+    while time.time() < end and app.api.state()["counts"]["waiting"] != expected:
+        time.sleep(0.2)
+    return app.api.state()["counts"]["waiting"]
+
+
 # --- the API: the drawer's "Decide" never leads to an item already decided (001d) ------------------
 
 
@@ -102,7 +111,7 @@ def test_after_a_decision_the_map_counts_what_still_waits_without_reloading(app)
         time.sleep(0.3)
         b.eval("location.hash = '#/mapa'")  # leaving Decisions sends the decision; the map hears it land
         b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{before - 1}';}})()", 20)
-        assert int(b.eval(count)) == app.api.state()["counts"]["waiting"]
+        assert int(b.eval(count)) == server_waits(app, before - 1)
         assert f"{before - 1} esperando" in b.eval(summary)
 
 
@@ -272,7 +281,7 @@ def test_the_queue_in_every_note_counts_cards_like_the_bar(app):
         b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{waiting - 1}';}})()", 20)
         b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
         again = json.loads(b.eval(TREE_QUEUE))
-        assert again["n"] == again["bar"] == str(app.api.state()["counts"]["waiting"]) == str(waiting - 1), again
+        assert again["n"] == again["bar"] == str(server_waits(app, waiting - 1)) == str(waiting - 1), again
         assert len(again["items"]) == waiting - 1
 
 
