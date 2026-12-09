@@ -4,6 +4,7 @@
 import { api } from "../api.js";
 import { CATEGORY_ICON, baseName, clear, h, icon, iconButton, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
+import { isPending } from "../pending.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { createTree } from "./leitor-tree.js";
@@ -20,7 +21,15 @@ export function mount(el, params, ctx) {
   el.appendChild(section);
   let tree = null;
 
-  function panel(name, keep) { section.setAttribute("data-panel", !keep && section.getAttribute("data-panel") === name ? "" : name); }
+  function panel(name, keep) {
+    const was = section.getAttribute("data-panel");
+    const next = !keep && was === name ? "" : name;
+    section.setAttribute("data-panel", next);
+    // closed from inside (a fact, a file picked): the focus goes back to the page, not to nowhere
+    const at = document.activeElement;
+    shut();
+    if (at && ((facts.inert && facts.contains(at)) || (treeSlot.inert && treeSlot.contains(at)))) page.focus({ preventScroll: true });
+  }
 
   async function start() {
     try {
@@ -170,7 +179,7 @@ export function mount(el, params, ctx) {
       const kind = t("cat." + f.category), status = f.status ? t("status." + f.status) : "";
       // the cards still open about these lines, counted as Decisions shows them (twins once), and the way
       // to see just those (QA-2026-12-09-110)
-      const open = openItems(st.note, f.claims);
+      const open = openItems(st.note, f.claims).filter((i) => !isPending(i)); // a decision in its undo window is taken (QA-2026-12-09-301)
       return h("li", { class: `fact fact-${f.category}` + (f.items.length ? " item-" + f.items[0].priority : ""), "data-line": String(f.lines[0]), "data-lines": f.lines.join(" ") }, [
         h("button", { type: "button", class: "fact-go", "aria-label": `${t("line")} ${where}: ${[kind, status].filter(Boolean).join(", ")}`,
           on: { click: () => { panel(""); st.line = f.lines[0]; trail(st.note.path, f.lines[0]); if (st.mode === "read") showLine(st.body, f.lines[0], page); } } }, [
@@ -236,12 +245,29 @@ export function mount(el, params, ctx) {
     drawFacts();
   }
   window.addEventListener("lastro-decided", onDecided);
+  const onPending = () => { if (st.note) drawFacts(); };
+  window.addEventListener("lastro:pending", onPending);
+
+  // A side panel that is closed is out of the screen: out of the Tab order and of a screen reader too
+  // (QA-2026-12-09-308). The facts slide in below 1100 px, the tree below 761; wider, both are columns.
+  const narrow = { facts: matchMedia("(max-width: 1099px)"), tree: matchMedia("(max-width: 760px)") };
+  function shut() {
+    const open = section.getAttribute("data-panel");
+    facts.inert = narrow.facts.matches && open !== "facts";
+    treeSlot.inert = narrow.tree.matches && open !== "tree";
+  }
+  narrow.facts.addEventListener("change", shut);
+  narrow.tree.addEventListener("change", shut);
+  shut();
 
   start();
   return {
     update(p) { route(p); },
     // back from another tab: the same file at the same place; a link with another file opens it
     show(p, changedQuery) { if (changedQuery && p.f) route(p); else if (st.path) trail(st.path, st.line); },
-    unmount() { document.removeEventListener("keydown", onKey); window.removeEventListener("lastro-decided", onDecided); },
+    unmount() {
+      document.removeEventListener("keydown", onKey); window.removeEventListener("lastro-decided", onDecided); window.removeEventListener("lastro:pending", onPending);
+      narrow.facts.removeEventListener("change", shut); narrow.tree.removeEventListener("change", shut);
+    },
   };
 }
