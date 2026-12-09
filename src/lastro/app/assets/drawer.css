@@ -19,9 +19,10 @@
 @keyframes nd-out { to { opacity: 0; transform: translateX(32px); } }
 
 /* Decisions: the drawer comes over the free side, the list keeps its left edge and only gives up the
-   room on its right; the card being read does not move (note-drawer.js keeps it at the same height) */
+   room on its right; the card being read does not move (note-drawer.js keeps it at the same height).
+   On a tablet too: the drawer is narrower there, and no answer of the card hides under it (QA-2026-12-09-402) */
 .dec { position: relative; }
-@media (min-width: 1100px) {
+@media (min-width: 761px) {
   .dec > .note-drawer { position: absolute; top: 0; right: 0; bottom: 0; grid-area: 1 / 1 / -1 / -1; }
   .dec { --dec-ml: max(0px, calc((100% - 820px) / 2)); --dec-hm: max(0px, calc((100% - 868px) / 2)); }
   /* both edges are lengths, open or closed, so the right one moves with a transition: the cards narrow and
@@ -89,8 +90,12 @@
 .lt-tip.tip-in { animation: tip-in 140ms var(--lt-ease) both; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(3px) scale(0.97); } }
 
+/* A tablet (761 to 1099 px): the drawer comes over the map's right side, so it stays narrow, 380 px up to
+   1000 px wide (the map keeps 320 px beside its list), a little more above: the map stays usable around the
+   selected note and its Queue button in view (QA-2026-12-09-402: 560 px left 41 px of map at 900) */
 @media (max-width: 1099px) {
-  .note-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 92vw); grid-row: auto !important; grid-column: auto !important; }
+  :root { --nd-w: clamp(380px, 38vw, 420px); }
+  .note-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: var(--nd-w); grid-row: auto !important; grid-column: auto !important; }
 }
 @media (max-width: 760px) {
   .note-drawer { top: auto; left: 0; width: auto; height: 78%; border-left: 0; border-top: 1px solid var(--lt-line); border-radius: var(--lt-radius-l) var(--lt-radius-l) 0 0; }

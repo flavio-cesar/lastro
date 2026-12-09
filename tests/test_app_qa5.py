@@ -224,3 +224,50 @@ def test_the_note_filter_names_the_note_and_marks_only_what_is_in_it(app):
         b.wait_for(f"!!document.querySelector('.dec .chip-note') && document.querySelector('.dec .chip-note .n').textContent === '{expected}'", 10)
         time.sleep(0.6)
         check_filter(json.loads(b.eval(FILTERED)), CONSTITUTION, expected)
+
+
+# --- 402: on a tablet the drawer leaves the map, and the card's answers, usable ------------------------------
+
+TABLET = """JSON.stringify((() => {
+  const hit = (el) => { if (!el || !el.getClientRects().length) return false; const r = el.getBoundingClientRect();
+    const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && el.contains(e); };
+  const scr = [...document.querySelectorAll('.screen')].find((s) => !s.hasAttribute('data-hidden'));
+  const d = scr.querySelector('.note-drawer'); const r = d.getBoundingClientRect();
+  const map = scr.querySelector('canvas.map'), side = scr.querySelector('.lt-graph .side');
+  const queue = scr.querySelector('[id$="queue-count"]');
+  const opts = [...scr.querySelectorAll('.dec .card .dec-opt')].filter((b) => b.getClientRects().length);
+  return { open: !d.hidden, left: Math.round(r.left), width: Math.round(r.width), vw: innerWidth,
+    mapLeft: map ? Math.round(Math.max(map.getBoundingClientRect().left, side && side.getClientRects().length ? side.getBoundingClientRect().right : 0)) : null,
+    queue: queue ? hit(queue.closest('button')) : null,
+    zoom: [...scr.querySelectorAll('[id$="z-in"], [id$="z-out"]')].map(hit),
+    under: opts.filter((b) => b.getBoundingClientRect().right > r.left + 1).map((b) => b.textContent.trim()) };
+})())"""
+
+
+@chrome
+def test_on_a_tablet_the_drawer_is_narrow_and_leaves_the_map_and_answers_usable(app):
+    """QA-2026-12-09-402: from 900 to 1099 px the 560 px drawer left 41 to 140 px of map, covered the Queue button
+    and the zoom, and in Decisions hid half the card's answers. Now it is 380 to 420 px (about 40% of the width),
+    the Queue button and the zoom take a click, and in Decisions it pushes the list instead of covering it."""
+    node = "Rule/commit-author-82df14"
+    with Browser(size=(1440, 900)) as b:
+        for width in (900, 1000, 1099):
+            b.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 700, "deviceScaleFactor": 1, "mobile": False})
+            b.open("about:blank", wait=0.1)
+            b.open(app.server.url("#/mapa?nb=studio&n=" + node.replace("/", "%2F")))
+            b.wait_for(f"{map_ready()} && !document.querySelector('.mp .note-drawer').hidden && document.querySelector('.mp .note-drawer').getAnimations().every((a) => a.playState === 'finished')", 30)
+            time.sleep(1.0)
+            seen = json.loads(b.eval(TABLET))
+            assert seen["open"] and 380 <= seen["width"] <= max(380, 0.45 * width) and seen["left"] + seen["width"] == width, (width, seen)
+            assert seen["queue"] and all(seen["zoom"]) and len(seen["zoom"]) == 2, (width, seen)
+            if width >= 1000:  # beside the map's list, 320 px of map at least (at 900 the list itself is the graph's)
+                assert seen["left"] - seen["mapLeft"] >= 320, (width, seen)
+            # Decisions: the note beside the card, none of its answers under the drawer
+            b.eval("location.hash = '#/decisoes'")
+            b.wait_for(f"{route_is('decisoes')} && !!document.querySelector('.dec .card .loc')", 15)
+            b.eval("document.querySelector('.dec .card .loc').click()")
+            b.wait_for("!document.querySelector('.dec .note-drawer').hidden && document.querySelector('.dec .note-drawer').getAnimations().every((a) => a.playState === 'finished')", 5)
+            time.sleep(1.0)
+            seen = json.loads(b.eval(TABLET))
+            assert seen["open"] and 380 <= seen["width"] <= max(380, 0.45 * width), (width, seen)
+            assert not seen["under"], (width, seen)
