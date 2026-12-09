@@ -246,12 +246,15 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
 @keyframes roll { from { opacity: 0; transform: translateY(-45%); } }
 
 /* --- middle screens: the trail keeps its last two steps (the way back and where you are) --- */
+/* Each step as wide as its words, side by side; when both do not fit they shrink together, the longer more,
+   each cut with an ellipsis and never below a few letters (QA-2026-12-09-204: a percentage of its own box
+   left "I." and an empty gap; no percentage here, they resolve against a box sized by its own steps). */
 @media (max-width: 1099px) {
   .crumbs > li:not(:nth-last-child(-n+2)) { display: none; }
   .crumbs > li:nth-last-child(2) .sep { display: none; }
-  .crumb { flex: none; max-width: 40%; }
-  .crumbs > li:last-child { flex: 1 1 auto; min-width: 0; }
-  .crumbs > li:last-child .crumb { max-width: 100%; }
+  .crumbs > li { flex: 0 1 auto; min-width: 0; }
+  .crumb { max-width: 100%; }
+  .crumb span { min-width: 3em; }
 }
 
 /* --- small screens: the tabs go to the bottom, where the thumb is --------------------- */
@@ -276,6 +279,7 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
   .tab .ic { width: 22px; height: 22px; }
   .tab .badge { position: absolute; top: 6px; left: calc(50% + 6px); }
   .trail .crumbs { padding-left: 8px; }
+  .crumb { padding-inline: 4px; gap: 5px; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .ro span { display: none; }
 }
