@@ -8,10 +8,11 @@ the answer is `--edit` (the vault has no field for it; `apply` reads it there).
 
 What an answer may do:
 
-    approve, invert   only an item with a proposal: a duplicate cannot be inverted, and an item where
-                      Lastro proposes no winner ("<a> or <b>") cannot be approved or inverted
-    edit              the text the person wants written instead of the proposal; not on a duplicate
-                      or an item with no winner
+    approve, invert   the proposal, or its other side: a duplicate cannot be inverted. Where Lastro
+                      proposes no winner ("<a> or <b>"), the person picks one: approve means <a>
+                      holds, invert means <b> holds (the same "winner over loser" as a proposal)
+    edit              the text the person wants written instead of the proposal; not on a duplicate,
+                      and not on an item with no winner, where there is no losing line to write it in
     keep_both, defer, refuse
                       always
     anything          never on an item already applied: revert its commit instead
@@ -118,9 +119,10 @@ def refusal(row: dict[str, Any], answer: str, vaults: list[Vault]) -> str | None
         return f"{name} is already applied{undo}"
     if kind == "duplicate" and answer in ("invert", "edit"):
         return f"{name} is an identical copy: there is no other side to invert and no text to edit (approve, keep both, defer or refuse)"
-    if has_winner(row.get("title")) is False and answer in ("approve", "invert", "edit"):
-        return (f"Lastro proposes no winner for {name} (two laws, or a tie): there is nothing to approve or invert; "
-                "answer --keep-both, --defer or --refuse, or change the file yourself")
+    if has_winner(row.get("title")) is False and answer == "edit":
+        return (f"Lastro proposes no winner for {name} (two laws, or a tie): there is no losing line to write a text in; "
+                "pick one with --approve (the first holds) or --invert (the second holds), or answer --keep-both, "
+                "--defer or --refuse, or change the file yourself")
     return None
 
 

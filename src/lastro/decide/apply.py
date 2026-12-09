@@ -18,6 +18,10 @@ notebook's profile; nothing is ever deleted):
     superseded_cited, conflict, undated (a pair with a winner)
         the losing line gets " #substituida (<date> · ver <file:line>)" / " #superseded (...)", with
         the winner's date and place. Inverted: the other side is marked, with the date of the decision.
+    conflict with no winner ("<a> or <b>": two laws, or a tie), where the person picked a side
+        approved: <a> holds and <b>'s line is marked as above; inverted: <b> holds and <a>'s line is
+        marked; the place is the side that holds, the date is the decision's (neither side had
+        precedence before it). Edited is refused: there is no losing line to write the text in.
         When the losing line tells an agent to read or consult something (ler, reler, consultar, read,
         open), the reading is redirected too: right below it goes "→ Ler no lugar: <the winner, short>
         (ver <file:line> · decidido em <date>)" / "→ Read instead: ...".
@@ -121,7 +125,7 @@ WORDS: dict[str, dict[str, str]] = {
         "not_in_round": "the item is not in the round files given (--resolutions)",
         "claim_unknown": "claim {claim} is not in --claims",
         "source_unknown": "source {source} is not in --inventory",
-        "no_winner": "the item has no winner: Lastro does not know which side to change",
+        "no_winner": "the item has no winner: there is no losing line to write the text in (pick a side instead)",
         "no_text": "the item was edited, but its text is not in the decisions log",
         "commit_failed": "the commit failed ({detail}); the file is back as it was",
         "git_failed": "git cannot check the file ({detail})",
@@ -159,7 +163,7 @@ WORDS: dict[str, dict[str, str]] = {
         "not_in_round": "o item não está nos arquivos da rodada (--resolutions)",
         "claim_unknown": "a afirmação {claim} não está em --claims",
         "source_unknown": "a fonte {source} não está em --inventory",
-        "no_winner": "o item não tem vencedor: o Lastro não sabe que lado mudar",
+        "no_winner": "o item não tem vencedor: não há linha perdedora onde escrever o texto (escolha um lado)",
         "no_text": "o item foi editado, mas o texto não está no registro de decisões",
         "commit_failed": "o commit falhou ({detail}); o arquivo voltou ao que era",
         "git_failed": "o git não consegue conferir o arquivo ({detail})",
@@ -373,13 +377,16 @@ def intend(plan: Plan, rnd: Round, events: list[dict[str, Any]]) -> None:
         plan.source, plan.claim = source, a
         plan.intent = Intent("mark", int(line), marker, action)
         return
-    if not res.get("winner"):
+    # Lastro proposed no winner ("<a> or <b>"): the person picked one, in the order of the title, which is
+    # the order of the resolution (approved: a holds; inverted: b holds). An edit has no losing line to go in.
+    chosen = not res.get("winner")
+    if chosen and plan.status not in ("approved", "inverted"):
         plan.refuse("no_winner")
         return
     if plan.status == "approved" and str(res.get("proposal", "")).startswith(SETTLED):
         plan.nothing, plan.action = True, words["settled"]  # any kind: the proposal itself says nothing changes
         return
-    winner, loser = (a, b) if res["winner"] == "a" else (b, a)
+    winner, loser = (a, b) if (res.get("winner") or "a") == "a" else (b, a)
     if plan.status == "inverted":
         winner, loser = loser, winner
     if plan.kind == "newer_memory":
@@ -393,7 +400,8 @@ def intend(plan: Plan, rnd: Round, events: list[dict[str, Any]]) -> None:
         plan.source, plan.claim = loser["source"], loser
         plan.intent = Intent("insert", loser["lines"][1], new, "do_insert")
         return
-    when = decided_on if plan.status == "inverted" else (winner.get("date") or decided_on)
+    # an inverted proposal, or a side the person picked with no proposal, holds from the day of the decision
+    when = decided_on if plan.status == "inverted" or chosen else (winner.get("date") or decided_on)
     marker = words["superseded"].format(date=when, ref=file_label(winner))
     plan.source, plan.claim = loser["source"], loser
     first, last = loser["lines"]

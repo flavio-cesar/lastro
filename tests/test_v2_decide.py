@@ -314,9 +314,7 @@ def test_every_answer_gives_its_status_and_edit_keeps_its_text_in_the_log(made):
 
 
 def test_answers_that_make_no_sense_are_refused(made):
-    with pytest.raises(DecideError, match="no winner"):
-        made.decide("r-empate", "approve")
-    with pytest.raises(DecideError, match="no winner"):
+    with pytest.raises(DecideError, match="no winner"):  # no proposal: no losing line to write a text in
         made.decide("r-empate", "edit", text="vale a revisão")
     with pytest.raises(DecideError, match="identical copy"):
         made.decide("r-dup1", "invert")
@@ -352,7 +350,7 @@ def test_the_command_line_decides_and_lists_the_batch(made, capsys):
     assert main(["decide", "Resolution/r-reserva", "--approve", "--workspace", ws, "--by", "Dona Teste",
                  "--today", TODAY, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "approved"
-    assert main(["decide", "r-empate", "--invert", "--workspace", ws]) == 1
+    assert main(["decide", "r-empate", "--edit", "vale a revisão", "--workspace", ws]) == 1
     assert "no winner" in capsys.readouterr().err
     assert main(["decide", "--approve-duplicates", "--yes", "--workspace", ws, "--notebook", "norte", "--by", "Dona Teste"]) == 0
     assert made.resolution("r-dup2")["status"] == "approved"
@@ -405,6 +403,31 @@ def test_each_kind_of_item_makes_the_right_diff(made):
         added = [ln for ln in item["diff"].splitlines() if ln.startswith("+") and not ln.startswith("+++")]
         assert len(added) >= len(removed)
     assert report["counts"]["to_write"] == 6 and report["counts"]["nothing_to_change"] == 3
+
+
+@pytest.mark.parametrize("answer", ["approve", "invert"])
+def test_with_no_winner_the_side_the_person_picks_holds_and_the_other_is_marked(made, answer):
+    """QA-2026-12-09-004: "r-empate" is "<A_reserva> or <N_new>" (two laws, Lastro proposes no winner).
+    Approved, the first holds and the second's line is marked; inverted, the other way round. The place is the
+    side that holds, the date is the decision's; nothing is written without --write."""
+    before = hashes(made.norte)
+    done = made.decide("r-empate", answer)
+    assert done["status"] == {"approve": "approved", "invert": "inverted"}[answer]
+    item = made.item(made.apply(), "r-empate")
+    assert not item["refused"], item["refused"]
+    if answer == "approve":
+        assert item["file"].endswith("cadernos/norte/constituicao.md") and item["line"] == 10
+        assert f"+- Notas sempre em português simples, sem jargão. #substituida ({TODAY} · ver CLAUDE.md:3)" in item["diff"]
+        assert "CLAUDE.md" not in item["file"]
+    else:
+        assert item["file"].endswith("cadernos/norte/CLAUDE.md") and item["line"] == 3
+        assert f"+Toda revisão de texto passa primeiro pelo agente reserva. #substituida ({TODAY} · ver constituicao.md:10)" in item["diff"]
+    removed = [ln for ln in item["diff"].splitlines() if ln.startswith("-") and not ln.startswith("---")]
+    added = [ln for ln in item["diff"].splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+    assert len(removed) == len(added) == 1, "the line is marked in place, nothing is deleted"
+    assert hashes(made.norte) == before, "the dry run writes nothing"
+    written = made.item(made.apply(item="r-empate", write=True), "r-empate")
+    assert written["written"] and made.resolution("r-empate")["status"] == "applied"
 
 
 def test_inverted_and_edited_items_change_the_other_side_or_write_the_persons_text(made):

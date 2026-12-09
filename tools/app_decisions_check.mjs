@@ -10,6 +10,7 @@
 //   030  keys on the card in focus (A decides, never while typing), shown in the buttons' tooltips
 //   015  no unfinished sentence and no English in the screen's own words
 //   003  "Other: write it" says what it does: the new text is kept, the file changes when applied
+//   004  a conflict with no proposal offers "A holds" and "B holds", each with the file of its side
 //   019  opening it brings the whole composer into view, and its button is never alone on a row
 // Prints one JSON line. The Chrome gets a throwaway profile and is closed here.
 
@@ -108,6 +109,15 @@ async function main() {
     const unfinished = [...document.querySelectorAll('.card-why')].map((e) => e.textContent).filter((s) => /(substituiu|revogou|substitui)\\.$/.test(s) || /não escolhe|Basta uma/.test(s));
     return { english, unfinished, why: [...new Set([...document.querySelectorAll('.card-why')].map((e) => e.textContent))] };
   })()`);
+
+  // 004: with no proposal, "A holds" and "B holds" with the file of their side, on the keys A and B
+  out.noWinner = await ev(`(() => { const c = [...document.querySelectorAll('.card')].find((x) => /Conflito/.test(x.querySelector('.lb-kind').textContent));
+    if (!c) return null; c.scrollIntoView({ block: 'center' });
+    return { options: [...c.querySelectorAll('.dec-opt')].map((b) => [b.dataset.effect, b.querySelector('.opt-label').textContent, b.dataset.key || null,
+      (b.querySelector('.opt-file') || {}).textContent || null]),
+      rows: new Set([...c.querySelectorAll('.dec-opt')].map((b) => Math.round(b.getBoundingClientRect().top))).size, sides: [...c.querySelectorAll('.loc-path')].map((p) => p.textContent.split('/').pop().split(':')[0]) }; })()`);
+  await sleep(300);
+  await shot("dec-00-conflito");
 
   // 030: the keys are in the tooltips of the buttons
   out.keyTips = await ev(`(() => { const c = document.querySelector('.card'); return { options: [...c.querySelectorAll('.dec-opt')].map((b) => [b.getAttribute('data-tip'), b.getAttribute('aria-keyshortcuts')]),
