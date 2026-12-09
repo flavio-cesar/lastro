@@ -52,9 +52,17 @@ export function installState(v) {
   v.isContext = function (i) { var t = v.nodes[i].type; return t === "Source" || t === "Agent"; };
   v.isQueue = function (i) { return v.nodes[i].type === "Resolution"; };
   v.sectorName = function (key) { return v.sectorNames[key] || key; };
+  // how many notes a node stands for: a closed group its members, an open one none (its members are on the
+  // map themselves), a note one, a file, an agent or a queue item none. The bar, the orb and the spoken
+  // "shown" line all count with it, so they say one number.
+  v.noteWeight = function (i) {
+    var x = v.nodes[i];
+    if (x.type === "Group") return v.openGroups.has(x.group) ? 0 : x.weight || 0;
+    return !v.HIDE[i] && NOTE_CATS.indexOf(catOf(x)) >= 0 ? 1 : 0;
+  };
   v.noteCount = function () {
     var n = 0;
-    v.nodes.forEach(function (x) { if (x.type === "Group") n += x.weight || 0; else if (NOTE_CATS.indexOf(catOf(x)) >= 0) n++; });
+    for (var i = 0; i < v.N; i++) n += v.noteWeight(i);
     return n;
   };
   v.edgeStyleOf = function (e) {

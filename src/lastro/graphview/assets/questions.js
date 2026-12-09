@@ -72,7 +72,8 @@ export function installQuestions(v) {
         v.VS[i] = ts + (target ? Math.min(v.RING[i], 6) * 0.035 + v.ANG[i] * (sweep || 0.06) : 0);
         v.schedule(v.VS[i] + 0.62);
       }
-      if (!v.HIDE[i] && !isQueue(i) && (!isContext(i) || v.filters.context)) { total++; if (ok) count++; }
+      var weight = v.noteWeight(i); // notes, as the bar counts them: files and agents shown alongside are not
+      total += weight; if (ok) count += weight;
     }
     if (sel >= 0 && !v.VT[sel]) v.clearSelection();
     else v.setEmphasis();
@@ -146,13 +147,13 @@ export function installQuestions(v) {
     NOTE_CATS.concat(["other"]).forEach(function (c) { // files, agents and the queue have their own switches
       if (!catCounts[c]) return;
       v.$("f-kinds").appendChild(h("label", { class: "chip" }, [
-        h("input", { type: "checkbox", value: c, checked: true, on: { change: readControls } }), kindDot(c), T.cat[c], h("span", { class: "n", text: String(catCounts[c]) })
+        h("input", { type: "checkbox", name: "kind", value: c, checked: true, on: { change: readControls } }), kindDot(c), T.cat[c], h("span", { class: "n", text: String(catCounts[c]) })
       ]));
     });
     ["always", "on_task", "on_demand", "unreached", "none"].forEach(function (m) {
       if (!modeCounts[m]) return;
       v.$("f-modes").appendChild(h("label", { class: "chip" }, [
-        h("input", { type: "checkbox", value: m, checked: true, on: { change: readControls } }), T.modes[m], h("span", { class: "n", text: String(modeCounts[m]) })
+        h("input", { type: "checkbox", name: "read-mode", value: m, checked: true, on: { change: readControls } }), T.modes[m], h("span", { class: "n", text: String(modeCounts[m]) })
       ]));
     });
     var agents = [];

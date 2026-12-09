@@ -154,6 +154,176 @@ def test_the_address_says_which_note_is_open(app):
         b.wait_for(f"{MAP}.inspect().selected === {json.dumps(NODE)}", 5)
 
 
+
+# --- reteste of 09/12/2026 -------------------------------------------------------------------------
+
+# what of the Map is still on screen once another tab is in front: every element of its hidden screen
+# that computes as visible, the graph's panels a hit test can see, and what a click on the queue
+# panel's place would reach
+LEAK = """JSON.stringify((function(){
+  var s = document.querySelector('.mp').closest('.screen');
+  if (!s.hasAttribute('data-hidden')) return {away: false};
+  var shown = Array.from(s.querySelectorAll('*')).filter(function (e) { return getComputedStyle(e).visibility === 'visible'; })
+    .map(function (e) { return e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className); });
+  var panels = Array.from(s.querySelectorAll('aside.panel')).filter(function (p) { return p.checkVisibility({visibilityProperty: true}); }).length;
+  var q = s.querySelector('aside.panel[id$="queue"]').getBoundingClientRect();
+  var hit = document.elementFromPoint(q.left + q.width / 2, q.top + Math.min(q.height / 2, 200));
+  return {away: true, shown: shown.slice(0, 6), count: shown.length, panels: panels, hitInMap: !!hit && s.contains(hit)};
+})())"""
+
+
+def open_queue(b: Browser) -> None:
+    b.eval("document.querySelector('.mp .lt-graph [id$=\"btn-queue\"]').click()")
+    b.wait_for("document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').hasAttribute('data-open')", 5)
+    b.wait_for("!!document.querySelector('.mp .lt-graph [data-decide]')", 10)
+    time.sleep(0.4)
+    assert b.eval(QUEUE_SHOWN), "the queue panel opens on the Map"
+
+
+QUEUE_SHOWN = "document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').checkVisibility({visibilityProperty: true})"
+
+
+@chrome
+def test_the_map_queue_panel_leaves_with_the_map(app):
+    """QA-2026-12-09-101: the Map's queue panel stayed drawn over Decisions (and the Reader) after the tab changed,
+    stale and under no one's control, whether the person left by the tabs, by the brand or by "Decide" in it."""
+    ways = [
+        ("tab to Decisions", "document.querySelector('#tabs a[data-route=decisoes]').click()", "decisoes", False),
+        ("tab to the Reader", "document.querySelector('#tabs a[data-route=leitor]').click()", "leitor", False),
+        ("the brand, home", "document.querySelector('a.brand').click()", "decisoes", False),
+        ("Decide in the panel", "document.querySelector('.mp .lt-graph [data-decide]').click()", "decisoes", False),
+        ("tab with the drawer open", "document.querySelector('#tabs a[data-route=decisoes]').click()", "decisoes", True),
+    ]
+    with Browser(size=(1440, 900)) as b:
+        for name, leave, route, drawer in ways:
+            open_map(b, app)
+            if drawer:
+                select(b)
+            open_queue(b)
+            b.eval(leave)
+            b.wait_for(f"location.hash.indexOf('#/{route}') === 0", 5)
+            time.sleep(0.6)  # past every fade
+            seen = json.loads(b.eval(LEAK))
+            assert seen["away"], name
+            assert seen["panels"] == 0 and not seen["hitInMap"], (name, seen)
+            assert seen["count"] == 0, (name, seen)
+            # and back: the Map is as it was left, its queue still open
+            b.eval("document.querySelector('#tabs a[data-route=mapa]').click()")
+            b.wait_for("!document.querySelector('.mp').closest('.screen').hasAttribute('data-hidden')", 5)
+            b.wait_for(QUEUE_SHOWN, 5)
+
+
+@chrome
+def test_the_hidden_map_hears_no_keys(app):
+    """QA-2026-12-09-101, the same leak by keyboard: with the Map hidden behind Decisions, Escape still closed
+    its queue and its note, and "/" went to its search."""
+    def away_and_press() -> None:
+        b.eval("document.querySelector('#tabs a[data-route=decisoes]').click()")
+        b.wait_for("location.hash.indexOf('#/decisoes') === 0", 5)
+        time.sleep(0.5)
+        b.eval("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+        for key, code, name in (("Escape", 27, "Escape"), ("/", 191, "Slash")):
+            for kind in ("keyDown", "keyUp"):
+                b.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": name, "windowsVirtualKeyCode": code})
+        assert not b.eval("document.querySelector('.mp').contains(document.activeElement)")
+
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        select(b)
+        away_and_press()
+        assert b.eval(f"{MAP}.inspect().selected") == NODE, "Escape on Decisions closed the Map's note"
+        open_map(b, app)
+        open_queue(b)
+        away_and_press()
+        assert b.eval("document.querySelector('.mp .lt-graph aside.panel[id$=\"queue\"]').hasAttribute('data-open')"), \
+            "Escape on Decisions closed the Map's queue"
+
+
+TREE_QUEUE = """JSON.stringify((function(){
+  var head = Array.from(document.querySelectorAll('.mp .tree-head')).filter(function (b) { return b.querySelector('.name').textContent === 'Fila'; })[0];
+  if (head.getAttribute('aria-expanded') !== 'true') head.click();
+  var items = Array.from(head.parentNode.querySelectorAll('.tree-item .txt')).map(function (e) { return e.textContent; });
+  return {n: head.querySelector('.n').textContent, items: items,
+    bar: document.querySelector('.mp .lt-graph [id$="queue-count"]').textContent};
+})())"""
+
+
+@chrome
+def test_the_queue_in_every_note_counts_cards_like_the_bar(app):
+    """QA-2026-12-09-102: the "Queue" group of "Every note" counted the twins: 24 with the bar at 14."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        seen = json.loads(b.eval(TREE_QUEUE))
+        waiting = app.api.state()["counts"]["waiting"]
+        assert seen["n"] == seen["bar"] == str(waiting), seen
+        assert len(seen["items"]) == waiting, seen
+        assert len(set(seen["items"])) == len(seen["items"]), "an item listed twice"
+        twins = sum(len(card.get("twins") or []) for card in app.api.queue()["items"])
+        assert twins, "the invented notebook has twins: the test means something"
+        # after a decision, the same number everywhere
+        b.eval("location.hash = '#/decisoes'")
+        b.wait_for("!!document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])')", 15)
+        b.eval("document.querySelector('.dec-opt:not([data-effect=defer]):not([data-effect=edit])').click()")
+        time.sleep(0.3)
+        b.eval("location.hash = '#/mapa'")
+        b.wait_for(f"(function(){{var e=document.querySelector('.mp .lt-graph [id$=\"queue-count\"]');return !!e && e.textContent === '{waiting - 1}';}})()", 20)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        again = json.loads(b.eval(TREE_QUEUE))
+        assert again["n"] == again["bar"] == str(app.api.state()["counts"]["waiting"]) == str(waiting - 1), again
+        assert len(again["items"]) == waiting - 1
+
+
+@chrome
+def test_what_the_map_says_to_a_screen_reader_matches_the_screen(app):
+    """QA-2026-12-09-108: the canvas named "the questions on the left" (they sit on top) and the spoken line
+    said 69 notes with the bar at 68."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        label = b.eval("document.querySelector('.mp .lt-graph canvas.map').getAttribute('aria-label')")
+        assert "no topo" in label and "esquerda" not in label, label
+        bar = b.eval("document.querySelector('.mp .lt-graph .summary b').textContent")
+        spoken = b.eval("document.querySelector('.mp .lt-graph .showing').textContent")
+        assert f" {bar} " in f" {spoken} ", (bar, spoken)
+        assert bar in label
+
+
+@chrome
+def test_every_note_cuts_long_names_with_an_ellipsis_and_never_scrolls_sideways(app):
+    """QA-2026-12-09-109: names cut in the middle of a word with no ellipsis, and a sideways scrollbar under the list."""
+    probe = """JSON.stringify((function(){
+      var side = document.querySelector('.mp .lt-graph .side');
+      var cut = Array.from(side.querySelectorAll('.tree-item')).map(function (b) {
+        var t = b.querySelector('.txt'), r = b.getBoundingClientRect(), sr = side.getBoundingClientRect();
+        return {long: t.scrollWidth > t.clientWidth + 1, ellipsis: getComputedStyle(t).textOverflow === 'ellipsis',
+          tip: b.getAttribute('data-tip') || '', text: t.textContent, inside: r.right <= sr.right + 0.5};
+      });
+      return {scroll: side.scrollWidth, client: side.clientWidth, items: cut};
+    })())"""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        b.eval(TREE_QUEUE)  # opens the queue group, the one with the longest names
+        time.sleep(0.4)
+        seen = json.loads(b.eval(probe))
+        assert seen["scroll"] == seen["client"], seen["scroll"] - seen["client"]
+        longs = [i for i in seen["items"] if i["long"]]
+        assert longs, "some names are longer than the column"
+        for item in seen["items"]:
+            assert item["inside"], item
+            if item["long"]:
+                assert item["ellipsis"] and item["tip"] == item["text"], item
+
+
+@chrome
+def test_the_filter_checkboxes_have_names(app):
+    """QA-2026-12-09-040: the checkboxes of "More filters" had neither id nor name."""
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app)
+        names = json.loads(b.eval("JSON.stringify(Array.from(document.querySelectorAll('.mp .lt-graph .filters input[type=checkbox]')).map(function(i){return i.name;}))"))
+        assert len(names) >= 5 and all(names), names
+
+
 @chrome
 def test_on_a_phone_the_questions_show_they_scroll(app):
     """QA-2026-12-09-023: on a phone the questions were cut at the edge with no sign that the bar scrolls."""

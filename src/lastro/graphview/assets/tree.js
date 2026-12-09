@@ -17,7 +17,8 @@ export function installTree(v) {
     box.replaceChildren();
     treeGroups = [];
     v.nodes.forEach(function (n, i) {
-      if (n.type === "Group" || v.HIDE[i]) return;
+      // the queue folder lists cases as the queue panel does: a twin is its leader's case, not a row of its own
+      if (n.type === "Group" || v.HIDE[i] || v.isTwin(i)) return;
       var c = catOf(n);
       (byCat[c] = byCat[c] || []).push(i);
     });
@@ -44,8 +45,9 @@ export function installTree(v) {
   }
   function fillGroup(group, from) {
     if (!from) group.ul.replaceChildren();
-    var list = group.shown, to = Math.min(list.length, from + 150);
-    for (var k = from; k < to; k++) group.ul.appendChild(treeItem(list[k]));
+    var list = group.shown, to = Math.min(list.length, from + 150), added = [];
+    for (var k = from; k < to; k++) { var item = treeItem(list[k]); added.push(item.firstChild); group.ul.appendChild(item); }
+    requestAnimationFrame(function () { if (!v.dead) added.forEach(fullName); });
     if (to < list.length) {
       var more = h("li", null, [h("button", { class: "link more", type: "button", text: T.showMore(list.length - to),
         on: { click: function () { more.remove(); fillGroup(group, to); } } })]);
@@ -55,9 +57,16 @@ export function installTree(v) {
   function treeItem(i) {
     var n = v.nodes[i], look = function () { if (v.VT[i] && !v.isQueue(i)) v.hoverIntent(i); }, away = function () { v.hoverIntent(-1); };
     var mark = v.NPR[i] >= 2 ? h("span", { class: "dot alert " + (v.NPR[i] === 3 ? "blocking" : "important"), title: T.prio[v.NPR[i] === 3 ? "blocking" : "important"] }) : null;
-    return h("li", null, [h("button", { class: "tree-item", type: "button", title: humanLabel(n),
+    return h("li", null, [h("button", { class: "tree-item", type: "button",
       on: { click: function () { openFromTree(i); }, mouseenter: look, mouseleave: away, focus: look, blur: away } },
       [v.noteDot(i, v.FADED[i] ? "faded" : ""), h("span", { class: "txt", text: humanLabel(n) }), mark])]);
+  }
+  // a name the column cuts says itself whole on hover: in the host's tooltip (data-tip, the app's brand
+  // tooltip) when embedded, in the browser's own on the static page; a name that fits needs neither
+  function fullName(button) {
+    var txt = button.querySelector(".txt");
+    if (!txt || !txt.clientWidth || txt.scrollWidth <= txt.clientWidth + 1) return;
+    button.setAttribute(v.opts.embedded ? "data-tip" : "title", txt.textContent);
   }
   function openFromTree(i) {
     if (v.isQueue(i)) { // a queue item lives on its notes: go to the first one
