@@ -25,10 +25,13 @@
    keepInPlace); it shrinks back as the list scrolls up */
 .dec-list::after { content: ""; display: block; height: var(--keep-room, 0px); }
 .grp { display: grid; gap: 14px; margin-bottom: 26px; }
+/* stuck, the title starts 1 px above the list's edge (clipped there): when the list's top falls between two
+   pixels, the row it shares with the head shows the title, never a sliver of the card scrolling under it
+   (QA-2026-12-09-208). The margin gives that pixel back, so nothing moves at rest. */
 .grp-title {
-  position: sticky; top: 0; z-index: 1;
+  position: sticky; top: -1px; z-index: 1;
   display: flex; align-items: center; gap: 8px;
-  margin: 0; padding: 12px 2px 8px;
+  margin: -1px 0 0; padding: 13px 2px 8px;
   font-size: var(--lt-fs-1); font-weight: 600; color: var(--lt-text-2);
   background: color-mix(in oklab, var(--lt-bg) 92%, transparent);
   backdrop-filter: blur(6px);
