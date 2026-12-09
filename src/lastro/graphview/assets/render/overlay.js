@@ -70,6 +70,5 @@ export function installOverlay(v) {
       }
     }
     o.globalAlpha = 1;
-    v.clearFoot(o, false); // no ring or light in the map's foot either
   };
 }

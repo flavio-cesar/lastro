@@ -13,23 +13,37 @@ export function installCamera(v) {
   v.camV = { x: 0, y: 0, z: 0 }; v.camSpring = CAM.focus; v.userMoved = false;
   v.para = { x: 0, y: 0, tx: 0, ty: 0 };
 
-  function panelW() { return v.panelOpen() && v.W > 760 ? Math.min(420, v.W * 0.45) : 0; }
-  // The map's foot: from the top of the strip's place (interaction.js) down, no note is drawn (the
-  // notes fade out over FOOT_FADE px just above it) and no card goes; the zoom buttons, the key and
-  // the strip live there. The camera frames the map above it.
-  v.FOOT_FADE = 24; v.footTop = Infinity;
-  v.measureFoot = function () { var slot = v.stripSlot ? v.stripSlot() : null; v.footTop = slot ? slot.y - 12 : v.H; return slot; };
-  function freeH() { v.measureFoot(); return Math.max(40, Math.min(v.H, v.footTop) - v.FOOT_FADE); }
+  // What lies over the map: the panel on the right, or on a phone the sheet from below; in a host, its
+  // own drawer over the map (setCover). The camera aims at the part of the map left in view.
+  v.cover = { right: 0, bottom: 0 };
+  function panelW() { return Math.max(v.panelOpen() && v.W > 760 ? Math.min(420, v.W * 0.45) : 0, Math.min(v.cover.right, v.W - 40)); }
   v.fitK = function () {
     var box = v.box, bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
-    var freeW = v.W - panelW(); // above the foot, which on a phone starts above the bottom sheet
-    return Math.max(0.02, Math.min(freeW * 0.84 / bw, freeH() * 0.84 / bh));
+    var freeW = v.W - panelW(), freeH = Math.max(40, v.H - v.sheetH());
+    return Math.max(0.02, Math.min(freeW * 0.84 / bw, freeH * 0.84 / bh));
   };
   v.insetX = function () { return panelW() / 2; };
-  v.insetY = function () { return (v.H - freeH()) / 2; };
+  v.insetY = function () { return v.sheetH() / 2; };
   // on a phone the panel is a sheet from the bottom: aim at the part of the map above it.
   // Its content arrives after the camera sets off, so count on its full height (64vh in the CSS)
-  v.sheetH = function () { return v.W > 760 || !v.panelOpen() ? 0 : v.H * 0.64 + 8; };
+  v.sheetH = function () { return Math.max(v.W > 760 || !v.panelOpen() ? 0 : v.H * 0.64 + 8, Math.min(v.cover.bottom, v.H - 40)); };
+  // The host's drawer over the map changed (QA-2026-12-09-305: on a phone the note's sheet left 93 px of
+  // map and the selected note was not in them). The selected note stays in the part left in view: if
+  // the camera would leave it out, it moves to put it in the middle of that part, at the same zoom.
+  v.setCover = function (c) {
+    var right = Math.max(0, Math.round(+(c && c.right) || 0)), bottom = Math.max(0, Math.round(+(c && c.bottom) || 0));
+    if (right === v.cover.right && bottom === v.cover.bottom) return;
+    v.cover = { right: right, bottom: bottom };
+    if (v.selected >= 0) {
+      var i = v.selected, tgt = v.tgt, k = tgt.k, r = v.R[i] * k + 12;
+      var sx = v.W / 2 + (v.X[i] - tgt.x) * k, sy = v.H / 2 + (v.Y[i] - tgt.y) * k * TILT;
+      if (sx - r < 0 || sx + r > v.W - panelW() || sy - r < 0 || sy + r > v.H - v.sheetH()) {
+        tgt.x = v.X[i] + v.insetX() / k; tgt.y = v.Y[i] + v.insetY() / (k * TILT);
+        v.camSpring = CAM.focus;
+      }
+    } else if (!v.userMoved) v.fit();
+    v.kick();
+  };
   function opticalY(k) { return v.H * 0.025 / (k * TILT); }
   v.fit = function (instant) {
     var tgt = v.tgt, box = v.box;

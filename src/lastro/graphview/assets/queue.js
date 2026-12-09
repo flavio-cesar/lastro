@@ -163,5 +163,21 @@ export function installQueue(v) {
     if (waiting) summary.append(h("span", { class: "sep", "aria-hidden": "true", text: "·" }), part(waiting, "waiting"));
     if (blocking) summary.append(h("span", { class: "warn" }, [h("b", { text: String(blocking) }), T.parts.blocking[blocking === 1 ? 0 : 1]]));
     v.$("queue-count").textContent = String(waiting);
+    fitSummary();
   };
+  // A summary cut short (QA-2026-12-09-307: "6 esperando v" at 1100 px with a note open) ends in an
+  // ellipsis (graph.css) and says itself whole on hover: in the host's tooltip (data-tip) when embedded,
+  // in the browser's own on the static page; a summary that fits needs neither.
+  function fitSummary() {
+    var summary = v.$("summary"), attr = v.opts.embedded ? "data-tip" : "title";
+    var parts = Array.from(summary.children).filter(function (e) { return !e.classList.contains("sep"); });
+    var cut = parts.some(function (e) { return e.clientWidth && e.scrollWidth > e.clientWidth + 1; });
+    if (cut) summary.setAttribute(attr, parts.map(function (e) { return e.textContent; }).join(" · "));
+    else summary.removeAttribute(attr);
+  }
+  if (window.ResizeObserver) {
+    var watch = new ResizeObserver(function () { if (!v.dead) fitSummary(); });
+    watch.observe(v.$("summary"));
+    v.addCleanup(function () { watch.disconnect(); });
+  }
 }

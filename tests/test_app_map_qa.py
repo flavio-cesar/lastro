@@ -17,6 +17,8 @@ from lastro.app.api import Api
 from lastro.app.server import AppServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import map_hover  # noqa: E402
 from graph_browser import Browser, find_chrome  # noqa: E402
 
 NODE = "Decision/harvest-board-deploy-1a35bb"  # constitution.md line 17 of the invented notebook
@@ -340,78 +342,96 @@ def test_on_a_phone_the_questions_show_they_scroll(app):
 
 # --- reteste 2 of 09/12/2026 -----------------------------------------------------------------------
 
-FRAMES = """(function(){
-  window.__frames = []; window.__watch = true;
-  (function tick(){ if (!window.__watch) return;
-    var s = %s.inspect();
-    window.__frames.push({strip: s.strip || null, cards: s.cards.map(function (c) { return c.id; })});
-    requestAnimationFrame(tick); })();
-})()""" % MAP
-CONTROLS = """JSON.stringify((function(){
-  var s = document.querySelector('.mp .lt-graph .map').getBoundingClientRect();
-  return Array.from(document.querySelectorAll('.mp .lt-graph .zoom, .mp .lt-graph .key, .mp .lt-graph .key-btn')).filter(function (e) { return e.offsetWidth; })
-    .map(function (e) { var r = e.getBoundingClientRect(); return {id: e.className, x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height}; });
-})())"""
-
-
-def _apart(a: dict, b: dict) -> bool:
-    return a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"]
-
-
-def _covers(box: dict, dot: dict) -> bool:
-    nx = min(max(dot["x"], box["x"]), box["x"] + box["w"])
-    ny = min(max(dot["y"], box["y"]), box["y"] + box["h"])
-    return (nx - dot["x"]) ** 2 + (ny - dot["y"]) ** 2 < (dot["r"] - 0.5) ** 2
-
-
 @chrome
-def test_with_a_note_open_hover_shows_a_card_or_the_strip_never_a_tip(app):
-    """QA-2026-12-09-009 (regression) and 105: with a note open on the Map, 8 of 12 notes showed the tip that follows
-    the pointer, over up to 5 notes and a file's name. The owner's call: the card by the note, else one fixed line at
-    the foot of the map; never both for a note, nothing that follows the pointer, nothing over a note or a control."""
+def test_with_a_note_open_every_hovered_note_wears_its_card_close_by(app):
+    """QA-2026-12-09-009 and 105, and the owner's call on 303 and 304: with a note open on the Map, some hovered notes
+    said their name only in a strip at the foot of the map, 400 px away, cut at about 25 letters and without kind or
+    weight. Every hovered note wears its card, right by it, whole, over neither the selected note's card nor a control;
+    nothing follows the pointer, nothing flashes, nothing moves."""
     note = "Rule/commit-author-82df14"
+    nodes = {n["id"]: n for n in app.api.graph_data("studio")["data"]["nodes"]}
     with Browser(size=(1440, 900)) as b:
         for width, height in ((1440, 900), (1100, 700)):
             resize(b, width, height)
             open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
             b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
             time.sleep(1.2)
-            assert b.eval("!document.querySelector('.mp .lt-graph .tip')"), "the tip that follows the pointer is still there"
+            assert b.eval("!document.querySelector('.mp .lt-graph .tip, .mp .lt-graph .strip')"), "an element that follows the pointer"
             rest = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+            assert "foot" not in rest and "strip" not in rest, "the map keeps a foot of its own"
             stage = json.loads(b.eval("JSON.stringify(document.querySelector('.mp .lt-graph .map').getBoundingClientRect())"))
             mine = next(c for c in rest["cards"] if c["id"] == note)
-            near = sorted(rest["dots"], key=lambda d: abs(d["x"] - mine["x"]) + abs(d["y"] - mine["y"]))
-            places, stripped, carded = set(), 0, 0
-            for dot in [d for d in near if d["id"] != note][:12]:
+            size = rest["size"]
+            near = sorted((d for d in rest["dots"] if d["id"] != note and 20 < d["x"] < size["w"] - 20 and 20 < d["y"] < size["h"] - 20),
+                          key=lambda d: abs(d["x"] - mine["x"]) + abs(d["y"] - mine["y"]))
+            checked = 0
+            for dot in near[:12]:
                 b.move(2, 2)
                 time.sleep(0.3)
-                b.eval(FRAMES)
+                b.eval(map_hover.WATCH % MAP)
                 end, step = time.time() + 0.6, 0
                 while time.time() < end:
                     b.move(stage["left"] + dot["x"] + (step % 3) - 1, stage["top"] + dot["y"] + (step % 2))
                     step += 1
                     time.sleep(0.008)
-                frames = json.loads(b.eval("(function(){window.__watch=false;return JSON.stringify(window.__frames);})()"))
+                frames = json.loads(b.eval(map_hover.STOP))
                 now = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
                 if now["hovered"] != dot["id"]:
                     continue
-                both = [f["strip"]["node"] for f in frames if f["strip"] and f["strip"]["node"] in f["cards"]]
-                assert not both, (width, "card and strip together", both[:1])
-                places |= {(round(f["strip"]["x"]), round(f["strip"]["y"])) for f in frames if f["strip"]}
-                if dot["id"] in {c["id"] for c in now["cards"]}:
-                    assert not [f for f in frames if f["strip"]], (width, "the strip came before the card of", dot["id"])
-                    carded += 1
-                    continue
-                strip = now["strip"]
-                assert strip and strip["node"] == dot["id"], (width, dot["id"], strip)
-                assert strip["h"] <= 40 and strip["y"] >= now["foot"]
-                assert all(_apart(strip, c) for c in now["cards"]), (width, "the strip covers a card")
-                assert not [d["id"] for d in now["dots"] if _covers(strip, d)], (width, "the strip covers a note")
-                assert all(_apart(strip, box) for box in json.loads(b.eval(CONTROLS))), (width, "the strip covers the zoom or the key")
-                assert b.eval("document.querySelector('.mp .lt-graph .strip').getAttribute('aria-hidden')") == "true"
-                stripped += 1
-            assert stripped >= 1 and carded + stripped >= 6, (width, carded, stripped)
-            assert len(places) == 1, (width, "the strip moved", places)
+                meta = nodes[dot["id"]]
+                own = dot["id"] in {c["id"] for c in rest["cards"]}
+                label = meta["label"] if meta["type"] not in ("Source", "Group") else None
+                bad = map_hover.steady(frames, dot["id"], own) + map_hover.problems(
+                    map_hover.chosen_at(frames, now, dot["id"]), dot["id"], label, meta.get("weight"), own)
+                assert not bad, (width, bad)
+                same = next(c for c in now["cards"] if c["id"] == note)
+                assert all(abs(same[k] - mine[k]) < 0.5 for k in ("x", "y", "w", "h")), (width, "the selected note's card moved", mine, same)
+                checked += 1
+            assert checked >= 6, (width, checked)
+
+
+@chrome
+def test_the_notebook_orb_is_never_cut_at_the_foot_of_the_map(app):
+    """QA-2026-12-09-303: with a note open, the notebook's orb was cut in a straight line at the foot of the map, where
+    a band was kept for the strip (and at 1100 px it was gone under that band). The map uses its whole height: every
+    row of the orb's core that is on the map shows the core, until the core leaves through the map's edge."""
+    nodes = app.api.graph_data("studio")["data"]["nodes"]
+    world = {n["id"]: (n["x"], n["y"]) for n in nodes}
+    # notes just above or below the orb: with one of them selected, the orb is on the map
+    close = sorted((n for n in nodes if n["type"] in ("Rule", "Decision", "State", "Memory") and abs(n["x"]) < 0.4 * abs(n["y"])), key=lambda n: abs(n["y"]))
+    notes = ["Rule/commit-author-82df14", "Memory/answer-length-15bbb2"] + [n["id"] for n in close[:2]]
+    sample = """(function(x, y){var c=document.querySelector('.mp .lt-graph .map'),r=c.width/c.clientWidth;
+      var p=c.getContext('2d').getImageData(Math.round(x*r),Math.round(y*r),1,1).data;return 0.2126*p[0]+0.7152*p[1]+0.0722*p[2];})"""
+    rows_seen = 0
+    with Browser(size=(1440, 900)) as b:
+        for width, height in ((1440, 900), (1100, 700)):
+            resize(b, width, height)
+            for note in notes:
+                open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+                b.wait_for(f"{MAP}.inspect().selected === {json.dumps(note)}", 10)
+                time.sleep(1.6)  # the camera has landed
+                seen = json.loads(b.eval(f"JSON.stringify({MAP}.inspect())"))
+                w, h = json.loads(b.eval("JSON.stringify((function(){var c=document.querySelector('.mp .lt-graph .map');return [c.clientWidth,c.clientHeight];})())"))
+                # where the orb is, from two notes far apart: the map's scale and its centre (the orb sits at 0, 0)
+                dots = sorted(seen["dots"], key=lambda d: d["x"])
+                a, z = dots[0], dots[-1]
+                k = (z["x"] - a["x"]) / (world[z["id"]][0] - world[a["id"]][0])
+                cx, cy = a["x"] - world[a["id"]][0] * k, a["y"] - world[a["id"]][1] * k
+                core = 46 * 0.4 * k
+                for f in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
+                    y = cy + core * f
+                    if not 2 < y < h - 2:
+                        continue
+                    chord = core * (1 - f * f) ** 0.5
+                    inside = [cx + chord * dx for dx in (-0.5, 0, 0.5) if 2 < cx + chord * dx < w - 2]
+                    outside = [x for x in (cx - core * 1.3, cx + core * 1.3) if 2 < x < w - 2]
+                    if len(inside) < 3 or not outside:
+                        continue
+                    body = sorted(b.eval(f"{sample}({x}, {y})") for x in inside)[1]
+                    ring = max(b.eval(f"{sample}({x}, {y})") for x in outside)
+                    assert abs(body - ring) > 4, (width, note, "a row of the orb's core shows no core", round(f, 1), round(body), round(ring))
+                    rows_seen += 1
+    assert rows_seen >= 6, rows_seen
 
 
 TREE_QUEUE_WHERE = """JSON.stringify((function(){
@@ -455,3 +475,113 @@ def test_the_queue_of_a_notebook_lists_every_card_of_the_app(app):
         note = b.eval(f"{MAP}.inspect().selected")
         about = {s["claim"] for c in elsewhere for s in c["sides"]}
         assert note in about and f"n={note}" in b.eval("decodeURIComponent(location.hash)"), note
+
+
+# --- reteste 3 of 09/12/2026 -----------------------------------------------------------------------
+
+NOTE_ON_MAP = """JSON.stringify((function(id){
+  var c = document.querySelector('.mp .lt-graph .map').getBoundingClientRect(), d = document.querySelector('.mp .note-drawer');
+  var p = %s.where(id), dr = d && !d.hidden ? d.getBoundingClientRect() : null;
+  return {x: c.left + p.x, y: c.top + p.y, r: p.r, top: c.top, left: c.left, right: c.right, bottom: c.bottom,
+    drawer: dr && {left: dr.left, top: dr.top, right: dr.right, bottom: dr.bottom}};
+})(%%s))""" % MAP
+
+
+@chrome
+def test_with_a_note_open_on_a_phone_or_a_tablet_the_note_stays_in_sight(app):
+    """QA-2026-12-09-305: at 390 px, with a note open, the drawer (a sheet from below) left 93 px of map, and the
+    selected note was not in them: a strip of empty sky. The camera keeps the note in the part of the map left in view,
+    above the sheet on a phone and left of the drawer on a tablet."""
+    notes = ("Rule/commit-author-82df14", NODE, "Memory/answer-length-15bbb2")
+    with Browser(size=(390, 844)) as b:
+        for width, height in ((390, 844), (1000, 700)):
+            resize(b, width, height)
+            for note in notes:
+                open_map(b, app, "#/mapa?nb=studio&n=" + note.replace("/", "%2F"))
+                b.wait_for("document.querySelector('.mp .note-drawer') && !document.querySelector('.mp .note-drawer').hidden", 10)
+                time.sleep(1.8)  # the sheet is up and the camera has landed
+                at = json.loads(b.eval(NOTE_ON_MAP % json.dumps(note)))
+                sheet = at["drawer"]
+                assert sheet, (width, note, "the drawer is open")
+                free = {"left": at["left"], "top": at["top"], "right": at["right"], "bottom": at["bottom"]}
+                if sheet["left"] <= at["left"] + 1:  # a sheet from below, as wide as the map
+                    free["bottom"] = min(free["bottom"], sheet["top"])
+                else:  # a drawer over the right of the map
+                    free["right"] = min(free["right"], sheet["left"])
+                assert free["bottom"] - free["top"] > 40 and free["right"] - free["left"] > 40, (width, free)
+                r = max(at["r"], 3)
+                inside = free["left"] <= at["x"] - r and at["x"] + r <= free["right"] and free["top"] <= at["y"] - r and at["y"] + r <= free["bottom"]
+                assert inside, (width, note, "the selected note is out of the map left in view", at, free)
+
+
+PENDING = "window.dispatchEvent(new CustomEvent('lastro-pending', {detail: %s}))"
+COUNT = "document.querySelector('.mp .lt-graph [id$=\"queue-count\"]').textContent"
+SUMMARY = "document.querySelector('.mp .lt-graph .summary').textContent"
+
+
+@chrome
+def test_the_map_counts_a_decision_still_in_its_undo_window(app):
+    """QA-2026-12-09-301: for up to 6 s after a decision (its undo window, before it is sent), the Map kept the old
+    queue: the bar and both Queue buttons one too many, the card still listed. Decisions say a decision the moment it
+    is taken, and an undo, with `lastro-pending` {items: [card ids], undone}; the Map takes it as taken at once."""
+    waiting = app.api.state()["counts"]["waiting"]
+    card = next(c for c in app.api.queue()["items"] if c["notebook"] == "studio")
+    with Browser(size=(1440, 900)) as b:
+        open_map(b, app, "#/mapa?nb=studio")
+        assert int(b.eval(COUNT)) == waiting
+        assert "Resolution/" + card["id"] in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        # decided, the Map on screen: the card leaves at once, though nothing was sent
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": False}))
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting - 1}'", 3)
+        assert f"{waiting - 1} esperando" in b.eval(SUMMARY)
+        assert "Resolution/" + card["id"] not in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        assert app.api.state()["counts"]["waiting"] == waiting, "the test sent nothing"
+        # undone: it is back
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": True}))
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting}'", 3)
+        assert "Resolution/" + card["id"] in json.loads(b.eval(f"JSON.stringify({MAP}.inspect().queue)"))
+        # decided while the Map is hidden behind Decisions: back on the Map, the new number is there at once
+        b.eval("location.hash = '#/decisoes'")
+        b.wait_for("location.hash.indexOf('#/decisoes') === 0", 5)
+        time.sleep(0.3)
+        b.eval(PENDING % json.dumps({"items": [card["id"]], "undone": False}))
+        b.eval("location.hash = '#/mapa?nb=studio'")
+        b.wait_for(f"{MAP} && {COUNT} === '{waiting - 1}'", 2)
+        b.wait_for("document.querySelectorAll('.mp .tree-head').length > 0", 5)
+        seen = json.loads(b.eval(TREE_QUEUE))
+        assert seen["n"] == seen["bar"] == str(waiting - 1), seen
+
+
+SUMMARY_CUT = """JSON.stringify((function(){
+  var p = document.querySelector('.mp .lt-graph .summary');
+  if (!p || !p.offsetWidth) return null;
+  var pr = p.getBoundingClientRect(), cut = false, bad = [];
+  Array.from(p.querySelectorAll('*')).concat([p]).forEach(function (e) {
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    var clipped = e.scrollWidth > e.clientWidth + 1 && s.overflow === 'hidden';
+    if (e !== p && r.right > pr.right + 0.5) bad.push('runs past the summary: ' + e.textContent);
+    if (clipped) { cut = true; if (s.textOverflow !== 'ellipsis' || s.display === 'flex') bad.push('cut with no ellipsis: ' + e.textContent); }
+  });
+  return {cut: cut, bad: bad, tip: p.getAttribute('data-tip') || p.getAttribute('title'), text: p.textContent};
+})())"""
+
+
+@chrome
+def test_the_map_summary_ends_in_an_ellipsis_when_it_is_cut(app):
+    """QA-2026-12-09-307: at 1100 px with a note open, the summary read "68 anotações · 6 esperando v", cut with no
+    ellipsis. A cut summary ends in an ellipsis and says itself whole in the tooltip."""
+    cuts = 0
+    with Browser(size=(1440, 900)) as b:
+        for width in (1100, 1120, 1180):
+            resize(b, width, 700)
+            open_map(b, app, "#/mapa?nb=studio&n=" + "Rule/commit-author-82df14".replace("/", "%2F"))
+            b.wait_for("document.querySelector('.mp .note-drawer') && !document.querySelector('.mp .note-drawer').hidden", 10)
+            time.sleep(0.8)
+            seen = json.loads(b.eval(SUMMARY_CUT))
+            if seen is None:
+                continue
+            assert not seen["bad"], (width, seen)
+            if seen["cut"]:
+                cuts += 1
+                assert (seen["tip"] or "").replace(" ", "").replace("·", "") == seen["text"].replace(" ", "").replace("·", ""), (width, seen)
+    assert cuts >= 1, "no width cut the summary: the test means nothing"

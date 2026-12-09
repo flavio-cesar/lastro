@@ -32,20 +32,53 @@ export function mount(el, params, ctx) {
   const bar = h("div", { class: "mp-bar", on: { scroll: () => edges() } });
   const top = h("div", { class: "mp-top" }, [bar]);
   const stage = h("div", { class: "mp-stage" });
-  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); } });
-  el.appendChild(h("section", { class: "mp" }, [top, h("div", { class: "mp-body" }, [stage, drawer.el])]));
+  const drawer = createNoteDrawer(ctx, { onState: (s) => { if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); } trail(); cover(); } });
+  const body = h("div", { class: "mp-body" }, [stage, drawer.el]);
+  el.appendChild(h("section", { class: "mp" }, [top, body]));
   graphStyles(true);
   el.lastroGraph = () => st.graph; // for tests and tools: the mounted graph's interface
   const onTheme = (ev) => st.graph && st.graph.setTheme(ev.detail);
   window.addEventListener("lastro-theme", onTheme);
   let mountGraph = null;
 
+  // A decision waits out its undo window in Decisions before it is sent (QA-2026-12-09-301). Decisions
+  // say it the moment it is taken, and say an undo, with `lastro-pending` {items: [card ids], undone}:
+  // the Map counts and lists the queue without those cards at once (read again now if on screen,
+  // else on its next visit), and takes them back on an undo.
+  const pending = new Set();
+  let shown = { pending: "", gone: new Set() }; // what the mounted map left out: the pending cards and their twins
+  const landed = new Set(); // items a decision sent since then: the vault now says what the map already showed
+  const pendingKey = () => [...pending].sort().join("\n");
+  const idsOf = (ev) => ((ev && ev.detail && ev.detail.items) || []).map((x) => String(x && typeof x === "object" ? x.id || x.item || "" : x || "")).filter(Boolean);
+  const onPending = (ev) => {
+    const ids = idsOf(ev);
+    if (!ids.length) return;
+    ids.forEach((id) => (ev.detail.undone ? pending.delete(id) : pending.add(id)));
+    if (st.visible && st.nb && !fresh()) openNotebook(st.nb, st.node);
+  };
+  const onDecided = (ev) => idsOf(ev).forEach((id) => { pending.delete(id); landed.add(id); });
+  window.addEventListener("lastro-pending", onPending);
+  window.addEventListener("lastro-decided", onDecided);
+  // the mounted map says what the vault and the decisions still in their undo window say: a decision
+  // that lands after the map left its card out needs no second reading
+  function fresh() {
+    if (version !== st.version) {
+      if (!landed.size || ![...landed].every((id) => shown.gone.has(id))) return false;
+      st.version = version;
+      landed.clear();
+      shown.pending = [...shown.pending.split("\n")].filter((id) => pending.has(id)).sort().join("\n");
+    }
+    return shown.pending === pendingKey();
+  }
+
   // A decision is sent when the Decisions tab hides, so it may land after the Map is back on
-  // screen: hear it then too (Decisions bumps ctx.version) and read the vault again at once.
+  // screen: hear it then too (Decisions bumps ctx.version) and read the vault again at once,
+  // unless the map already left that card out. Decisions bump the version, then say which items
+  // landed (lastro-decided): both are heard before the check.
   let version = ctx.version || 0;
   Object.defineProperty(ctx, "version", {
     configurable: true, enumerable: true, get: () => version,
-    set: (n) => { version = n; if (st.visible && st.nb && n !== st.version) openNotebook(st.nb, st.node); },
+    set: (n) => { version = n; queueMicrotask(() => { if (st.visible && st.nb && !fresh()) openNotebook(st.nb, st.node); }); },
   });
 
   // the "more" menu closes on Escape (back to its button) and on a click anywhere else
@@ -60,6 +93,26 @@ export function mount(el, params, ctx) {
   document.addEventListener("pointerdown", onPoint, true);
   const ro = window.ResizeObserver ? new ResizeObserver(() => edges()) : null;
   if (ro) ro.observe(bar);
+  const roBody = window.ResizeObserver ? new ResizeObserver(() => cover()) : null;
+  if (roBody) roBody.observe(body);
+
+  // What of the map the open drawer lies over: below 1100 px it comes over the map's right side, on a
+  // phone it is a sheet from below. The graph keeps the selected note in the part left in view
+  // (QA-2026-12-09-305). Measured from the layout, not the screen, so its slide-in does not count.
+  function cover() {
+    if (!st.graph || !st.graph.setCover) return;
+    const map = stage.querySelector("canvas.map");
+    const d = drawer.el;
+    if (!map || !drawer.isOpen() || d.offsetParent !== body) { st.graph.setCover({ right: 0, bottom: 0 }); return; }
+    const b = body.getBoundingClientRect(), m = map.getBoundingClientRect();
+    const mx0 = m.left - b.left, my0 = m.top - b.top, mx1 = mx0 + m.width, my1 = my0 + m.height;
+    const x0 = Math.max(mx0, d.offsetLeft), y0 = Math.max(my0, d.offsetTop);
+    const x1 = Math.min(mx1, d.offsetLeft + d.offsetWidth), y1 = Math.min(my1, d.offsetTop + d.offsetHeight);
+    if (x1 <= x0 || y1 <= y0) { st.graph.setCover({ right: 0, bottom: 0 }); return; }
+    // a sheet as wide as the map covers its foot; a drawer as tall as the map covers its right side
+    if (x0 <= mx0 + 1 && x1 >= mx1 - 1) st.graph.setCover({ right: 0, bottom: my1 - y0 });
+    else st.graph.setCover({ right: mx1 - x0, bottom: 0 });
+  }
 
   async function start() {
     try {
@@ -93,8 +146,12 @@ export function mount(el, params, ctx) {
     stage.replaceChildren(h("div", { class: "mp-loading", "aria-hidden": "true" }));
     try {
       // the queue as Decisions shows it: its counts (cards, not items) and which items are one case
-      const [got, queue] = await Promise.all([api.graphData(nb), api.queue().catch(() => null)]);
+      const [got, fetched] = await Promise.all([api.graphData(nb), api.queue().catch(() => null)]);
       if (ticket !== st.opening) return;
+      // the cards decided in Decisions and still in their undo window are taken as decided (QA-2026-12-09-301)
+      const { queue, data, gone } = withoutPending(fetched, got.data);
+      shown = { pending: pendingKey(), gone };
+      landed.clear();
       const twins = {};
       for (const card of (queue && queue.items) || []) {
         for (const twin of card.twins || []) twins["Resolution/" + twin] = "Resolution/" + card.id;
@@ -106,7 +163,7 @@ export function mount(el, params, ctx) {
       })) : null;
       clear(stage);
       st.graph = mountGraph(stage, {
-        data: got.data, sectors: got.sectors, lang: getLang(), theme: document.documentElement.getAttribute("data-theme"),
+        data, sectors: got.sectors, lang: getLang(), theme: document.documentElement.getAttribute("data-theme"),
         counts: (queue && queue.counts) || (ctx.state && ctx.state.counts) || null, twins, queue: cards,
         icons: "/brand/icons.svg", embedded: true,
         details: (group) => api.graphDetail(nb, group).catch(() => null),
@@ -116,10 +173,31 @@ export function mount(el, params, ctx) {
         onElsewhere: (item) => elsewhere(item),
       });
       if (st.asked) st.graph.setQuestion(st.asked);
+      cover();
       if (node) setTimeout(() => { if (ticket === st.opening && st.graph && st.wanted === node) st.graph.focus(node); }, 700);
     } catch (err) {
       if (ticket === st.opening) stage.replaceChildren(problem(err));
     }
+  }
+
+  // The queue and the map without the cards still in their undo window: their items (and twins) leave
+  // the queue, the counts and the map's queue notes, as they will once the decision is sent.
+  function withoutPending(queue, data) {
+    const gone = new Set();
+    if (!pending.size || !queue || !queue.items) return { queue, data, gone };
+    const left = [], counts = { ...(queue.counts || {}) };
+    for (const card of queue.items) {
+      if (!pending.has(card.id)) { left.push(card); continue; }
+      gone.add(card.id);
+      (card.twins || []).forEach((twin) => gone.add(twin));
+      if (typeof counts.waiting === "number") counts.waiting = Math.max(0, counts.waiting - 1);
+      if (card.priority === "blocking" && typeof counts.blocking === "number") counts.blocking = Math.max(0, counts.blocking - 1);
+    }
+    if (!gone.size) return { queue, data, gone };
+    const out = new Set([...gone].map((id) => "Resolution/" + id));
+    const nodes = data.nodes.filter((n) => !(n.type === "Resolution" && out.has(n.id)));
+    const edges = data.edges.filter((e) => !out.has(e.source) && !out.has(e.target));
+    return { queue: { ...queue, items: left, counts }, data: { ...data, nodes, edges }, gone };
   }
 
   // A card of another notebook, picked in the map's queue: that notebook's map, at the first of its notes
@@ -260,7 +338,7 @@ export function mount(el, params, ctx) {
     show(p, changedQuery) {
       st.visible = true;
       if (!st.notebooks.length) return;
-      if (version !== st.version) {
+      if (st.nb && !fresh()) {
         const nb = p.nb && st.notebooks.includes(p.nb) ? p.nb : st.nb;
         openNotebook(nb, changedQuery ? p.n || null : st.node);
         trail();
@@ -270,9 +348,12 @@ export function mount(el, params, ctx) {
     hide() { st.visible = false; setMenu(false); },
     unmount() {
       window.removeEventListener("lastro-theme", onTheme);
+      window.removeEventListener("lastro-pending", onPending);
+      window.removeEventListener("lastro-decided", onDecided);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPoint, true);
       if (ro) ro.disconnect();
+      if (roBody) roBody.disconnect();
       Object.defineProperty(ctx, "version", { configurable: true, enumerable: true, writable: true, value: version });
       if (st.graph) st.graph.destroy();
       graphStyles(false);

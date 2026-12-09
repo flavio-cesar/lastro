@@ -26,6 +26,7 @@
  *                              with it, panels show a "Decide" button
  *   });
  *   graph.focus(id); graph.clear(); graph.setQuestion("conflict"); graph.setTheme("dark"); graph.destroy();
+ *   graph.setCover({right, bottom});  the host's own drawer over the map, in px from its edges
  *
  * Questions: all, holds, always, heaviest, conflict, behind, pending.
  * Canvas 2D by hand, no library, no network. The static page (`lastro graph`) uses
@@ -35,7 +36,7 @@
 
 import { STRINGS, iconSvg } from "./strings.js";
 import { graphMarkup } from "./dom.js";
-import { installState, waits } from "./state.js";
+import { installState, waits, ORB } from "./state.js";
 import { installTheme } from "./theme.js";
 import { installCamera } from "./camera.js";
 import { installBackground } from "./render/background.js";
@@ -92,7 +93,7 @@ export function mountGraph(el, opts) {
   var G = v.G = opts.data;
   v.canvas = v.$("map"); v.overlay = v.$("overlay"); v.labelCanvas = v.$("labels");
   v.ctx = v.canvas.getContext && v.canvas.getContext("2d");
-  var api = { focus: function () {}, clear: function () {}, setQuestion: function () {}, setTheme: function () {}, destroy: function () { el.replaceChildren(); } };
+  var api = { focus: function () {}, clear: function () {}, setQuestion: function () {}, setTheme: function () {}, setCover: function () {}, destroy: function () { el.replaceChildren(); } };
   if (!G || !Array.isArray(G.nodes) || !Array.isArray(G.edges)) { message(T.noData); return api; }
   if (!v.ctx) { message(T.noCanvas); return api; }
   v.octx = v.overlay.getContext("2d"); v.lctx = v.labelCanvas.getContext("2d");
@@ -185,22 +186,25 @@ export function mountGraph(el, opts) {
       cleanups.forEach(function (fn) { fn(); });
       el.replaceChildren();
     },
-    // for tests: what is on screen now (cards drawn, the strip and its place, the layers)
+    // the host's own drawer over the map, in px from the map's right and bottom edges: the camera keeps
+    // the selected note in the part left in view and no card goes under it
+    setCover: function (cover) { if (!v.dead) v.setCover(cover || {}); },
+    // for tests: what is on screen now (cards drawn, the hover card marked, the layers)
     inspect: function () {
-      var strip = v.$("strip");
+      var cam = v.cam;
       return {
         cards: v.cardRects.slice(), selected: v.selected >= 0 ? v.nodes[v.selected].id : null,
         hovered: v.hovered >= 0 ? v.nodes[v.hovered].id : null,
-        strip: !strip.hasAttribute("data-on") ? null : { node: strip.getAttribute("data-node"), text: strip.textContent,
-          x: strip.offsetLeft, y: strip.offsetTop, w: strip.offsetWidth, h: strip.offsetHeight },
-        slot: v.slot || null, foot: v.footTop, // the map shows no note from foot down (camera.js)
+        blocked: v.blocked.slice(), // what no card may cover: the controls, the panels, the host's drawer
+        size: { w: v.W, h: v.H }, cover: { right: v.cover.right, bottom: v.cover.bottom },
+        orb: { x: v.W / 2 - cam.x * cam.k, y: v.H / 2 - cam.y * cam.k, r: ORB * 0.4 * cam.k },
         layers: Array.from(v.$("stage").querySelectorAll("canvas")).map(function (c) { return c.className; }),
         alerts: v.ALERTS.map(function (i) { return { id: v.nodes[i].id, rank: v.NPR[i] }; }),
         queue: v.queueEntries().map(function (q) { return q.id; }),
-        lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5 && v.SY[i] < v.footTop; })
+        lit: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.2 && v.EC[i] > 0.5; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; }),
-        // every point drawn, lit or stepped back, above the foot: what a card or the strip must leave in sight
-        dots: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.02 && v.SY[i] < v.footTop; })
+        // every point drawn, lit or stepped back: what a card must leave in sight
+        dots: Array.from({ length: v.N }, function (_, i) { return i; }).filter(function (i) { return v.nodeBucket[i] >= 0 && v.AL[i] > 0.02; })
           .map(function (i) { return { id: v.nodes[i].id, x: v.SX[i], y: v.SY[i], r: v.SR[i] }; })
       };
     },
