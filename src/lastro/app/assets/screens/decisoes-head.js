@@ -6,6 +6,7 @@
 
 import { baseName, clear, h, icon, setCount } from "../dom.js";
 import { t } from "../i18n.js";
+import { notePlace } from "./decisoes-note.js";
 
 // No "blocking" filter: the blocking cards are the first group, under a title that counts them, and the
 // head says how many there are; a third place for the same number is noise (QA-2026-12-09-011).
@@ -35,13 +36,18 @@ export function drawHead(head, state, on) {
     on: { click: () => on.pick(key) },
   }, [iconName ? icon(iconName) : h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(count) })]);
   if (state.note) {
-    // the note the cards are about (its sentence, or its file: decisoes.js filterByNote): pressed while it
-    // filters, a press shows all again; cut on screen, whole in its tooltip and its name
-    const name = noteName(state.note);
-    const n = state.note.ids ? on.visible().length : "";
-    bar.appendChild(h("button", { type: "button", class: "dec-chip chip-note", "aria-pressed": "true", "data-tip": `${name} · ${t("seeAll")}`,
-      "aria-label": `${t("onlyNote")}: ${name} ${n}. ${t("seeAll")}`, on: { click: () => on.seeAll() } },
-    [icon(state.note.icon || "file"), h("span", { class: "lbl", text: name }), h("span", { class: "n", text: String(n) }), icon("x", "chip-x")]));
+    // the note the cards are about, named by what the cards show for it: the file and line of its side
+    // (decisoes-note.js notePlace; its file until the note is read), the whole sentence in the tooltip.
+    // Pressed while it filters, a press shows all again (QA-2026-12-09-206)
+    const shown = state.note.ids ? on.visible() : [];
+    const place = notePlace(state.note, shown);
+    const label = place ? place.short : baseName(state.note.path);
+    const sentence = noteName(state.note);
+    const tip = [place && sentence !== baseName(state.note.path) ? sentence : null, place ? place.full : state.note.path, t("seeAll")].filter(Boolean).join(" · ");
+    const n = state.note.ids ? shown.length : "";
+    bar.appendChild(h("button", { type: "button", class: "dec-chip chip-note", "aria-pressed": "true", "data-tip": tip,
+      "aria-label": `${t("onlyNote")}: ${label} ${n}. ${t("seeAll")}`, on: { click: () => on.seeAll() } },
+    [icon(state.note.icon || "file"), h("span", { class: "lbl", text: label }), h("span", { class: "n", text: String(n) }), icon("x", "chip-x")]));
   }
   bar.appendChild(chip("all", null, t("all"), waiting));
   for (const [key, iconName, test] of FILTERS) {
@@ -75,7 +81,7 @@ export function updateCounts(head, state, on) {
   if (noteChip && state.note && state.note.ids) {
     const n = on.visible().length;
     setCount(noteChip.querySelector(".n"), n);
-    noteChip.setAttribute("aria-label", `${t("onlyNote")}: ${noteName(state.note)} ${n}. ${t("seeAll")}`);
+    noteChip.setAttribute("aria-label", `${t("onlyNote")}: ${noteChip.querySelector(".lbl").textContent} ${n}. ${t("seeAll")}`);
   }
 }
 
