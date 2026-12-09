@@ -225,11 +225,23 @@ export function mount(el, params, ctx) {
   }
   document.addEventListener("keydown", onKey);
 
+  // a decision recorded on another screen: the panel counts again what waits on this note (QA-2026-12-09-202)
+  async function onDecided() {
+    const note = st.note;
+    if (!note) return;
+    let fresh;
+    try { fresh = await api.file(note.path); } catch (err) { return; }
+    if (st.note !== note || fresh.sha256 !== note.sha256) return;
+    note.facts = fresh.facts;
+    drawFacts();
+  }
+  window.addEventListener("lastro-decided", onDecided);
+
   start();
   return {
     update(p) { route(p); },
     // back from another tab: the same file at the same place; a link with another file opens it
     show(p, changedQuery) { if (changedQuery && p.f) route(p); else if (st.path) trail(st.path, st.line); },
-    unmount() { document.removeEventListener("keydown", onKey); },
+    unmount() { document.removeEventListener("keydown", onKey); window.removeEventListener("lastro-decided", onDecided); },
   };
 }

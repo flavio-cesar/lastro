@@ -13,8 +13,8 @@ import { t } from "../i18n.js";
 import { flip, play, spring } from "../motion.js";
 import { buildCard, empty, problem, skeleton } from "./decisoes-card.js";
 import { FILTERS, drawHead as paintHead, updateCounts as rollCounts } from "./decisoes-head.js";
+import { markNote, noteFilter, onNote, readNote } from "./decisoes-note.js";
 import { createNoteDrawer } from "./note-drawer.js";
-import { openItems } from "./note-view.js";
 
 const UNDO_MS = 6000;
 const GROUPS = ["blocking", "important", "can_wait"];
@@ -46,15 +46,13 @@ export function mount(el, params, ctx) {
   function visible() {
     const f = FILTERS.find((x) => x[0] === state.filter);
     const ids = state.note && state.note.ids;
-    return state.items.filter((c) => (!f || f[2](c)) && (!ids || ids.has(c.id)));
+    // only cards with a side on the note: the server counts the same way (api.facts)
+    return state.items.filter((c) => (!f || f[2](c)) && (!ids || (ids.has(c.id) && onNote(state.note, c).length)));
   }
 
-  // --- only the cards about one note (#/decisoes?nota=<path>&no=<claims>, dom.js noteDecisionsHref) ----
-  // The cards are the ones the note's drawer counted: its open items (note-view.js openItems), so "Decide · 3"
-  // shows those 3, the first one in focus (QA-2026-12-09-110). A chip says it and takes you back to all.
+  // --- only the cards about one note (decisoes-note.js): the first one in focus, a chip to see all again ----
   async function filterByNote(p) {
-    const claims = (p.no || "").split(",").filter(Boolean);
-    const want = { path: p.nota, claims, ids: null, focus: true };
+    const want = noteFilter(p.nota, (p.no || "").split(",").filter(Boolean));
     state.note = want;
     state.filter = "all";
     state.target = null;
@@ -62,7 +60,7 @@ export function mount(el, params, ctx) {
     try {
       const note = await api.file(p.nota);
       if (state.note !== want) return;
-      want.ids = new Set(openItems(note, claims).map((i) => i.id));
+      readNote(want, note);
     } catch (err) {
       if (state.note === want) state.note = null;
     }
@@ -106,7 +104,7 @@ export function mount(el, params, ctx) {
       if (folded) {
         box.appendChild(h("button", { type: "button", class: "fold", on: { click: () => { state.open.can_wait = true; draw(); } } },
           [icon("chevron-down"), h("span", { text: t("showGroup", cards.length) })]));
-      } else cards.forEach((c, k) => box.appendChild(buildCard(c, k, handlers)));
+      } else cards.forEach((c, k) => { const node = buildCard(c, k, handlers); if (state.note) markNote(state.note, node, c); box.appendChild(node); });
       list.appendChild(box);
     }
     markReading();
@@ -139,7 +137,9 @@ export function mount(el, params, ctx) {
     markReading();
     const node = cardNode(c.id);
     if (!node) return;
-    requestAnimationFrame(() => {
+    // once the list has narrowed (a transition: QA-2026-12-09-205) and the card's height is final
+    drawer.settled().then(() => {
+      if (!node.isConnected || state.reading !== c.id) return;
       const r = node.getBoundingClientRect(), l = list.getBoundingClientRect();
       const keep = 96; // this much of the card in view is enough to see which one it is
       const dy = r.top > l.bottom - keep ? r.top - (l.bottom - keep) : r.bottom < l.top + keep ? r.bottom - (l.top + keep) : 0;
@@ -222,13 +222,19 @@ export function mount(el, params, ctx) {
   }
 
   // where `lastro apply` puts a written answer: the file and line the server read from apply's rules
-  // (cards.edit_place); both sides when the card cannot tell which one changes
+  // (cards.edit_place); both sides when the card cannot tell which one changes. Each place is its own
+  // element, kept whole by the toast (QA-2026-12-09-201)
   function keptWhere(c) {
-    const at = (p) => `${baseName(p.path)}${p.line ? ":" + p.line : ""}`;
+    const at = (p) => h("span", { class: "toast-place", text: `${baseName(p.path)}${p.line ? ":" + p.line : ""}` });
     const places = (c.edit_at || []).filter((p) => p.path);
-    if (places.length === 1) return t(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
-    if (places.length > 1) return t("textKeptEither", at(places[0]), at(places[1]));
+    if (places.length === 1) return words(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
+    if (places.length > 1) return words("textKeptEither", at(places[0]), at(places[1]));
     return t("textKept");
+  }
+
+  // a sentence of i18n.js with elements where its arguments go
+  function words(key, ...parts) {
+    return t(key, ...parts.map((_, k) => `\u0000${k}\u0000`)).split(/\u0000(\d+)\u0000/).map((bit, k) => (k % 2 ? parts[+bit] : bit)).filter((bit) => bit !== "");
   }
 
   // "Later": the card stays in view, moves to the end of its group with the "Later" mark, and still
@@ -335,6 +341,8 @@ export function mount(el, params, ctx) {
       const done = await api.decide(p.body, { keepalive });
       ctx.counts(pendingOff(done.counts));
       ctx.version = (ctx.version || 0) + 1; // the map reads the vault again on its next visit
+      // and every open note counts what still waits on it (the drawers, the Reader's panel: QA-2026-12-09-202)
+      window.dispatchEvent(new CustomEvent("lastro-decided", { detail: { items: done.items || [done.item] } }));
     } catch (err) {
       restore(p);
       state.target = p.c.id;

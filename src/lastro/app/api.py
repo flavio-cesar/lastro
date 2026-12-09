@@ -66,6 +66,15 @@ def _records(paths: list[Path]) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _shows(card: tuple[set[str], set[tuple]] | None, claim: str, places: list[tuple]) -> bool:
+    """Whether a card (the claims of its sides, their places) shows `claim`: one of its sides is the claim, or is
+    written at one of the claim's places. A card not found (none waiting) is kept as it was."""
+    if card is None:
+        return True
+    claims, at = card
+    return claim in claims or any(p in at for p in places)
+
+
 class Api:
     def __init__(self, ctx: Context):
         self.ctx = ctx
@@ -170,17 +179,30 @@ class Api:
     def facts(self, path: str) -> dict[str, Any]:
         """What Lastro knows about a file: who reads it, and each claim on its lines with the items about it."""
         snap = self.knowledge.get()
+        cases = self._cases(snap)
         # each waiting item names the card it is shown on, so a note counts cases as the Decisions do
-        case_of = {i["name"]: case[0]["name"] for case in self._cases(snap) for i in case}
+        case_of = {i["name"]: case[0]["name"] for case in cases for i in case}
+        # what each card shows: the claims of its sides and where they are written
+        shown = {}
+        for case in cases:
+            found = cards.sides(snap, case[0])
+            shown[case[0]["name"]] = ({s["claim"] for s in found}, {(s["path"], s["line"]) for s in found if s.get("path")})
         lines = []
         for mention in sorted(snap.by_path.get(path, []), key=lambda m: (m["line_start"] or 0, m["claim"])):
-            props = snap.claims.get(mention["claim"], {})
-            items = snap.items_about(mention["claim"])
+            claim = mention["claim"]
+            props = snap.claims.get(claim, {})
+            # every place the claim is written: a card may show it at another of them (QA-2026-12-09-206)
+            places = sorted({(m["path"], m["line_start"]) for m in snap.mentions.get(claim) or [] if m.get("path")},
+                            key=lambda p: (p[0], p[1] or 0))
+            # an item counts on this claim only when its card shows the claim, or a side written where the claim is
+            # (a twin about another claim on the same line): the card is then seen to be about this note
+            items = [i for i in snap.items_about(claim) if _shows(shown.get(case_of.get(i["name"], i["name"])), claim, places)]
             lines.append({
-                "line": mention["line_start"], "line_end": mention["line_end"], "claim": mention["claim"],
+                "line": mention["line_start"], "line_end": mention["line_end"], "claim": claim,
                 "category": (props.get("label") or "").lower(), "status": props.get("status"),
                 "text": claim_text(props), "copy_state": mention.get("copy_state"), "weight": props.get("weight"),
-                "notebooks": sorted(snap.notebooks_of_claim.get(mention["claim"], ())),
+                "places": [f"{p}:{n}" if n else p for p, n in places],
+                "notebooks": sorted(snap.notebooks_of_claim.get(claim, ())),
                 "items": [{"id": i["name"], "card": case_of.get(i["name"], i["name"]), "priority": i.get("priority"),
                            "kind": i.get("kind")} for i in items],
             })

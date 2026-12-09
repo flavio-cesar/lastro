@@ -15,7 +15,7 @@
 .dec-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .dec-chips .dec-chip:not(:first-child) .ic { color: var(--lt-text-2); }
 /* the note the list is filtered by (QA-2026-12-09-110): its name, its count, and the x that shows all again */
-.dec-chip.chip-note .lbl { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dec-chip.chip-note .lbl { max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dec-chip.chip-note .chip-x { width: 14px; height: 14px; margin-right: -4px; opacity: 0.8; }
 .dec-chips .dec-chip[aria-pressed="true"] .ic { color: var(--lt-accent-text); }
 
@@ -25,10 +25,13 @@
    keepInPlace); it shrinks back as the list scrolls up */
 .dec-list::after { content: ""; display: block; height: var(--keep-room, 0px); }
 .grp { display: grid; gap: 14px; margin-bottom: 26px; }
+/* stuck, the title starts 1 px above the list's edge (clipped there): when the list's top falls between two
+   pixels, the row it shares with the head shows the title, never a sliver of the card scrolling under it
+   (QA-2026-12-09-208). The margin gives that pixel back, so nothing moves at rest. */
 .grp-title {
-  position: sticky; top: 0; z-index: 1;
+  position: sticky; top: -1px; z-index: 1;
   display: flex; align-items: center; gap: 8px;
-  margin: 0; padding: 12px 2px 8px;
+  margin: -1px 0 0; padding: 13px 2px 8px;
   font-size: var(--lt-fs-1); font-weight: 600; color: var(--lt-text-2);
   background: color-mix(in oklab, var(--lt-bg) 92%, transparent);
   backdrop-filter: blur(6px);
@@ -79,6 +82,11 @@
 .dec-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px; background: var(--lt-surface); }
 .dec-side + .dec-side { border-top: 1px solid var(--lt-line); }
 .dec-side.kept { background: var(--lt-accent-soft); }
+/* filtered by a note: the side that is on it carries the chip's colour on its edge, and its place reads
+   stronger (QA-2026-12-09-206) */
+.dec-side.on-note { box-shadow: inset 3px 0 0 var(--lt-accent); }
+.dec-side.on-note .loc { color: var(--lt-text-2); }
+.dec-side.on-note .loc .ic { color: var(--lt-accent); }
 .side-body { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .side-quote .md-p { margin: 0; }
 .side-quote { margin: 0; font: 400 var(--lt-fs-2)/var(--lt-lh-read) var(--lt-font-read); color: var(--lt-text); overflow-wrap: anywhere; }

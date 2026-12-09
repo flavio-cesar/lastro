@@ -46,6 +46,8 @@ const STRINGS = {
     textKeptBelow: (p) => `New text kept. It goes below ${p} when you apply.`,
     textKeptEither: (a, b) => `New text kept. It goes into ${a} or ${b} when you apply.`,
     onlyNote: "Only this note", seeAll: "See all", noteDone: "Nothing else waits on this note",
+    // qa3-telas
+    onNote: "On this note",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -89,6 +91,8 @@ const STRINGS = {
     textKeptBelow: (p) => `Texto novo guardado. Entra abaixo de ${p} quando você aplicar.`,
     textKeptEither: (a, b) => `Texto novo guardado. Entra em ${a} ou em ${b} quando você aplicar.`,
     onlyNote: "Só desta nota", seeAll: "Ver todas", noteDone: "Nada mais espera nesta nota",
+    // qa3-telas
+    onNote: "Nesta nota",
   },
 };
 
