@@ -28,7 +28,7 @@ const STRINGS = {
     memoryRoot: "agent memory", notebookRoot: "notebook", loading: "Loading", empty: "Empty",
     // map
     holds: "What holds", agents: "What each agent reads", conflicts: "Where notes disagree", more: "More",
-    everything: "Everything", heaviest: "Which law weighs most", behind: "What was left behind", pending: "What waits for me",
+    everything: "Everything", heaviest: "Which rule weighs most", behind: "What was left behind", pending: "What waits for me",
     openReader: "Open in the reader", close: "Close", weight: "weight", noSource: "This node has no file of its own",
     // errors
     offline: "The local server is not answering. Is `lastro app` still running?", errorTitle: "Something failed",
@@ -72,7 +72,7 @@ const STRINGS = {
     decide: "Decidir", seeOnMap: "Ver no mapa", files: "Notas", facts: "Fatos", leave: "Sair sem salvar?",
     memoryRoot: "memória de agente", notebookRoot: "caderno", loading: "Carregando", empty: "Vazio",
     holds: "O que vale", agents: "O que cada agente lê", conflicts: "Onde há conflito", more: "Mais",
-    everything: "Tudo", heaviest: "Qual lei pesa mais", behind: "O que ficou para trás", pending: "O que espera por mim",
+    everything: "Tudo", heaviest: "Qual regra pesa mais", behind: "O que ficou para trás", pending: "O que espera por mim",
     openReader: "Abrir no leitor", close: "Fechar", weight: "peso", noSource: "Este ponto não tem arquivo próprio",
     offline: "O servidor local não responde. O `lastro app` ainda está aberto?", errorTitle: "Algo falhou",
     noteDrawer: "A nota ao lado da decisão", openReaderFull: "Abrir no Leitor (tela cheia)", decideLater: "Decidir depois", answers: "Respostas", suggested: "Sugerida", option: "Opção", otherLabel: "Sua resposta: o texto que deve ficar no arquivo", otherPlaceholder: "Escreva a regra como ela deve ficar", recordThis: "Gravar esta resposta", filter: "Filtro",

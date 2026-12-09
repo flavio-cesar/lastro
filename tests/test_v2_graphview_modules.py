@@ -108,3 +108,14 @@ def test_labels_are_drawn_on_their_own_layer_above_the_notes() -> None:
 def test_the_export_writes_the_bundle(tmp_path: Path) -> None:
     write_graph(*demo_data.demo_notebook(), tmp_path / "page")
     assert (tmp_path / "page" / "assets" / "graph.js").read_text(encoding="utf-8") == bundle("page.js")
+
+
+def test_the_map_calls_a_rule_a_rule_as_the_drawer_and_the_reader_do() -> None:
+    """QA-2026-12-09-207: the same kind was "Lei" on the Map (canvas, list, key) and "Regra" in the drawer and the Reader."""
+    words = (ASSETS / "strings.js").read_text(encoding="utf-8")
+    for old in ('"Lei"', '"Leis"', "lei pesa", '"Law"', '"Laws"', "law weighs"):
+        assert old not in words, old
+    for new in ('rule: "Regra"', 'rule: "Regras"', 'law: "Regra"', "Qual regra pesa mais?", 'rule: "Rule"', 'rule: "Rules"', 'law: "Rule"', "Which rule weighs most?"):
+        assert new in words, new
+    app = (ASSETS.parents[1] / "app" / "assets" / "i18n.js").read_text(encoding="utf-8")
+    assert "Qual regra pesa mais" in app and "Which rule weighs most" in app and "lei pesa" not in app
