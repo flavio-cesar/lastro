@@ -271,3 +271,48 @@ def test_on_a_tablet_the_drawer_is_narrow_and_leaves_the_map_and_answers_usable(
             seen = json.loads(b.eval(TABLET))
             assert seen["open"] and 380 <= seen["width"] <= max(380, 0.45 * width), (width, seen)
             assert not seen["under"], (width, seen)
+
+
+# --- 204: no step of the trail runs over the next one's separator ------------------------------------------
+
+TRAIL = """JSON.stringify((() => {
+  const nav = document.getElementById('trail'); if (nav.hidden) return null;
+  const lis = [...nav.querySelectorAll('.crumbs > li')].filter((li) => li.getClientRects().length && getComputedStyle(li).display !== 'none');
+  return lis.map((li, k) => { const s = li.querySelector('.crumb > span'), sep = li.querySelector('.sep');
+    const sr = s.getBoundingClientRect(), lr = li.getBoundingClientRect(), cr = li.querySelector('.crumb').getBoundingClientRect();
+    const showsSep = !!sep && sep.getClientRects().length > 0 && getComputedStyle(sep).display !== 'none';
+    return { text: s.textContent, spanRight: sr.right, crumbRight: cr.right, liRight: lr.right, liLeft: lr.left,
+      sepLeft: showsSep ? sep.getBoundingClientRect().left : null, sw: s.scrollWidth, cw: s.clientWidth,
+      ellipsis: getComputedStyle(s).textOverflow === 'ellipsis' && getComputedStyle(s).whiteSpace === 'nowrap' }; });
+})())"""
+
+
+def trail_crossings(steps: list[dict]) -> list:
+    bad = []
+    for k, s in enumerate(steps):
+        if s["spanRight"] > s["liRight"] + 0.5 or s["crumbRight"] > s["liRight"] + 0.5:
+            bad.append(("runs out of its step", s))
+        if s["sw"] > s["cw"] + 1 and not s["ellipsis"]:
+            bad.append(("cut with no ellipsis", s))
+        nxt = steps[k + 1] if k + 1 < len(steps) else None
+        if nxt and nxt["sepLeft"] is not None and s["spanRight"] > nxt["sepLeft"] + 0.5:
+            bad.append(("over the next separator", s, nxt))
+    return bad
+
+
+@chrome
+def test_the_trail_never_crosses_a_separator(app):
+    """QA-2026-12-09-204: at 1100 on the Map, "studio" ran from x 695 to 730 in a step ending at 705, over the arrow of
+    the next step (713 to 728), and "Mapa" read "Ma…" past its own step. At 1100, 1180 and 1280, every step's words
+    stay inside it, cut with an ellipsis when short of room, and none reaches the next separator."""
+    node = "Rule/commit-author-82df14"
+    with Browser(size=(1440, 900)) as b:
+        for width in (1100, 1180, 1280):
+            b.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 700, "deviceScaleFactor": 1, "mobile": False})
+            b.open("about:blank", wait=0.1)
+            b.open(app.server.url("#/mapa?nb=studio&n=" + node.replace("/", "%2F")))
+            b.wait_for(f"{map_ready()} && !document.getElementById('trail').hidden && document.querySelectorAll('#trail .crumbs > li').length >= 3", 30)
+            time.sleep(1.2)  # the fonts and the trail's fit
+            steps = json.loads(b.eval(TRAIL))
+            assert steps and len(steps) >= 2, (width, steps)
+            assert not trail_crossings(steps), (width, trail_crossings(steps))

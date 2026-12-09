@@ -116,7 +116,23 @@ function fitTrail() {
   items.forEach((li) => li.classList.remove("fold"));
   for (const span of list.querySelectorAll(".crumb > span")) span.style.minWidth = Math.min(FLOOR, Math.ceil(span.scrollWidth)) + "px";
   const shown = () => items.filter((li) => !li.classList.contains("fold") && getComputedStyle(li).display !== "none");
-  for (let left = shown(); list.scrollWidth > list.clientWidth + 1 && left.length > 2; left = shown()) left[0].classList.add("fold");
+  floors(items);
+  for (let left = shown(); list.scrollWidth > list.clientWidth + 1 && left.length > 2; left = shown()) { left[0].classList.add("fold"); floors(items); }
+}
+
+// A step never narrower than its separator, its icon and its words at their floor: the step itself holds the
+// floor, so its words cannot spill out of it and over the next step's separator (QA-2026-12-09-204: at 1100
+// "studio" ran over the arrow after it). Again after a fold, which hides the separator of the new first step.
+function floors(items) {
+  for (const li of items) {
+    const crumb = li.querySelector(".crumb"), span = crumb && crumb.querySelector(":scope > span");
+    if (!span) continue;
+    const cs = getComputedStyle(crumb);
+    const kids = [...crumb.children].filter((k) => getComputedStyle(k).display !== "none");
+    let w = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (parseFloat(cs.columnGap) || 0) * Math.max(0, kids.length - 1);
+    for (const k of kids) w += k === span ? parseFloat(span.style.minWidth) || 0 : k.getBoundingClientRect().width;
+    li.style.minWidth = Math.ceil(w) + "px";
+  }
 }
 window.addEventListener("resize", () => fitTrail());
 if (document.fonts) document.fonts.ready.then(() => fitTrail());

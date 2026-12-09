@@ -119,6 +119,8 @@ a { color: inherit; }
 .crumb span { overflow: hidden; text-overflow: ellipsis; }
 .crumb .ic { width: 15px; height: 15px; }
 .crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+/* a step is never narrower than its icons and its words at their floor (main.js fitTrail sets its min-width): its
+   words stay inside it, off the next separator, and a trail short of room folds its first steps (QA-2026-12-09-204) */
 .crumbs > li { display: flex; align-items: center; min-width: 0; }
 button.crumb { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(--lt-text); }
