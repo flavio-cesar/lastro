@@ -15,13 +15,9 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--lt-focus); outline-offset: 2px; border-radius: var(--lt-radius-s); }
 [hidden] { display: none !important; }
 
-/* the moment the theme changes (main.js shiftColours): every colour crosses over, nothing moves
-   (QA-2026-12-09-309). Only while the class is on, so the transitions of the screens are theirs again after. */
-.theme-shift, .theme-shift *, .theme-shift *::before, .theme-shift *::after {
-  transition: background-color 200ms var(--lt-ease), color 200ms var(--lt-ease), border-color 200ms var(--lt-ease),
-    outline-color 200ms var(--lt-ease), fill 200ms var(--lt-ease), stroke 200ms var(--lt-ease),
-    box-shadow 200ms var(--lt-ease), text-decoration-color 200ms var(--lt-ease) !important;
-}
+/* the theme changes in one frame (main.js swapTheme, QA-2026-12-10 F-15): for the one style pass of the change
+   no element runs a transition of its own, so none keeps the old theme while the others have the new one */
+.theme-swap, .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition: none !important; }
 
 .ic { width: 18px; height: 18px; flex: none; display: inline-block; vertical-align: -3px; }
 .ic.big { width: 40px; height: 40px; }
@@ -297,3 +293,14 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .ro span { display: none; }
 }
+
+/* --- the grip on the edge of a side panel (screens/side-grip.js, QA-2026-12-10 F-14) ---------------------- */
+/* a thin line of the accent shows where it is under the pointer or the focus; nothing on a phone */
+.side-grip { position: absolute; top: 0; bottom: 0; z-index: 5; width: 10px; cursor: col-resize; touch-action: none; }
+.side-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 1px; background: var(--lt-accent); opacity: 0; transition: opacity var(--lt-dur) var(--lt-ease); }
+.side-grip:hover::after, .side-grip.on::after, .side-grip:focus-visible::after { opacity: 1; }
+.side-grip:focus-visible { outline: none; }
+/* while dragging: the resize cursor everywhere, no text selected, and what follows a width follows it at once */
+html.side-dragging, html.side-dragging * { cursor: col-resize !important; user-select: none !important; }
+html.side-dragging .rd, html.side-dragging .dec .dec-list > *, html.side-dragging .dec .dec-head { transition: none !important; }
+@media (max-width: 760px) { .side-grip { display: none !important; } }

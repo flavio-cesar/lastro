@@ -168,16 +168,16 @@ def test_204_the_map_trail_reads_where_room_is_short(r):
 
 @pytest.mark.slow
 def test_309_the_theme_changes_over_a_short_transition(r):
-    # QA-2026-12-09-309: the colour crosses over in a transition of 150 to 250 ms (seen between the two themes,
-    # then settled on the new one), and nothing moves on the page meanwhile. A headless frame can take long, so
-    # the transitions themselves are read as well as the colours painted.
+    # QA-2026-12-09-309, as QA-2026-12-10 F-15 changed it: no colour transition per element (each one crossed
+    # over on its own clock and the screen came apart); the bar has its new colour within the first frames,
+    # never a colour in between, and nothing moves on the page. The one cross-fade, of the whole screen, is
+    # tests/test_app_f3.py's.
     c = r["t309"]
     assert not same_colour(c["from"], c["to"]), c
-    colour = [x for x in c["transitions"] or [] if x["prop"] == "background-color"]
-    assert colour and all(150 <= x["ms"] <= 250 for x in colour), c["transitions"]
+    assert not [x for x in c["transitions"] or [] if x["prop"] == "background-color"], c["transitions"]
     middle = [s for s in c["samples"] if not same_colour(s[1], c["from"]) and not same_colour(s[1], c["to"])]
-    assert middle, c["samples"]
-    assert same_colour(c["samples"][-1][1], c["to"]), c["samples"]
+    assert not middle, c["samples"]
+    assert same_colour(c["samples"][1][1], c["to"]) and same_colour(c["samples"][-1][1], c["to"]), c["samples"]
     assert all(s[2] == c["boxFrom"] for s in c["samples"]) and c["moves"] == 0, c
 
 

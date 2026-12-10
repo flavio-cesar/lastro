@@ -9,6 +9,7 @@
     tree()                          every note of the workspace, by notebook and memory
     read_file(path)                 one note, its sha256, and what Lastro knows about each of its lines
     save_file(path, text, sha256)   write one note, only from the sha256 it was read at (files.py)
+    capture(notebook, text, near)   a new rule as a draft, by the protocol's own capture (QA-2026-12-10 F-16)
     graph() / node(notebook, id)    the notebooks with a map, and what the map knows about one node
 
 Errors are `ApiError`, which the server turns into RFC 9457 problem details.
@@ -208,6 +209,39 @@ class Api:
             })
         readers = [{"agent": agent, "mode": mode} for agent, mode in sorted(snap.loads.get(path, {}).items())]
         return {"readers": readers, "lines": lines}
+
+    # --- a new rule (QA-2026-12-10 F-16) --------------------------------------------------
+
+    def capture(self, notebook: Any, text: Any, near: Any = None) -> dict[str, Any]:
+        """A rule written in the app, kept as a draft by the protocol's own `capture` (status draft, never in
+        force until a person approves it). `near` is the node it was written beside: the draft takes that
+        claim's subject, so the two come back together as related."""
+        from lastro.protocol.capture import capture
+        from lastro.protocol.context import ProtocolError, Target
+
+        if self.ctx.read_only:
+            raise ApiError(403, "read only", "this app runs with --read-only: no rule is written")
+        vault = next((v for v in self.ctx.where.vaults if v.notebook == notebook), None) if isinstance(notebook, str) else None
+        if vault is None:
+            raise ApiError(404, "unknown notebook", "give one of the app's notebooks")
+        if not isinstance(text, str) or not text.strip():
+            raise ApiError(400, "no text", "write the rule")
+        if len(text) > MAX_STATEMENT_CHARS:
+            raise ApiError(400, "too long", f"a rule has at most {MAX_STATEMENT_CHARS} characters")
+        if near is not None and not isinstance(near, str):
+            raise ApiError(400, "bad note", "near is a node id or null")
+        subject = (self.knowledge.get().claims.get(near) or {}).get("subject") if near else None
+        ws = self.ctx.where.workspace
+        entry = next((e for e in ws.all_notebooks() if e.name == notebook), None) if ws else None
+        target = Target(notebook=notebook, vault=vault.path, profile=entry.profile if entry else None,
+                        workspace=ws.source if ws else None)
+        try:
+            result = capture(target, text, category="rule", agent="lastro-app", subject=subject)
+        except (ProtocolError, GuardError) as exc:
+            raise ApiError(400, "not written", str(exc)) from None
+        self.knowledge.drop()
+        self.graphs.stale()
+        return result
 
     # --- the map ------------------------------------------------------------------------
 

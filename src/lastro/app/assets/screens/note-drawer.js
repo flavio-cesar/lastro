@@ -19,6 +19,14 @@ import { isPending } from "../pending.js";
 import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { fileProblem, openItems, renderNote, sameSentence, showLine } from "./note-view.js";
+import { clampWidth, createGrip, readSide, saveSide } from "./side-grip.js";
+
+// Its width and its fold (QA-2026-12-10 F-14), kept per screen: a grip on its left edge, a fold to a strip at
+// the side; on a phone it stays the sheet it was. The width goes on the screen around it (--nd-w), which
+// Decisions reads to give up that room on its right (drawer.css).
+const WIDE = matchMedia("(min-width: 761px)");
+const STRIP = 44;
+const MIN_W = 320, MAX_W = 900;
 
 const EXIT_MS = 250;
 const TYPING = /^(INPUT|SELECT|TEXTAREA)$/;
@@ -104,6 +112,56 @@ export function createNoteDrawer(ctx, opts) {
   const el = h("aside", { class: "note-drawer", hidden: true, "aria-label": t("noteDrawer") }, [head, extra, bar, body]);
   el.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && st.mode === "read") { ev.stopPropagation(); close(); } });
 
+  // --- width and fold (F-14) ----------------------------------------------------------------------------
+  // the screen it lives on names what is kept: Decisions and the Map each remember their own
+  const sideName = () => "drawer-" + (el.closest(".dec") ? "decisoes" : "mapa");
+  let side = null;
+  const kept = () => side || (side = readSide(sideName()));
+  const limits = () => {
+    const host = el.parentElement, room = host ? host.getBoundingClientRect().width : innerWidth;
+    return [MIN_W, Math.min(MAX_W, room - (el.closest(".dec") ? 360 : 320))];
+  };
+  function applySide() {
+    const host = el.parentElement;
+    if (!host) return;
+    const s = kept();
+    const folded = WIDE.matches && !!s.folded;
+    el.toggleAttribute("data-folded", folded);
+    if (!WIDE.matches) host.style.removeProperty("--nd-w");
+    else if (folded) host.style.setProperty("--nd-w", STRIP + "px");
+    else if (s.w) host.style.setProperty("--nd-w", clampWidth(s.w, limits()) + "px");
+    else host.style.removeProperty("--nd-w");
+    grip.sync();
+  }
+  // the screen around it measures again (the Map its cover) once a frame while the width moves
+  let told = 0;
+  const tell = () => { if (!told) told = requestAnimationFrame(() => { told = 0; if (isOpen()) report(); }); };
+  const grip = createGrip({
+    name: "note", dir: -1, label: t("gripNote"),
+    width: () => (kept().w ? clampWidth(kept().w, limits()) : 0) || el.getBoundingClientRect().width,
+    limits,
+    set: (px, done) => {
+      kept().w = px;
+      if (el.parentElement) el.parentElement.style.setProperty("--nd-w", px + "px");
+      if (done) side = saveSide(sideName(), { w: px });
+      tell();
+    },
+    reset: () => { side = saveSide(sideName(), { w: null }); applySide(); tell(); },
+  });
+  function fold(on) {
+    side = saveSide(sideName(), { folded: on });
+    const at = document.activeElement;
+    // the list beside it takes the room back or gives it up: the card being read stays where it is
+    st.settle = keepInPlace(anchor(), () => { applySide(); report(); });
+    if (on && at && el.contains(at)) strip.focus({ preventScroll: true });
+    else if (!on) { const b = head.querySelector(".nd-fold"); if (b) b.focus({ preventScroll: true }); }
+  }
+  const strip = h("button", { type: "button", class: "nd-strip nd-unfold", "aria-label": t("unfoldNote"), "data-tip": t("unfoldNote"),
+    on: { click: () => fold(false) } }, [icon("sidebar"), icon("file")]);
+  el.append(grip.el, strip);
+  const onWide = () => { if (!el.hidden) applySide(); };
+  WIDE.addEventListener("change", onWide);
+
   // Escape with the focus anywhere: not while typing in a field, not while a menu or a panel that
   // listens for it is open, not while this drawer's screen is behind another tab
   function onPageKey(ev) {
@@ -140,7 +198,9 @@ export function createNoteDrawer(ctx, opts) {
     // the Map's own "Decide" buttons give way to the one counted from the note (drawDecide)
     if (target.head) extra.append(...[].concat(target.head).filter(Boolean));
     drawHead();
-    st.settle = keepInPlace(wasHidden ? anchor() : null, () => { el.hidden = false; report(); });
+    // another note asked for: shown whole, even if the drawer was folded (F-14); the same note keeps the fold
+    if (!same && kept().folded) side = saveSide(sideName(), { folded: false });
+    st.settle = keepInPlace(wasHidden ? anchor() : null, () => { applySide(); el.hidden = false; report(); });
     if (wasHidden) { el.classList.remove("nd-in"); void el.offsetWidth; el.classList.add("nd-in"); }
     // the same note again (the Map reads its vault again after a decision): shown at once, its facts read
     // again behind it, so "Decide · N" counts what still waits
@@ -190,6 +250,7 @@ export function createNoteDrawer(ctx, opts) {
       tg.node ? h("a", { class: "ib", href: mapHref(tg.node, tg.notebook), "data-tip": t("seeOnMap"), "aria-label": t("seeOnMap") }, [icon("target")]) : null,
       note && note.writable ? h("button", { type: "button", class: "ib", "aria-pressed": st.mode !== "read" ? "true" : "false", "data-tip": t("edit"), "aria-label": t("edit"),
         on: { click: () => setMode(st.mode === "read" ? "edit" : "read") } }, [icon("pencil")]) : null,
+      h("button", { type: "button", class: "ib nd-fold", "data-tip": t("foldNote"), "aria-label": t("foldNote"), on: { click: () => fold(true) } }, [icon("sidebar")]),
       h("button", { type: "button", class: "ib", "data-tip": t("close"), "aria-label": t("close"), on: { click: close } }, [icon("x")]),
     ]);
     head.append(h("p", { class: "nd-file" }, [icon(note && note.kind === "memory" ? "brain" : "file"),
