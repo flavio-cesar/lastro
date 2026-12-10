@@ -18,8 +18,6 @@ a { color: inherit; }
 /* the theme changes in one frame (main.js swapTheme, QA-2026-12-10 F-15): for the one style pass of the change
    no element runs a transition of its own, so none keeps the old theme while the others have the new one */
 .theme-swap, .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition: none !important; }
-/* the one cross-fade, of the whole screen (a view transition where the browser has it): short, nothing moves */
-.theme-fade::view-transition-old(root), .theme-fade::view-transition-new(root) { animation-duration: 160ms; animation-timing-function: var(--lt-ease); }
 
 .ic { width: 18px; height: 18px; flex: none; display: inline-block; vertical-align: -3px; }
 .ic.big { width: 40px; height: 40px; }

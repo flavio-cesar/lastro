@@ -58,19 +58,14 @@ def test_f15_the_theme_changes_in_one_frame():
     for screen in ("decisoes", "decisoesBack", "leitor", "mapa"):
         c = r[screen]
         assert c["changed"] > 20, (screen, c)
-        # every element reaches the new theme in the same frame, the first one painted after the click (or the
-        # next, when the browser takes the picture of the old screen for the one cross-fade first), and no
-        # colour transition runs on any element
-        assert len(c["settleFrames"]) == 1 and c["settleFrames"][0] <= 1, (screen, c)
-        assert c["oldAfterFirst"] == 0 or c["views"], (screen, c)
+        # every element has the new theme in the first frame painted after the click, and no colour transition
+        # runs on any element
+        assert c["firstAll"] and c["settleFrames"] == [0] and c["oldAfterFirst"] == 0, (screen, c)
         assert c["colourRuns"] == 0, (screen, c)
-        assert c["last"] <= 120, (screen, c)
+        assert c["last"] <= 100, (screen, c)
     canvas = r["mapa"]["canvas"]
     assert canvas and canvas["before"] != canvas["after"], canvas
-    # the map's canvas, redrawn in the same frame as the rest of the screen; under the cross-fade the graph draws
-    # on its next frame (graphview theme.js setTheme kicks a frame), still under the old screen's picture
-    late = 1 if r["mapa"]["views"] else 0
-    assert canvas["settleFrame"] <= r["mapa"]["settleFrames"][0] + late, (canvas, r["mapa"]["settleFrames"])
+    assert canvas["settleFrame"] == 0, canvas  # the map's canvas, redrawn in that same first frame
 
 
 # --- F-16 -------------------------------------------------------------------------------------------------
@@ -149,7 +144,7 @@ def test_f16_post_capture(read_only):
         status, body = _post(server, "/api/capture", {"notebook": "studio", "text": ""})
         assert status == (403 if read_only else 400), body
         # no token: refused like every call
-        req = urllib.request.Request(f"http://127.0.0.1:{server.port}/api/capture", data=b"{}", method="POST",
+        req = urllib.request.Request(f"http://127.0.0.1:{server.port}/api/capture", data=b"", method="POST",
                                      headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{server.port}"})
         with pytest.raises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(req, timeout=30)
@@ -203,3 +198,5 @@ def test_f14_sides_resize_fold_and_remember():
 def test_f14_phones_keep_what_they_had():
     r = run_check("phone", "390x844")
     assert r["grips"] == 0 and r["folds"] == 0, r
+    assert r["treeButton"], r  # the files button still slides the tree in
+    assert r["sheet"]["left"] == 0 and r["sheet"]["w"] == 390, r  # the note is still the sheet from below
