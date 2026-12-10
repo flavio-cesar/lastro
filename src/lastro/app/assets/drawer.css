@@ -64,6 +64,20 @@
 .nd-body li.has-fact > .fact-bar { left: calc(-1.4em - 19px); }
 .nd-none { padding: 8px 0; }
 
+/* its width and its fold (QA-2026-12-10 F-14): a grip on the left edge, a fold to a strip that brings it back */
+.note-drawer > .side-grip { left: -5px; }
+.nd-strip { display: none; }
+.note-drawer[data-folded] > :not(.nd-strip):not(.side-grip) { display: none; }
+.note-drawer[data-folded] > .side-grip { display: none; }
+.note-drawer[data-folded] > .nd-strip {
+  grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; padding: 14px 0; border: 0; background: transparent; color: var(--lt-text-2); cursor: pointer;
+}
+.nd-strip:hover { background: var(--lt-surface-2); color: var(--lt-text); }
+.nd-strip .ic:first-child { transform: scaleX(-1); }
+.nd-strip .ic:last-child { color: var(--lt-muted); }
+.nd-fold .ic { transform: scaleX(-1); }
+
 /* the head the Map puts on a node: what it is, its sentence, who reads it, its decisions */
 .dr-kind { margin: 0; display: flex; align-items: center; gap: 7px; font-size: var(--lt-fs-1); color: var(--lt-muted); }
 .dr-title { margin: 6px 0 10px; font: 400 var(--lt-fs-3)/1.4 var(--lt-font-read); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
@@ -107,3 +121,4 @@
   .nd-head { padding: 5px 6px 5px 16px; gap: 8px; }
   .nd-tools .ib { width: 44px; height: 44px; }
 }
+@media (max-width: 760px) { .nd-tools .nd-fold { display: none; } }

@@ -9,6 +9,15 @@ import { problem } from "./decisoes-card.js";
 import { changed, diffView, editorArea, saveNote } from "./note-edit.js";
 import { createTree } from "./leitor-tree.js";
 import { fileProblem, groupFacts, openItems, renderNote, showLine } from "./note-view.js";
+import { clampWidth, createGrip, readSide, saveSide } from "./side-grip.js";
+
+// The side columns (QA-2026-12-10 F-14): their first widths (screens.css), their limits, and the least the
+// note keeps between them
+const SIDES = {
+  tree: { first: () => (matchMedia("(max-width: 1099px)").matches ? 260 : 280), min: 200, max: 480, dir: 1, prop: "--rd-tree-w" },
+  facts: { first: () => 330, min: 260, max: 520, dir: -1, prop: "--rd-facts-w" },
+};
+const NOTE_MIN = 420;
 
 export function mount(el, params, ctx) {
   const st = { roots: [], note: null, mode: "read", draft: "", path: null, line: null, body: null, token: 0 };
@@ -96,7 +105,10 @@ export function mount(el, params, ctx) {
   // --- the bar ----------------------------------------------------------------------------
   function drawBar() {
     clear(bar);
-    bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small", on: { click: () => panel("tree") } }));
+    // the tree's and the facts' buttons: on a phone (and the facts below 1100) they slide the panel in, as before;
+    // where the panel is a column they fold it and open it again (QA-2026-12-10 F-14)
+    bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small rd-fold-tree", "aria-expanded": shown("tree") ? "true" : "false",
+      on: { click: () => (narrow.tree.matches ? panel("tree") : fold("tree")) } }));
     const note = st.note;
     bar.appendChild(h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
       h("span", { class: "rd-line", text: st.line ? String(st.line) : "", hidden: !st.line, "aria-label": st.line ? `${t("line")} ${st.line}` : null }),
@@ -118,7 +130,8 @@ export function mount(el, params, ctx) {
         bar.appendChild(h("button", { type: "button", class: "opt primary", on: { click: write } }, [icon("check"), h("span", { class: "lbl", text: t("write") })]));
       }
     }
-    bar.appendChild(iconButton(t("knows"), "info", { class: "ib rd-only-mid", on: { click: () => panel("facts") } }));
+    bar.appendChild(iconButton(t("knows"), "info", { class: "ib rd-only-mid rd-fold-facts", "aria-expanded": shown("facts") ? "true" : "false",
+      on: { click: () => (narrow.facts.matches ? panel("facts") : fold("facts")) } }));
   }
 
   function setMode(mode) {
@@ -251,14 +264,67 @@ export function mount(el, params, ctx) {
   // A side panel that is closed is out of the screen: out of the Tab order and of a screen reader too
   // (QA-2026-12-09-308). The facts slide in below 1100 px, the tree below 761; wider, both are columns.
   const narrow = { facts: matchMedia("(max-width: 1099px)"), tree: matchMedia("(max-width: 760px)") };
+  // A column folded with its button is out of reach the same way.
   function shut() {
     const open = section.getAttribute("data-panel");
-    facts.inert = narrow.facts.matches && open !== "facts";
-    treeSlot.inert = narrow.tree.matches && open !== "tree";
+    facts.inert = narrow.facts.matches ? open !== "facts" : !!sides.facts.folded;
+    treeSlot.inert = narrow.tree.matches ? open !== "tree" : !!sides.tree.folded;
+    for (const name of ["tree", "facts"]) {
+      const b = bar.querySelector(".rd-fold-" + name);
+      if (b) b.setAttribute("aria-expanded", shown(name) ? "true" : "false");
+    }
   }
-  narrow.facts.addEventListener("change", shut);
-  narrow.tree.addEventListener("change", shut);
-  shut();
+
+  // --- the side columns: a grip on the inner edge of each, a fold in the bar, kept per column (F-14) ----------
+  function shown(name) {
+    const panelName = section.getAttribute("data-panel");
+    return narrow[name].matches ? panelName === name : !sides[name].folded;
+  }
+  function limits(name) {
+    const s = SIDES[name], other = name === "tree" ? "facts" : "tree";
+    const otherW = narrow[other].matches || sides[other].folded ? 0 : (name === "tree" ? facts : treeSlot).getBoundingClientRect().width;
+    return [s.min, Math.min(s.max, section.getBoundingClientRect().width - otherW - NOTE_MIN)];
+  }
+  function applySides() {
+    for (const name of ["tree", "facts"]) {
+      const s = SIDES[name], side = sides[name], column = !narrow[name].matches;
+      const folded = column && !!side.folded;
+      section.toggleAttribute("data-fold-" + name, folded);
+      if (folded) section.style.setProperty(s.prop, "0px");
+      else if (column && side.w) section.style.setProperty(s.prop, clampWidth(side.w, limits(name)) + "px");
+      else section.style.removeProperty(s.prop);
+      grips[name].sync();
+    }
+    shut();
+  }
+  function fold(name) {
+    sides[name] = saveSide("leitor-" + name, { folded: !sides[name].folded });
+    const panelEl = name === "tree" ? treeSlot : facts;
+    const at = document.activeElement;
+    applySides();
+    if (sides[name].folded && at && panelEl.contains(at)) page.focus({ preventScroll: true });
+  }
+  const sides = { tree: readSide("leitor-tree"), facts: readSide("leitor-facts") };
+  const grips = {};
+  for (const name of ["tree", "facts"]) {
+    const s = SIDES[name], panelEl = name === "tree" ? treeSlot : facts;
+    grips[name] = createGrip({
+      name, dir: s.dir, label: t(name === "tree" ? "gripTree" : "gripFacts"),
+      width: () => (sides[name].w ? clampWidth(sides[name].w, limits(name)) : 0) || panelEl.getBoundingClientRect().width || s.first(), // the width asked for, not one caught mid-transition
+      limits: () => limits(name),
+      set: (px, done) => {
+        sides[name].w = px;
+        section.style.setProperty(s.prop, px + "px");
+        if (done) sides[name] = saveSide("leitor-" + name, { w: px });
+      },
+      reset: () => { sides[name] = saveSide("leitor-" + name, { w: null }); applySides(); },
+    });
+    section.appendChild(grips[name].el);
+  }
+  narrow.facts.addEventListener("change", applySides);
+  narrow.tree.addEventListener("change", applySides);
+  window.addEventListener("resize", applySides);
+  applySides();
 
   start();
   return {
@@ -267,7 +333,7 @@ export function mount(el, params, ctx) {
     show(p, changedQuery) { if (changedQuery && p.f) route(p); else if (st.path) trail(st.path, st.line); },
     unmount() {
       document.removeEventListener("keydown", onKey); window.removeEventListener("lastro-decided", onDecided); window.removeEventListener("lastro:pending", onPending);
-      narrow.facts.removeEventListener("change", shut); narrow.tree.removeEventListener("change", shut);
+      narrow.facts.removeEventListener("change", applySides); narrow.tree.removeEventListener("change", applySides); window.removeEventListener("resize", applySides);
     },
   };
 }

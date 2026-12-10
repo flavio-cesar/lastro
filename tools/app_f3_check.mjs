@@ -232,6 +232,23 @@ async function main() {
     out.mapCovers = await ev(`window.__covers.length`);
   }
 
+  // a phone: no grip and no fold anywhere, the panels and the sheet as they were
+  if (mode === "phone") {
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+    const visible = (sel) => `[...document.querySelectorAll('${sel}')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none' && !e.closest('[data-hidden]')).length`;
+    out.loaded = await go("#/leitor?f=studio/constitution.md&l=17", `!!document.querySelector('.rd-read .md')`);
+    let grips = await ev(visible(".side-grip"));
+    out.treeButton = await ev(`(() => { const b = document.querySelector('.rd-bar .rd-fold-tree'); return !!b && b.getClientRects().length > 0; })()`);
+    await go("#/decisoes", `document.querySelectorAll('.card .loc').length > 0`);
+    await ev(`document.querySelector('.card .loc').click()`);
+    await until(`(() => { const d = document.querySelector('.dec .note-drawer'); return !!d && !d.hidden; })()`);
+    await sleep(700);
+    grips += await ev(visible(".side-grip"));
+    out.grips = grips;
+    out.folds = await ev(visible(".nd-fold"));
+    out.sheet = await ev(`(() => { const r = document.querySelector('.dec .note-drawer').getBoundingClientRect(); return { w: Math.round(r.width), left: Math.round(r.left) }; })()`);
+  }
+
   if (mode === "rule") {
     out.loaded = await go("#/mapa", `(() => { const s = document.querySelector('.mp'); return !!(s && s.parentElement.lastroGraph && s.parentElement.lastroGraph()); })()`);
     out.versionBefore = await ev(`window.lastroCtx ? window.lastroCtx.version || 0 : null`);

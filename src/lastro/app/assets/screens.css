@@ -1,8 +1,8 @@
 /* The Reader (.rd, .md) and the Map (.mp). Decisions: decisions.css; the note drawer: drawer.css. Tokens only. */
 
 /* === Reader ============================================================================= */
-.rd { position: relative; height: 100%; display: grid; grid-template-columns: 280px minmax(0, 1fr) 330px; overflow: hidden; }
-.rd-tree { min-height: 0; border-right: 1px solid var(--lt-line); background: var(--lt-bg); }
+.rd { --rd-tree-w: 280px; --rd-facts-w: 330px; position: relative; height: 100%; display: grid; grid-template-columns: var(--rd-tree-w) minmax(0, 1fr) var(--rd-facts-w); overflow: hidden; transition: grid-template-columns 260ms var(--lt-ease); }
+.rd-tree { min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--lt-line); background: var(--lt-bg); }
 .tree-box { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .rd-tree-search { display: flex; align-items: center; gap: 8px; margin: 12px; padding: 0 10px; height: 38px; border-radius: var(--lt-radius-m); border: 1px solid var(--lt-line); background: var(--lt-surface); color: var(--lt-muted); }
 .rd-tree-search:focus-within { border-color: var(--lt-focus); box-shadow: 0 0 0 3px color-mix(in oklab, var(--lt-focus) 20%, transparent); }
@@ -102,6 +102,14 @@
 .start-root { font-size: var(--lt-fs-1); color: var(--lt-muted); }
 .rd-shade { display: none; }
 .rd-only-small, .rd-only-mid { display: none !important; }
+/* the side columns (QA-2026-12-10 F-14): a grip on the inner edge of each (screens/side-grip.js), a fold in
+   the bar (the same buttons that slide the panels in on smaller screens); folded, a column takes no room */
+.rd-bar .rd-fold-tree, .rd-bar .rd-fold-facts { display: inline-grid !important; }
+.rd > .side-grip[data-side="tree"] { left: calc(var(--rd-tree-w) - 5px); }
+.rd > .side-grip[data-side="facts"] { right: calc(var(--rd-facts-w) - 5px); }
+.rd[data-fold-tree] > .rd-tree, .rd[data-fold-facts] > .rd-facts { visibility: hidden; padding: 0; border: 0; }
+.rd[data-fold-tree] > .side-grip[data-side="tree"], .rd[data-fold-facts] > .side-grip[data-side="facts"] { display: none; }
+@media (max-width: 1099px) { .rd > .side-grip[data-side="facts"] { display: none; } }
 
 /* --- rendered notes ---------------------------------------------------------------------- */
 .md { max-width: var(--lt-measure); font: 400 var(--lt-fs-3)/var(--lt-lh-read) var(--lt-font-read); color: var(--lt-text); overflow-wrap: anywhere; }
@@ -188,7 +196,7 @@ li.has-fact > .fact-bar { left: calc(-1.4em - 21px); }
 
 /* === sizes ================================================================================ */
 @media (max-width: 1099px) {
-  .rd { grid-template-columns: 260px minmax(0, 1fr); }
+  .rd { --rd-tree-w: 260px; grid-template-columns: var(--rd-tree-w) minmax(0, 1fr); }
   .rd-only-mid { display: inline-grid !important; }
   .rd-facts { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 88vw); z-index: 4; box-shadow: var(--lt-shadow-2); transform: translateX(105%); transition: transform 320ms var(--lt-ease); }
   .rd[data-panel="facts"] .rd-facts { transform: none; }
