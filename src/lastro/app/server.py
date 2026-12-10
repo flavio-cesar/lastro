@@ -13,6 +13,7 @@ Routes:
     GET  /api/node?nb=<notebook>&id=<node id>
     POST /api/decide   {"item", "effect", "text"?, "reason"?}
     POST /api/file     {"path", "text", "sha256"}
+    POST /api/capture  {"notebook", "text", "near"?}   a new rule, written as a draft (refused with --read-only)
     GET  /graph/...                the graph's ES modules and graph.css (src/lastro/graphview/assets, no data)
 
 The guard, on every request: the Host must be this server (127.0.0.1 or
@@ -185,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, api.decide(body.get("item"), body.get("effect"), body.get("text"), body.get("reason")))
             if route == "/api/file":
                 return self._json(200, api.save_file(body.get("path"), body.get("text"), body.get("sha256")))
+            if route == "/api/capture":
+                return self._json(200, api.capture(body.get("notebook"), body.get("text"), body.get("near")))
         except ApiError as exc:
             return self._problem(exc.status, exc.title, exc.detail)
         except Exception as exc:  # noqa: BLE001 - answered as a 500 with its cause, and logged

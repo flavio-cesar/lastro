@@ -194,6 +194,7 @@ async function boot() {
     },
   };
   ctx.counts(state.counts);
+  window.lastroCtx = ctx; // for tests and tools (tools/app_f3_check.mjs opens the new-rule editor with it)
 
   const loaders = {
     decisoes: () => import("./screens/decisoes.js"),

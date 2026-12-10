@@ -50,6 +50,12 @@ const STRINGS = {
     onNote: "On this note",
     // qa5-telas
     sameRule: "Same rule in another file",
+    // F3 (QA-2026-12-10): side panels, new rule
+    gripTree: "Width of the files", gripFacts: "Width of the panel", gripNote: "Width of the note",
+    foldTree: "Files", foldFacts: "What Lastro knows", foldNote: "Fold the note", unfoldNote: "Show the note",
+    newRule: "New rule", ruleNotebook: "Notebook", ruleLabel: "The rule", rulePlaceholder: "What to do, in one sentence",
+    ruleSave: "Save as draft", ruleSaved: (nb) => `Draft saved in ${nb}. It holds only once you approve it.`,
+    ruleExists: "This rule is already in the notebook. Nothing was written.",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -97,6 +103,12 @@ const STRINGS = {
     onNote: "Nesta nota",
     // qa5-telas
     sameRule: "Mesma regra em outro arquivo",
+    // F3 (QA-2026-12-10): laterais, nova regra
+    gripTree: "Largura dos arquivos", gripFacts: "Largura do painel", gripNote: "Largura da nota",
+    foldTree: "Arquivos", foldFacts: "O que o Lastro sabe", foldNote: "Recolher a nota", unfoldNote: "Mostrar a nota",
+    newRule: "Nova regra", ruleNotebook: "Caderno", ruleLabel: "A regra", rulePlaceholder: "O que fazer, em uma frase",
+    ruleSave: "Guardar rascunho", ruleSaved: (nb) => `Rascunho guardado em ${nb}. Só vale depois que você aprovar.`,
+    ruleExists: "Essa regra já está no caderno. Nada foi gravado.",
   },
 };
 

@@ -12,7 +12,7 @@
 // Prints one JSON line. The Chrome gets a throwaway profile and is closed here.
 
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -61,6 +61,8 @@ async function main() {
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
   };
   const out = { errors };
+  // F3_SHOTS=<folder>: screenshots at the moments that matter, to look at
+  const shot = async (name) => { if (!process.env.F3_SHOTS) return; const s = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(process.env.F3_SHOTS, `${width}-${name}.png`), Buffer.from(s.result.data, "base64")); };
 
   await send("Page.enable"); await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
@@ -154,6 +156,7 @@ async function main() {
       await sleep(400);
     }
     out.treeDragged = await ev(colW(".rd-tree"));
+    await shot("tree-dragged");
     // far past the limit: held at the maximum
     if (grip) {
       await mouse("mousePressed", grip.x + 120, grip.y);
@@ -172,6 +175,7 @@ async function main() {
     await ev(`document.querySelector('.rd-bar .rd-fold-facts').click()`);
     await sleep(500);
     out.factsFolded = await ev(`({ w: ${colW(".rd-facts")}, inert: document.querySelector('.rd-facts').inert, expanded: document.querySelector('.rd-bar .rd-fold-facts').getAttribute('aria-expanded'), doc: ${colW(".rd-doc")} })`);
+    await shot("facts-folded");
     out.stored = await ev(`Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('lastro-side')).map((k) => [k, localStorage.getItem(k)]))`);
     // reload: the same widths and the facts still folded
     await go("#/leitor?f=studio/constitution.md&l=17", `!!document.querySelector('.rd-read .md')`);
@@ -196,9 +200,11 @@ async function main() {
       await sleep(500);
     }
     out.drawerDragged = await ev(`({ w: ${colW(".dec .note-drawer")}, listRight: Math.round(document.querySelector('.dec .dec-list > *').getBoundingClientRect().right), drawerLeft: Math.round(document.querySelector('.dec .note-drawer').getBoundingClientRect().left) })`);
+    await shot("drawer-dragged");
     await ev(`document.querySelector('.dec .note-drawer .nd-fold').click()`);
     await sleep(500);
     out.drawerFolded = await ev(`({ w: ${colW(".dec .note-drawer")}, open: !document.querySelector('.dec .note-drawer').hidden })`);
+    await shot("drawer-folded");
     await ev(`document.querySelector('.dec .note-drawer .nd-unfold').click()`);
     await sleep(500);
     out.drawerUnfolded = await ev(colW(".dec .note-drawer"));
@@ -228,21 +234,22 @@ async function main() {
 
   if (mode === "rule") {
     out.loaded = await go("#/mapa", `(() => { const s = document.querySelector('.mp'); return !!(s && s.parentElement.lastroGraph && s.parentElement.lastroGraph()); })()`);
-    out.versionBefore = await ev(`window.__lastroCtx ? window.__lastroCtx.version || 0 : null`);
-    await ev(`import('/assets/screens/rule-new.js').then((m) => { window.__rule = m; window.__res = m.openNewRule(window.__lastroCtx, { notebook: 'studio', near: 'Decision/harvest-board-deploy-1a35bb' }); return true; })`);
+    out.versionBefore = await ev(`window.lastroCtx ? window.lastroCtx.version || 0 : null`);
+    await ev(`import('/assets/screens/rule-new.js').then((m) => { window.__rule = m; window.__res = m.openNewRule(window.lastroCtx, { notebook: 'studio', near: 'Decision/harvest-board-deploy-1a35bb' }); return true; })`);
     await until(`!!document.querySelector('dialog.rn[open]')`);
     await sleep(600);
     out.editor = await ev(`(() => { const d = document.querySelector('dialog.rn'); return { nb: d.querySelector('.rn-nb').value, near: (d.querySelector('.rn-near') || {}).textContent || '', save: d.querySelector('.rn-save').disabled }; })()`);
     // long text: refused at the edge (the button stays off and the counter says it)
     await ev(`(() => { const a = document.querySelector('dialog.rn textarea'); a.value = 'x'.repeat(420); a.dispatchEvent(new Event('input')); })()`);
     out.long = await ev(`({ save: document.querySelector('dialog.rn .rn-save').disabled, over: document.querySelector('dialog.rn .rn-count').classList.contains('over') })`);
+    await shot("rule-long");
     await ev(`(() => { const a = document.querySelector('dialog.rn textarea'); a.value = 'Run the smoke tests before every deploy of the harvest board.'; a.dispatchEvent(new Event('input')); })()`);
     await ev(`document.querySelector('dialog.rn .rn-save').click()`);
     out.result = await ev(`window.__res`);
     await sleep(300);
     out.closed = await ev(`!document.querySelector('dialog.rn[open]')`);
     out.toast = await ev(`document.getElementById('toast').hidden ? null : document.getElementById('toast').textContent`);
-    out.versionAfter = await ev(`window.__lastroCtx.version || 0`);
+    out.versionAfter = await ev(`window.lastroCtx.version || 0`);
   }
 
   console.log(JSON.stringify(out));
