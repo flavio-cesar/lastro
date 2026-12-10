@@ -29,19 +29,31 @@ function startTheme() {
   $("theme").addEventListener("click", () => {
     const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     try { localStorage.setItem("lastro-theme", next); } catch (e) { /* ignore */ }
-    shiftColours();
-    applyTheme(next);
+    swapTheme(next);
   });
 }
 
-// The colours cross over in a short transition when the theme changes (QA-2026-12-09-309): only colours, so
-// nothing moves, and only for the moment of the change (app.css .theme-shift), so nothing else pays for it.
-const SHIFT_MS = 200;
-let shiftTimer = 0;
-function shiftColours() {
-  clearTimeout(shiftTimer);
-  root.classList.add("theme-shift");
-  shiftTimer = setTimeout(() => root.classList.remove("theme-shift"), SHIFT_MS + 80);
+// The whole screen changes theme in one frame (QA-2026-12-10 F-15). A colour transition on every element
+// (QA-2026-12-09-309) let each one cross over on its own clock: an inherited colour restarts the transition of
+// every child on every frame, so the deepest parts settled last (the Reader took 960 ms) while the Map's canvas
+// had already changed. Now no element runs a colour transition through the change (app.css .theme-swap, on
+// for one style pass only), and the one cross-fade, where the browser has it, is of the whole screen at once
+// (a view transition: two pictures, nothing per element).
+// The class stays on through the first frame painted with the new theme: a part whose style is worked out only
+// then (the Map's filter chips) changes with no transition too.
+let swapTicket = 0;
+function swapTheme(next) {
+  const change = () => {
+    const mine = ++swapTicket;
+    root.classList.add("theme-swap");
+    applyTheme(next);
+    void document.body.offsetHeight; // the new colours computed now, with every transition off
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === swapTicket) root.classList.remove("theme-swap"); }));
+  };
+  if (!document.startViewTransition) { change(); return; }
+  root.classList.add("theme-fade");
+  const run = document.startViewTransition(change);
+  run.finished.finally(() => root.classList.remove("theme-fade"));
 }
 
 // --- the toast: one message at a time, with an optional action and a countdown -----------
