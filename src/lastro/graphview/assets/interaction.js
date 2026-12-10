@@ -30,10 +30,18 @@ export function installInteraction(v) {
 
   // --- pointer -------------------------------------------------------------------
   function point(ev) { var r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  // The mouse's buttons (QA-2026-12-10 F-01): the left one drags and opens; the wheel drags only (and zooms),
+  // with no autoscroll of the browser; the right one neither drags nor opens: it asks for the host's menu
+  // (contextmenu, below), never the browser's.
+  var WHEEL = 1, RIGHT = 2;
+  v.listen(canvas, "mousedown", function (ev) { if (ev.button === WHEEL) ev.preventDefault(); });
+  v.listen(canvas, "auxclick", function (ev) { if (ev.button === WHEEL) ev.preventDefault(); });
   v.listen(canvas, "pointerdown", function (ev) {
+    if (ev.button === RIGHT || (ev.button !== 0 && ev.button !== WHEEL)) return;
+    if (ev.button === WHEEL) ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
     pointers.set(ev.pointerId, point(ev));
-    if (pointers.size === 1) { var p = point(ev); drag = { x: p.x, y: p.y, cx: v.cam.x, cy: v.cam.y, moved: 0 }; }
+    if (pointers.size === 1) { var p = point(ev); drag = { x: p.x, y: p.y, cx: v.cam.x, cy: v.cam.y, moved: 0, onlyDrag: ev.button === WHEEL }; }
     else if (pointers.size === 2) {
       var pts = Array.from(pointers.values()), cam = v.cam;
       var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
@@ -82,12 +90,13 @@ export function installInteraction(v) {
   });
   function endPointer(ev) {
     var wasDrag = drag, p = point(ev);
+    if (!pointers.has(ev.pointerId)) return; // a button the map does not take (the right one)
     pointers.delete(ev.pointerId);
     if (pointers.size < 2) pinch = null;
     if (pointers.size !== 0) return;
     canvas.classList.remove("dragging");
     drag = null;
-    if (!(wasDrag && wasDrag.moved <= 4 && ev.type === "pointerup")) return;
+    if (!(wasDrag && wasDrag.moved <= 4 && ev.type === "pointerup") || wasDrag.onlyDrag) return;
     var hit = hitTest(p.x, p.y), cam = v.cam;
     var onOrb = Math.hypot(p.x - (v.W / 2 - cam.x * cam.k), p.y - (v.H / 2 - cam.y * cam.k)) < ORB * 0.9 * cam.k;
     if (hit >= 0) v.select(hit, { focus: true });
@@ -109,8 +118,23 @@ export function installInteraction(v) {
     v.zoomAt(p.x, p.y, Math.exp(-ev.deltaY * unit * 0.0016));
   }, { passive: false });
   v.listen(canvas, "dblclick", function (ev) { var p = point(ev); v.zoomAt(p.x, p.y, 2); });
+  // The right button, or the menu key: the host's own menu at that point, for the note under it or for the map
+  // (QA-2026-12-10 F-02). From the keyboard the event has no point of its own: the selected note, else the middle.
+  v.listen(canvas, "contextmenu", function (ev) {
+    ev.preventDefault();
+    if (drag && drag.moved > 4) return;
+    var r = canvas.getBoundingClientRect(), keyboard = ev.button !== RIGHT && !ev.clientX && !ev.clientY;
+    var hit = keyboard ? v.selected : hitTest(ev.clientX - r.left, ev.clientY - r.top);
+    var x = ev.clientX, y = ev.clientY;
+    if (keyboard) {
+      x = r.left + (hit >= 0 ? v.SX[hit] : v.W / 2); y = r.top + (hit >= 0 ? v.SY[hit] : v.H / 2);
+    }
+    v.hovered = -1; v.hoverCard = -1; v.hoverIntent(-1); v.kickOverlay();
+    if (v.opts.onContextMenu) v.opts.onContextMenu({ id: hit >= 0 ? v.nodes[hit].id : null, x: x, y: y });
+  });
   v.listen(canvas, "keydown", function (ev) {
     var step = 80 / v.cam.k, tgt = v.tgt, W = v.W, H = v.H;
+    if (/^Arrow/.test(ev.key)) v.stopTrip(); // the keys take the camera from where it is
     if (ev.key === "ArrowLeft") tgt.x -= step;
     else if (ev.key === "ArrowRight") tgt.x += step;
     else if (ev.key === "ArrowUp") tgt.y -= step;
@@ -126,7 +150,8 @@ export function installInteraction(v) {
   var $ = v.$;
   v.listen($("z-in"), "click", function () { v.zoomAt(v.W / 2, v.H / 2, 1.5); });
   v.listen($("z-out"), "click", function () { v.zoomAt(v.W / 2, v.H / 2, 1 / 1.5); });
-  v.listen($("z-fit"), "click", function () { v.userMoved = false; v.fit(); });
+  v.fitAll = function () { v.userMoved = false; v.fit(); };
+  v.listen($("z-fit"), "click", v.fitAll);
   v.listen($("p-close"), "click", function () { v.clearSelection(); canvas.focus({ preventScroll: true }); });
   v.listen($("q-close"), "click", function () { v.openPanel(null); $("btn-queue").focus(); });
   v.listen($("btn-queue"), "click", function () { if ($("queue").hasAttribute("data-open")) v.openPanel(null); else v.openQueue(); });
@@ -136,6 +161,7 @@ export function installInteraction(v) {
     $("btn-side").setAttribute("aria-expanded", open ? "true" : "false");
   });
   v.listen($("key-btn"), "click", function () {
+    if (typeof v.toggleKey === "function") { v.toggleKey(); return; } // panels.js keeps the choice (QA-2026-12-10 F-10)
     var open = !$("key").hasAttribute("data-open");
     $("key").toggleAttribute("data-open", open);
     $("key-btn").setAttribute("aria-expanded", open ? "true" : "false");

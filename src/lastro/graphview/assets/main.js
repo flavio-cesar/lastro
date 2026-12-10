@@ -24,9 +24,16 @@
  *     onSelect(id)             a note was selected (id), or the selection was cleared (null)
  *     onDecide(item)           a queue item {id, priority, kind, proposal, about, command};
  *                              with it, panels show a "Decide" button
+ *     onContextMenu({id, x, y}) the right button (or the menu key) on the map: the note under it (or null)
+ *                              and the point on the page; the browser's own menu never opens there
  *   });
  *   graph.focus(id); graph.clear(); graph.setQuestion("conflict"); graph.setTheme("dark"); graph.destroy();
+ *   graph.focus(id, {quiet: true});   the note in focus without onSelect (the host opens nothing)
  *   graph.setCover({right, bottom});  the host's own drawer over the map, in px from its edges
+ *   graph.glide({ms, ease, anim});    how the host's next change of room moves (its drawer's duration and
+ *                                     curve; ease a function of 0..1 or a CSS timing function; anim, the drawer's
+ *                                     Animation, to slide on its very clock): the map slides with it
+ *   graph.fit(); graph.toggleKey(open?); graph.canToggleKey(); graph.showContext(on); graph.contextShown()
  *
  * Questions: all, holds, always, heaviest, conflict, behind, pending.
  * Canvas 2D by hand, no library, no network. The static page (`lastro graph`) uses
@@ -94,7 +101,9 @@ export function mountGraph(el, opts) {
   var G = v.G = opts.data;
   v.canvas = v.$("map"); v.overlay = v.$("overlay"); v.labelCanvas = v.$("labels");
   v.ctx = v.canvas.getContext && v.canvas.getContext("2d");
-  var api = { focus: function () {}, clear: function () {}, setQuestion: function () {}, setTheme: function () {}, setCover: function () {}, destroy: function () { el.replaceChildren(); } };
+  var api = { focus: function () {}, clear: function () {}, setQuestion: function () {}, setTheme: function () {}, setCover: function () {}, glide: function () {},
+    fit: function () {}, toggleKey: function () { return false; }, canToggleKey: function () { return false; }, showContext: function () {}, contextShown: function () { return false; },
+    destroy: function () { el.replaceChildren(); } };
   if (!G || !Array.isArray(G.nodes) || !Array.isArray(G.edges)) { message(T.noData); return api; }
   if (!v.ctx) { message(T.noCanvas); return api; }
   v.octx = v.overlay.getContext("2d"); v.lctx = v.labelCanvas.getContext("2d");
@@ -175,7 +184,21 @@ export function mountGraph(el, opts) {
   if (opts.hash) { v.listen(window, "hashchange", fromHash); fromHash(); }
 
   return {
-    focus: function (id) { var i = v.byId.get(id); if (i !== undefined && !v.dead) v.select(i, { focus: true }); },
+    focus: function (id, o) { var i = v.byId.get(id); if (i !== undefined && !v.dead) v.select(i, { focus: true, quiet: !!(o && o.quiet) }); },
+    // the whole map in view, on the same trip as a note (QA-2026-12-10 F-02, F-03)
+    fit: function () { if (!v.dead) v.fitAll(); },
+    // the key (legend) shown or put away, when the block can (panels.js gives v.toggleKey)
+    toggleKey: function (open) { if (v.dead || typeof v.toggleKey !== "function") return false; v.toggleKey(open); return true; },
+    canToggleKey: function () { return typeof v.toggleKey === "function"; },
+    // files and agents on the map, as the filter's own switch does
+    showContext: function (on) {
+      var box = v.$("f-context");
+      if (v.dead || !box || box.checked === !!on) return;
+      box.checked = !!on;
+      box.dispatchEvent(new Event("change"));
+    },
+    contextShown: function () { return !!v.filters.context; },
+    glide: function (timing) { if (!v.dead) v.glide(timing); },
     clear: function () { if (!v.dead) v.clearSelection(); },
     setQuestion: function (q) { if (!v.dead) v.setPreset(q); },
     setTheme: function (t) { if (!v.dead) v.setTheme(t); },
