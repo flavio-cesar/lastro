@@ -36,7 +36,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "lastro.schema" = ["*.yaml", "*.json", "*.md"]
-"lastro.graphview" = ["assets/*", "assets/render/*"]
+"lastro.graphview" = ["assets/*", "assets/render/*", "logos/*"]
 "lastro.brand" = ["*.css", "*.svg", "*.txt", "fonts/*", "logo/*"]
 "lastro.app" = ["assets/*", "assets/screens/*"]
 
