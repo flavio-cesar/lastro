@@ -4,8 +4,10 @@
 
 import { crit, W_FAST } from "../motion.js";
 import { TILT } from "../camera.js";
+import { installSymbols } from "./symbols.js";
 
 export function installFrame(v) {
+  installSymbols(v);
   v.DIM = 0.09; // what is out of focus falls this far: the eye goes straight to what is lit
   v.rich = true; v.raf = 0; v.animUntil = 0; v.entranceEnd = 0; v.entranceReported = false;
   v.edgesIn = { at: 0, len: 0 }; v.labelsAt = 0; v.entryT0 = 0; v.pingUntil = 0;
@@ -55,6 +57,9 @@ export function installFrame(v) {
     }
     v.drawOrb(cx, cy, k, ts, entering, focusing);
     var FI = v.focusIndex();
+    // files and agents go under the links, the notes over them: no link is lost under a file or an agent (F-09)
+    v.measureNodes(ts, entering, focusing, FI, k);
+    v.drawContextNodes();
     v.drawEdges(ts, focusing, FI);
     v.drawNodes(ts, entering, focusing, FI, k);
     // names come last, on their own layer above everything, once the shapes have settled

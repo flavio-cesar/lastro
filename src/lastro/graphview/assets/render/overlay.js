@@ -63,7 +63,9 @@ export function installOverlay(v) {
       o.globalAlpha = v.dark ? 0.55 : 0.35; o.fillStyle = glow;
       o.beginPath(); o.arc(SX[hov], SY[hov], hr + 14, 0, Math.PI * 2); o.fill();
       o.globalAlpha = 1; o.fillStyle = st.color;
-      o.beginPath(); shapePath(o, st.shape, SX[hov], SY[hov], hr); o.fill();
+      if (st.shape === 1) v.drawFile(o, SX[hov], SY[hov], hr, 1, st.color); // a file or an agent keeps its own drawing
+      else if (st.shape === 3) v.drawAgent(o, v.nodes[hov].label, SX[hov], SY[hov], hr, 1, st.color);
+      else { o.beginPath(); shapePath(o, st.shape, SX[hov], SY[hov], hr); o.fill(); }
       if (st.shape === 5 && hr >= 2.4) { o.strokeStyle = st.color; o.lineWidth = Math.max(1, hr * 0.12); o.beginPath(); o.arc(SX[hov], SY[hov], hr * 0.92, 0, Math.PI * 2); o.stroke(); }
       o.strokeStyle = colors.ink; o.lineWidth = 2; o.globalAlpha = 0.9;
       o.beginPath(); o.arc(SX[hov], SY[hov], hr + 3.5, 0, Math.PI * 2); o.stroke();

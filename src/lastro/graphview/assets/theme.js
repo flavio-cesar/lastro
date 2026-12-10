@@ -41,6 +41,7 @@ export function installTheme(v) {
     v.stage = null; // the still background is redrawn for the new theme
     v.pools = null;
     makeSprites();
+    if (v.paintGlyphs) v.paintGlyphs(); // the key and the legend draw their symbols in the new theme too
   };
 
   // Two small pictures drawn once per theme and stamped under and over each note:
