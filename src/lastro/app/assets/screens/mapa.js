@@ -5,7 +5,7 @@
 // The address says what is open: #/mapa?nb=<notebook>&n=<note>; without n=, no note is open.
 
 import { api } from "../api.js";
-import { CATEGORY_ICON, clear, decisionHref, h, icon, mapHref, readerHref } from "../dom.js";
+import { CATEGORY_ICON, clear, decisionHref, h, icon, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
 import { getLang, t } from "../i18n.js";
 import { pendingIds } from "../pending.js";
 import { parse } from "../router.js";
@@ -29,16 +29,22 @@ function graphStyles(on) {
 }
 
 export function mount(el, params, ctx) {
-  const st = { notebooks: [], nb: null, graph: null, asked: null, node: null, wanted: null, ticket: 0, opening: 0, visible: true, menu: null };
+  const st = { notebooks: [], nb: null, graph: null, asked: null, node: null, wanted: null, ticket: 0, opening: 0, visible: true, menu: null, ctxMenu: null, ctxTicket: 0 };
   const bar = h("div", { class: "mp-bar", on: { scroll: () => edges() } });
   const top = h("div", { class: "mp-top" }, [bar]);
   const stage = h("div", { class: "mp-stage" });
   // Closed (QA-2026-12-09-502): the drawer reports it as its exit begins, while it still sits over the map,
   // so the map is given back at once, without measuring, and the note is no longer drawn as selected
+  // The map slides with the drawer (QA-2026-12-10 F-04): told the drawer's own duration and curve, the graph
+  // moves the middle of the room left in view on them, from the frame the drawer starts in. The drawer puts its
+  // animation on once open() returns, so it is read a microtask later, still before that frame is drawn.
   const drawer = createNoteDrawer(ctx, { onState: (s) => {
     if (!s && st.node) { st.node = null; st.nodeInfo = null; address(); if (st.graph) st.graph.clear(); }
     trail();
-    if (s) cover(); else if (st.graph && st.graph.setCover) st.graph.setCover({ right: 0, bottom: 0 });
+    queueMicrotask(() => {
+      glideWithDrawer();
+      if (s) cover(); else if (st.graph && st.graph.setCover) st.graph.setCover({ right: 0, bottom: 0 });
+    });
   } });
   const body = h("div", { class: "mp-body" }, [stage, drawer.el]);
   el.appendChild(h("section", { class: "mp" }, [top, body]));
@@ -83,19 +89,43 @@ export function mount(el, params, ctx) {
   });
 
   // the "more" menu closes on Escape (back to its button) and on a click anywhere else
+  // so does the right button's menu, back to where the focus was; Tab leaves it too
   const onKey = (ev) => {
+    if (st.ctxMenu && (ev.key === "Escape" || ev.key === "Tab")) {
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); }
+      closeCtx(ev.key === "Escape");
+      return;
+    }
     if (ev.key !== "Escape" || !menuOpen()) return;
     ev.preventDefault();
     ev.stopPropagation();
     setMenu(false, true);
   };
-  const onPoint = (ev) => { if (menuOpen() && !st.menu.wrap.contains(ev.target)) setMenu(false); };
+  const onPoint = (ev) => {
+    if (st.ctxMenu && !st.ctxMenu.el.contains(ev.target)) closeCtx();
+    if (menuOpen() && !st.menu.wrap.contains(ev.target)) setMenu(false);
+  };
+  const onAway = () => closeCtx();
+  window.addEventListener("resize", onAway);
+  window.addEventListener("blur", onAway);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onPoint, true);
   const ro = window.ResizeObserver ? new ResizeObserver(() => edges()) : null;
   if (ro) ro.observe(bar);
   const roBody = window.ResizeObserver ? new ResizeObserver(() => cover()) : null;
   if (roBody) roBody.observe(body);
+
+  // Only an opening or a closing glides: a report while the drawer stands still (a note changed, its width dragged)
+  // finds no running animation, and the map follows at once.
+  function glideWithDrawer() {
+    if (!st.graph || !st.graph.glide) return;
+    const cs = getComputedStyle(drawer.el), dur = cs.animationDuration || "";
+    const anim = drawer.el.getAnimations ? drawer.el.getAnimations().find((a) => a.animationName === cs.animationName) : null;
+    const ms = parseFloat(dur) * (/ms$/.test(dur) ? 1 : 1000);
+    const moving = !drawer.el.hidden && cs.animationName && cs.animationName !== "none" && ms > 0
+      && (!anim || (anim.playState === "running" && !(anim.currentTime >= ms)));
+    st.graph.glide(moving ? { ms, ease: cs.animationTimingFunction, anim } : null);
+  }
 
   // What of the map the open drawer lies over: below 1100 px it comes over the map's right side, on a
   // phone it is a sheet from below. The graph keeps the selected note in the part left in view
@@ -115,11 +145,24 @@ export function mount(el, params, ctx) {
     else st.graph.setCover({ right: mx1 - x0, bottom: 0 });
   }
 
+  // The drawer reads in the reading and code fonts, which nothing on the map uses: fetched while the map opens,
+  // not on the first click, where their arrival laid the note out again (QA-2026-12-10 F-05)
+  function warmFonts() {
+    if (!document.fonts || !document.fonts.load) return;
+    const css = getComputedStyle(document.documentElement);
+    const read = css.getPropertyValue("--lt-font-read").trim(), mono = css.getPropertyValue("--lt-font-mono").trim();
+    const fonts = read ? [`400 16px ${read}`, `italic 400 16px ${read}`] : [];
+    if (mono) fonts.push(`400 14px ${mono}`);
+    fonts.forEach((font) => document.fonts.load(font).catch(() => {}));
+  }
+
   async function start() {
+    warmFonts();
     try {
       const [info, mod] = await Promise.all([api.graph(), import("/graph/main.js")]);
       mountGraph = mod.mountGraph;
-      st.notebooks = info.notebooks;
+      // "global" holds for every notebook: it comes first (QA-2026-12-10 F-07)
+      st.notebooks = [...info.notebooks].sort((a, b) => (b === "global") - (a === "global"));
       route(params, info.default);
     } catch (err) {
       stage.replaceChildren(problem(err));
@@ -172,6 +215,7 @@ export function mount(el, params, ctx) {
         onOpenFile: (path, line) => { location.hash = readerHref(path, line); },
         onDecide: (item) => { location.hash = decisionHref(String(item.id || "").split("/").pop()); },
         onElsewhere: (item) => elsewhere(item),
+        onContextMenu: (at) => contextMenu(at),
       });
       if (st.asked) st.graph.setQuestion(st.asked);
       cover();
@@ -278,12 +322,92 @@ export function mount(el, params, ctx) {
     top.toggleAttribute("data-more-right", room > 2 && bar.scrollLeft < room - 2);
   }
 
+  // a second click on the question that is on takes it off: back to everything (QA-2026-12-10 F-06)
   function ask(key) {
-    st.asked = key;
+    const off = st.asked === key && key !== "all";
+    st.asked = off ? null : key;
     st.wanted = null;
     closeDrawer();
-    if (st.graph) st.graph.setQuestion(key);
+    if (st.graph) st.graph.setQuestion(off ? "all" : key);
     drawBar();
+  }
+
+  // --- the right button's menu (QA-2026-12-10 F-02): the "more" menu's look, at the pointer ---------
+  async function contextMenu({ id, x, y }) {
+    closeCtx();
+    setMenu(false);
+    const ticket = ++st.ctxTicket;
+    const active = document.activeElement;
+    const back = active && active !== document.body ? active : stage.querySelector("canvas.map");
+    const [node, rule] = await Promise.all([
+      id ? api.node(st.nb, id).catch(() => null) : null, // without it, the menu still opens the note
+      import("./rule-new.js").catch(() => null), // the editor of a new rule says when it can write
+    ]);
+    if (ticket !== st.ctxTicket || !st.visible) return;
+    const writes = rule && rule.canNewRule ? !!rule.canNewRule(ctx) : !(ctx.state && ctx.state.read_only);
+    const items = (id ? noteItems(id, node, writes) : mapItems(writes)).filter(Boolean);
+    const menu = h("div", { class: "menu mp-ctx", role: "menu", "aria-label": t("ctxMenu"), on: { keydown: menuKeys } },
+      items.map(([iconName, label, run]) => h("button", { type: "button", role: "menuitem", class: "menu-item",
+        on: { click: () => { closeCtx(true); run(); } } }, [icon(iconName), h("span", { text: label })])));
+    menu.style.left = x + "px";
+    menu.style.top = y + "px";
+    document.body.appendChild(menu);
+    // whole on screen: it opens towards the left or upwards when the point is near an edge
+    // (its layout size: the entrance moves it a few pixels, the measure must not)
+    const w = menu.offsetWidth, ht = menu.offsetHeight, pad = 8;
+    menu.style.left = Math.max(pad, Math.min(x, innerWidth - w - pad)) + "px";
+    menu.style.top = Math.max(pad, y + ht > innerHeight - pad ? y - ht : y) + "px";
+    st.ctxMenu = { el: menu, back };
+    const first = menu.querySelector("[role=menuitem]");
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function closeCtx(refocus) {
+    st.ctxTicket++;
+    const m = st.ctxMenu;
+    if (!m) return;
+    st.ctxMenu = null;
+    m.el.remove();
+    if (refocus && m.back && m.back.isConnected) m.back.focus({ preventScroll: true });
+  }
+
+  function noteItems(id, node, writes) {
+    const path = node && node.source;
+    return [
+      ["open", t("ctxOpen"), () => st.graph && st.graph.focus(id)],
+      path && node.items && node.items.length ? ["inbox", t("ctxDecisions"), () => { location.hash = noteDecisionsHref(path, id); }] : null,
+      // in focus with its neighbours, without opening it: a drawer already open closes first
+      ["target", t("ctxNeighbours"), () => { if (drawer.isOpen()) closeDrawer(); if (st.graph) st.graph.focus(id, { quiet: true }); }],
+      path ? ["copy", t("ctxCopy"), () => copyText(node.line ? `${path}:${node.line}` : path)] : null,
+      writes ? ["pencil", t("ctxNewRuleNear"), () => newRule(id)] : null,
+    ];
+  }
+  function mapItems(writes) {
+    const g = st.graph, context = !!(g && g.contextShown && g.contextShown());
+    return [
+      ["fit", t("ctxCenter"), () => g && g.fit()],
+      ["map", t("everything"), () => ask("all")],
+      g && g.canToggleKey && g.canToggleKey() ? ["info", t("ctxKey"), () => g.toggleKey()] : null,
+      ["agent", t(context ? "ctxHideContext" : "ctxShowContext"), () => g && g.showContext(!context)],
+      writes ? ["pencil", t("ctxNewRule"), () => newRule(null)] : null,
+    ];
+  }
+  // the editor of a new rule is its own module (rule-new.js); without it, the item does nothing and breaks nothing
+  function newRule(near) {
+    import("./rule-new.js").then((m) => m.openNewRule(ctx, { notebook: st.nb, near: near || null })).catch(() => {});
+  }
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = h("textarea", { class: "sr-only", "aria-hidden": "true" });
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    ctx.toast(t("ctxCopied"), { icon: "check" });
   }
 
   // --- the drawer: the note, read (and edited) in place: the same drawer as in Decisions ---------
@@ -346,8 +470,11 @@ export function mount(el, params, ctx) {
       } else if (changedQuery) route(p);
       else { address(); trail(); }
     },
-    hide() { st.visible = false; setMenu(false); },
+    hide() { st.visible = false; setMenu(false); closeCtx(); },
     unmount() {
+      closeCtx();
+      window.removeEventListener("resize", onAway);
+      window.removeEventListener("blur", onAway);
       window.removeEventListener("lastro-theme", onTheme);
       window.removeEventListener("lastro:pending", onPending);
       window.removeEventListener("lastro-decided", onDecided);

@@ -179,6 +179,9 @@ li.has-fact > .fact-bar { left: calc(-1.4em - 21px); }
 .menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; min-width: 240px; max-width: calc(100vw - 20px); padding: 6px; border-radius: var(--lt-radius-m); background: var(--lt-surface); border: 1px solid var(--lt-line); box-shadow: var(--lt-shadow-2); animation: card-in 200ms var(--lt-ease) both; }
 .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--lt-radius-s); background: transparent; text-align: left; cursor: pointer; color: var(--lt-text); }
 .menu-item:hover, .menu-item.on { background: var(--lt-surface-2); }
+/* F1 (QA 10/12): the map's own menu on the right button, the "more" menu's look at the pointer (mapa.js keeps it on screen) */
+.menu.mp-ctx { position: fixed; right: auto; bottom: auto; z-index: 40; min-width: 230px; }
+.menu.mp-ctx .menu-item:focus-visible { outline: 2px solid var(--lt-focus); outline-offset: -2px; }
 .mp-body { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .mp-body > .note-drawer { grid-column: 2; }
 .mp-stage { position: relative; display: grid; min-width: 0; min-height: 0; background: var(--lt-bg); }

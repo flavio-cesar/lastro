@@ -50,6 +50,10 @@ const STRINGS = {
     onNote: "On this note",
     // qa5-telas
     sameRule: "Same rule in another file",
+    // F1 (QA 10/12): the map's own menu on the right button
+    ctxMenu: "Map menu", ctxOpen: "Open note", ctxDecisions: "See this note's decisions", ctxNeighbours: "Focus on its neighbours",
+    ctxCopy: "Copy path", ctxCopied: "Path copied", ctxNewRuleNear: "New rule tied to this note", ctxNewRule: "New rule",
+    ctxCenter: "Center the map", ctxKey: "Show or hide the legend", ctxShowContext: "Show files and agents", ctxHideContext: "Hide files and agents",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -97,6 +101,10 @@ const STRINGS = {
     onNote: "Nesta nota",
     // qa5-telas
     sameRule: "Mesma regra em outro arquivo",
+    // F1 (QA 10/12): o menu do próprio mapa no botão direito
+    ctxMenu: "Menu do mapa", ctxOpen: "Abrir nota", ctxDecisions: "Ver decisões desta nota", ctxNeighbours: "Focar nos vizinhos",
+    ctxCopy: "Copiar caminho", ctxCopied: "Caminho copiado", ctxNewRuleNear: "Nova regra ligada a esta nota", ctxNewRule: "Nova regra",
+    ctxCenter: "Centralizar mapa", ctxKey: "Mostrar ou esconder a legenda", ctxShowContext: "Mostrar arquivos e agentes", ctxHideContext: "Esconder arquivos e agentes",
   },
 };
 
