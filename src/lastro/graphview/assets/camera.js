@@ -29,7 +29,7 @@ export function installCamera(v) {
   // its button, as on a phone, so the map keeps the room beside the drawer; so does it whenever the map beside
   // the list would be narrower than MAP_MIN. On a narrow map the key folds behind its button too, so it never
   // sits on the notes.
-  var MAP_MIN = 320, SIDE_W = 300, KEY_MIN = 560;
+  var MAP_MIN = 320, SIDE_W = 300, KEY_MIN = 640; // below 640 px of map the key starts folded: open, it would leave the notes near it no room for a card
   v.room = function () {
     var root = v.root, full = root.clientWidth, right = v.cover.right;
     if (!full) return;
