@@ -32,8 +32,9 @@
    (QA-2026-12-09-203: an implicit column took the bar's whole name as its least width) */
 .rd-doc { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); background: var(--lt-surface); }
 .rd-bar { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; padding: 7px 14px; border-bottom: 1px solid var(--lt-line); }
-.rd-bar > :not(.rd-name) { flex: none; }
-.rd-name { margin: 0 auto 0 0; display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.rd-bar > :not(.rd-id) { flex: none; }
+.rd-id { margin: 0 auto 0 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rd-name { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
 .rd-name > span:not(.rd-lock) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-name > .ic { color: var(--lt-muted); }
 .rd-lock { color: var(--lt-muted); display: inline-flex; }
@@ -230,3 +231,6 @@ li.has-fact > .fact-bar { left: calc(-1.4em - 21px); }
   .mp-body { grid-template-columns: minmax(0, 1fr); }
   .menu { position: fixed; left: 10px; right: 10px; top: auto; }
 }
+
+/* the folder a note really lives in, under its name (QA-2026-12-10 F-17): whole, wrapping, quiet */
+.origin { display: block; padding-left: 26px; font: 400 var(--lt-fs-1)/1.35 var(--lt-font-mono); color: var(--lt-muted); overflow-wrap: anywhere; user-select: text; }

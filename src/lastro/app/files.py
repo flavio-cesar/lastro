@@ -56,6 +56,17 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def shown_origin(real: Path, home: Path | None = None) -> str:
+    """Where a file really is on this computer, as the app shows it: the whole path, with the home
+    folder written `~`. Two copies of one skill in different agent folders read apart at a glance
+    (QA-2026-12-10 F-17). Only the app shows it: it never enters an id, a pack or a report."""
+    home = (home or Path.home()).resolve()
+    try:
+        return str(Path("~") / real.relative_to(home))
+    except ValueError:
+        return str(real)
+
+
 def _inside(path: Path, root: Path) -> bool:
     try:
         Path(os.path.normcase(str(path))).relative_to(os.path.normcase(str(root)))
@@ -197,7 +208,14 @@ class Files:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         return {"path": f"{root.name}/{relpath}", "text": text, "sha256": sha256(data), "bytes": len(data),
                 "notebook": root.notebook, "kind": "memory" if root.notebook is None else "notebook",
-                "writable": self.writable(root, real, relpath)}
+                "writable": self.writable(root, real, relpath), "origin": shown_origin(real)}
+
+    def origin(self, name: Any) -> str | None:
+        """The real place of a file as the app shows it, or None when the app could not open it."""
+        try:
+            return shown_origin(self.resolve(name)[2])
+        except FileError:
+            return None
 
     def save(self, name: Any, text: Any, base_sha: Any) -> dict[str, Any]:
         root, relpath, real = self.resolve(name)

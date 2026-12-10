@@ -61,7 +61,7 @@ async function main() {
     const s = await send("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(shots, name + ".png"), Buffer.from(s.result.data, "base64"));
   };
-  const deployCard = `[...document.querySelectorAll('.card')].find((c) => [...c.querySelectorAll('.loc-path')].some((p) => p.textContent === '${DEPLOY}:10'))`;
+  const deployCard = `[...document.querySelectorAll('.card')].find((c) => [...c.querySelectorAll('.loc-path')].some((p) => p.dataset.path === '${DEPLOY}:10'))`;
   const listEl = `document.querySelector('.dec-list')`;
   const out = { errors };
 

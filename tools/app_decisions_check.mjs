@@ -116,7 +116,7 @@ async function main() {
     if (!c) return null; c.scrollIntoView({ block: 'center' });
     return { options: [...c.querySelectorAll('.dec-opt')].map((b) => [b.dataset.effect, b.querySelector('.opt-label').textContent, b.dataset.key || null,
       (b.querySelector('.opt-file') || {}).textContent || null]),
-      rows: new Set([...c.querySelectorAll('.dec-opt')].map((b) => Math.round(b.getBoundingClientRect().top))).size, sides: [...c.querySelectorAll('.loc-path')].map((p) => p.textContent.split('/').pop().split(':')[0]) }; })()`);
+      rows: new Set([...c.querySelectorAll('.dec-opt')].map((b) => Math.round(b.getBoundingClientRect().top))).size, diffs: [...c.querySelectorAll('.loc-diff')].map((m) => m.textContent), whole: [...c.querySelectorAll('.loc-path')].map((p) => p.textContent), sides: [...c.querySelectorAll('.loc-path')].map((p) => p.dataset.path.split('/').pop().split(':')[0]) }; })()`);
   await sleep(300);
   await shot("dec-00-conflito");
 

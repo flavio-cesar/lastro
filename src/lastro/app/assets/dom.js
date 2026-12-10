@@ -71,6 +71,14 @@ export function link(href, label, iconName, attrs) {
 }
 
 // "studio/guide/working-with-agents.md" -> "working-with-agents.md"
+// The folder a file really lives in, under its name (QA-2026-12-10 F-17): the whole path, so two
+// copies of one note in different agent folders never read as the same file. Wraps, never cut.
+export function originLine(origin, cls) {
+  if (!origin) return null;
+  const folder = origin.replace(/[\\/][^\\/]*$/, "");
+  return h("span", { class: "origin " + (cls || ""), title: origin, text: folder || origin });
+}
+
 export function baseName(path) {
   const parts = String(path || "").split("/");
   return parts[parts.length - 1];

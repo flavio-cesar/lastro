@@ -13,7 +13,7 @@
 // "Decide · N" for the items still open about the note.
 
 import { api } from "../api.js";
-import { baseName, clear, h, icon, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
+import { baseName, clear, h, icon, mapHref, noteDecisionsHref, originLine, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
 import { isPending } from "../pending.js";
 import { problem } from "./decisoes-card.js";
@@ -253,10 +253,11 @@ export function createNoteDrawer(ctx, opts) {
       h("button", { type: "button", class: "ib nd-fold", "data-tip": t("foldNote"), "aria-label": t("foldNote"), on: { click: () => fold(true) } }, [icon("sidebar")]),
       h("button", { type: "button", class: "ib", "data-tip": t("close"), "aria-label": t("close"), on: { click: close } }, [icon("x")]),
     ]);
-    head.append(h("p", { class: "nd-file" }, [icon(note && note.kind === "memory" ? "brain" : "file"),
+    head.append(h("div", { class: "nd-id" }, [h("p", { class: "nd-file" }, [icon(note && note.kind === "memory" ? "brain" : "file"),
       h("span", { class: "nd-name", text: tg.path ? baseName(tg.path) : tg.title || "" }),
       tg.line ? h("span", { class: "nd-line", text: String(tg.line) }) : null,
-      note && !note.writable ? h("span", { class: "nd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")]) : null]), tools);
+      note && !note.writable ? h("span", { class: "nd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")]) : null]),
+      originLine(note && note.origin, "nd-origin")]), tools);
   }
 
   // One way to the decisions about this note, counting only the items still open (the server sends

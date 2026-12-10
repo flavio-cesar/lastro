@@ -113,9 +113,16 @@ class Api:
 
     def queue(self) -> dict[str, Any]:
         snap = self.knowledge.get()
-        return {"items": [cards.card(snap, case[0], self.records.get(case[0]["name"]), self.ctx.lang, case[1:])
-                          for case in self._cases(snap)],
-                "counts": self.counts(snap)}
+        items = [cards.card(snap, case[0], self.records.get(case[0]["name"]), self.ctx.lang, case[1:])
+                 for case in self._cases(snap)]
+        # each side names the real place of its file, so two copies in different folders read apart
+        for item in items:
+            for side in item.get("sides") or []:
+                if side.get("path"):
+                    origin = self.files.origin(side["path"])
+                    if origin:
+                        side["origin"] = origin
+        return {"items": items, "counts": self.counts(snap)}
 
     def decide(self, item: Any, effect: Any, text: Any = None, reason: Any = None) -> dict[str, Any]:
         """One answer on a card: the item and each of its twins the answer is valid for, one `record.decide`

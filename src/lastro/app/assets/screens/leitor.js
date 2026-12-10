@@ -2,7 +2,7 @@
 // before it is written, and beside it what Lastro knows about each line.
 
 import { api } from "../api.js";
-import { CATEGORY_ICON, baseName, clear, h, icon, iconButton, mapHref, noteDecisionsHref, readerHref } from "../dom.js";
+import { CATEGORY_ICON, baseName, clear, h, icon, iconButton, mapHref, noteDecisionsHref, originLine, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
 import { isPending } from "../pending.js";
 import { problem } from "./decisoes-card.js";
@@ -110,9 +110,10 @@ export function mount(el, params, ctx) {
     bar.appendChild(iconButton(t("files"), "sidebar", { class: "ib rd-only-small rd-fold-tree", "aria-expanded": shown("tree") ? "true" : "false",
       on: { click: () => (narrow.tree.matches ? panel("tree") : fold("tree")) } }));
     const note = st.note;
-    bar.appendChild(h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
+    bar.appendChild(h("div", { class: "rd-id" }, [h("p", { class: "rd-name" }, note ? [icon(note.kind === "memory" ? "brain" : "file"), h("span", { text: baseName(note.path) }),
       h("span", { class: "rd-line", text: st.line ? String(st.line) : "", hidden: !st.line, "aria-label": st.line ? `${t("line")} ${st.line}` : null }),
-      note.writable ? null : h("span", { class: "rd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")])] : []));
+      note.writable ? null : h("span", { class: "rd-lock", "data-tip": t("notWritable"), "aria-label": t("notWritable"), role: "img" }, [icon("lock")])] : []),
+      originLine(note && note.origin, "rd-origin")]));
     if (note) {
       const seg = h("div", { class: "seg", role: "group" });
       const modeBtn = (mode, label, iconName, disabled) => h("button", { type: "button", "aria-pressed": st.mode !== "read" === (mode === "edit") ? "true" : "false",

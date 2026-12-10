@@ -222,6 +222,9 @@ def test_the_decisions_screen(size):
     nw = r["noWinner"]
     assert [o[:3] for o in nw["options"][:2]] == [["approve", "A vale", "A"], ["invert", "B vale", "B"]], nw
     assert [o[3] + ".md" for o in nw["options"][:2]] == nw["sides"], nw
+    # F-17: each side shows the real place of its file, whole, with the folders where the two part marked
+    assert all(w.replace("\\", "/").split(":")[0].endswith("/" + s) and "@extra" not in w for w, s in zip(nw["whole"], nw["sides"])), nw
+    assert nw["diffs"] and "constitution.md" in nw["diffs"], nw
     assert nw["rows"] == 1, "the four answers fit on one row"
     # 030: the keys are shown in the tooltips; A decides the card in focus, typing in a field never does
     assert ["Tecla A", "A"] in r["keyTips"]["options"] and r["keyTips"]["later"].endswith("Tecla D"), r["keyTips"]

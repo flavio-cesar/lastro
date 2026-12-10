@@ -122,7 +122,9 @@
 }
 .loc:hover, .loc:focus-visible { background: var(--lt-surface-3); color: var(--lt-accent); }
 .loc .ic { width: 14px; height: 14px; }
-.loc-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+/* the whole real path: it wraps at any point rather than lose its folders to an ellipsis (F-17) */
+.loc-path { min-width: 0; padding: 6px 0; line-height: 1.45; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.loc-diff { padding: 0 3px; border-radius: 4px; background: var(--lt-accent-soft); color: var(--lt-accent-text); font-weight: 600; }
 .loc:hover .loc-path { text-decoration-color: currentColor; }
 
 /* --- the answers: real choices, each its own target ------------------------------------------ */

@@ -159,7 +159,7 @@ AGENDA_DECISION = "Decision/agenda-at-session-start-602dbc"  # constitution.md l
 FILTERED = """JSON.stringify((() => { const chip = document.querySelector('.dec .chip-note');
   return { chip: chip && chip.querySelector('.lbl').textContent, n: chip && chip.querySelector('.n').textContent,
     cards: [...document.querySelectorAll('.dec .card')].map((c) => [...c.querySelectorAll('.dec-side')].map((s) => ({
-      place: (s.querySelector('.loc-path') || {}).textContent || '',
+      place: ((s.querySelector('.loc-path') || {}).dataset || {}).path || '',
       mark: s.classList.contains('on-note') ? 'note' : s.classList.contains('on-rule') ? 'rule' : null,
       label: (s.querySelector('.side-on') || {}).textContent || null }))) }; })())"""
 DECIDE_LINK = "(() => { const a = [...document.querySelectorAll('.mp .note-drawer .nd-decide a')].find((x) => x.getClientRects().length); return a ? a.textContent.trim() : null; })()"

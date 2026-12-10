@@ -93,7 +93,7 @@ function side(c, s, i, on) {
   const total = c.sides.length;
   const where = s.path ? h("a", { class: "loc", href: readerHref(s.path, s.line), "data-open-note": "",
     on: { click: (ev) => { if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button === 1) return; ev.preventDefault(); on.openNote(c, s, ev.currentTarget); } } }, [
-    icon(CATEGORY_ICON[s.category] || "note", "cat"), h("span", { class: "loc-path", text: s.path + (s.line ? ":" + s.line : "") }),
+    icon(CATEGORY_ICON[s.category] || "note", "cat"), locPath(s, c.sides),
   ]) : null;
   const letter = total > 1 ? String.fromCharCode(65 + i) : null;
   return h("li", { class: "dec-side" + (s.role === "kept" ? " kept" : "") + (letter ? " side-" + letter.toLowerCase() : "") }, [
@@ -101,6 +101,26 @@ function side(c, s, i, on) {
       : h("span", { class: "side-emb plain", "aria-hidden": "true" }, [icon(CATEGORY_ICON[s.category] || "note")]),
     h("div", { class: "side-body" }, [quote(s.quote || s.text), where]),
   ]);
+}
+
+// The real place of the file, whole (QA-2026-12-10 F-17): "flavio/@extra/.agents/…" and
+// "flavio/@extra/.claude/…" read the same at a glance. The folders where this side's path parts
+// from the other sides' are marked; what they share stays quiet.
+function locPath(s, sides) {
+  const whole = s.origin || s.path;
+  const tail = s.line ? ":" + s.line : "";
+  const parts = (p) => p.split(/[\\/]/);
+  const mine = parts(whole);
+  const others = sides.filter((o) => o !== s && (o.origin || o.path)).map((o) => parts(o.origin || o.path));
+  const differs = (i) => others.some((o) => o[i] !== mine[i]);
+  const sep = whole.includes("\\") && !whole.includes("/") ? "\\" : "/";
+  const out = [];
+  mine.forEach((part, i) => {
+    if (i) out.push(sep);
+    out.push(differs(i) ? h("mark", { class: "loc-diff", text: part }) : part);
+  });
+  if (tail) out.push(tail);
+  return h("span", { class: "loc-path", title: whole + tail, "data-path": s.path + tail }, out);
 }
 
 function toggleOther(art, box, c, option, btn, on) {

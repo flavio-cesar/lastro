@@ -41,7 +41,8 @@
   .dec[data-drawer] .dec-chip { flex: none; }
 }
 .nd-head { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--lt-line); }
-.nd-file { margin: 0 auto 0 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.nd-id { margin: 0 auto 0 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nd-file { margin: 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .nd-file > .ic { color: var(--lt-muted); }
 .nd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nd-line { flex: none; font: 600 var(--lt-fs-1)/1 var(--lt-font-mono); padding: 3px 6px; border-radius: 4px; background: var(--lt-surface-2); color: var(--lt-text-2); }

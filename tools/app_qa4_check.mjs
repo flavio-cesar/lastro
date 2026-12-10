@@ -124,7 +124,7 @@ async function main() {
     const fact = note.facts.lines.find((f) => f.claim === ${JSON.stringify(AGENDA_NODE)});
     const chip = document.querySelector('.dec .chip-note');
     const sides = [...document.querySelectorAll('.dec .card .dec-side.on-note')].map((s) => { const lab = s.querySelector('.side-on'); const cs = lab ? getComputedStyle(lab) : null;
-      return { place: (s.querySelector('.loc-path') || {}).textContent || '', label: lab ? lab.textContent.trim() : null, seen: !!lab && lab.getClientRects().length > 0 && lab.getBoundingClientRect().width > 8,
+      return { place: ((s.querySelector('.loc-path') || {}).dataset || {}).path || '', label: lab ? lab.textContent.trim() : null, seen: !!lab && lab.getClientRects().length > 0 && lab.getBoundingClientRect().width > 8,
         tag: lab ? lab.tagName : null, focusable: !!lab && (lab.tabIndex >= 0 || !!lab.closest('button, a')),
         bg: cs ? cs.backgroundColor : null, border: cs ? cs.borderTopWidth : null, cursor: cs ? cs.cursor : null }; });
     const cards = [...document.querySelectorAll('.dec .card')].map((c) => c.querySelectorAll('.dec-side.on-note, .dec-side.on-rule').length);
