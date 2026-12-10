@@ -56,6 +56,10 @@ const STRINGS = {
     newRule: "New rule", ruleNotebook: "Notebook", ruleLabel: "The rule", rulePlaceholder: "What to do, in one sentence",
     ruleSave: "Save as draft", ruleSaved: (nb) => `Draft saved in ${nb}. It holds only once you approve it.`,
     ruleExists: "This rule is already in the notebook. Nothing was written.",
+    // F1 (QA 10/12): the map's own menu on the right button
+    ctxMenu: "Map menu", ctxOpen: "Open note", ctxDecisions: "See this note's decisions", ctxNeighbours: "Focus on its neighbours",
+    ctxCopy: "Copy path", ctxCopied: "Path copied", ctxNewRuleNear: "New rule tied to this note", ctxNewRule: "New rule",
+    ctxCenter: "Center the map", ctxKey: "Show or hide the legend", ctxShowContext: "Show files and agents", ctxHideContext: "Hide files and agents",
   },
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
@@ -109,6 +113,10 @@ const STRINGS = {
     newRule: "Nova regra", ruleNotebook: "Caderno", ruleLabel: "A regra", rulePlaceholder: "O que fazer, em uma frase",
     ruleSave: "Guardar rascunho", ruleSaved: (nb) => `Rascunho guardado em ${nb}. Só vale depois que você aprovar.`,
     ruleExists: "Essa regra já está no caderno. Nada foi gravado.",
+    // F1 (QA 10/12): o menu do próprio mapa no botão direito
+    ctxMenu: "Menu do mapa", ctxOpen: "Abrir nota", ctxDecisions: "Ver decisões desta nota", ctxNeighbours: "Focar nos vizinhos",
+    ctxCopy: "Copiar caminho", ctxCopied: "Caminho copiado", ctxNewRuleNear: "Nova regra ligada a esta nota", ctxNewRule: "Nova regra",
+    ctxCenter: "Centralizar mapa", ctxKey: "Mostrar ou esconder a legenda", ctxShowContext: "Mostrar arquivos e agentes", ctxHideContext: "Esconder arquivos e agentes",
   },
 };
 

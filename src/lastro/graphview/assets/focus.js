@@ -98,13 +98,17 @@ export function installFocus(v) {
     v.applyFilters(); // its neighbours come onto the map, files included
     v.setEmphasis(delays);
     v.fromQueue = !!opts.fromQueue;
-    v.renderPanel(i);
+    // embedded, the host shows the note in its own drawer: the block's panel stays shut, so it is not filled
+    // either (a hidden panel laid out, and a detail fetched, on every click: QA-2026-12-10 F-05)
+    if (!v.opts.embedded) v.renderPanel(i);
     v.openPanel("panel");
     if (opts.focus !== false) v.focusNode(i); // after the panel opens, so the note lands beside it
     if (opts.keyboard) v.$("p-title").focus({ preventScroll: true });
     if (v.opts.hash) { try { history.replaceState(null, "", "#node=" + encodeURIComponent(v.nodes[i].id)); } catch (e) { /* file urls may refuse */ } }
     v.announce(v.T.cat[catOf(v.nodes[i])] + ": " + v.nodes[i].label);
-    if (v.opts.onSelect) v.opts.onSelect(v.nodes[i].id);
+    // quiet: the note and its neighbours in focus without the host opening it (the map's "focus on the
+    // neighbours", QA-2026-12-10 F-02)
+    if (v.opts.onSelect && !opts.quiet) v.opts.onSelect(v.nodes[i].id);
     v.kick();
   };
 
