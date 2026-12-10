@@ -57,7 +57,10 @@ export const STRINGS = {
     // qa3-mapa
     inNotebook: "in the notebook",
     // qa5-mapa
-    mapRegion: "Map"
+    mapRegion: "Map",
+    // qa10-f2 (symbols, key, ranking, left behind)
+    f2File: "File", f2Behind: "Nothing was left behind: every note still holds.",
+    f2RankTitle: "Which rule weighs most?", f2RankCount: function (n) { return n + (n === 1 ? " rule that holds" : " rules that hold"); }
   },
   pt: {
     filters: "Filtros", search: "Buscar no mapa", searchPh: "Buscar no mapa",
@@ -114,7 +117,10 @@ export const STRINGS = {
     // qa3-mapa
     inNotebook: "no caderno",
     // qa5-mapa
-    mapRegion: "Mapa"
+    mapRegion: "Mapa",
+    // qa10-f2 (símbolos, legenda, ranking, ficou para trás)
+    f2File: "Arquivo", f2Behind: "Nenhuma nota ficou para trás: todas ainda valem.",
+    f2RankTitle: "Qual regra pesa mais?", f2RankCount: function (n) { return n + (n === 1 ? " regra que vale" : " regras que valem"); }
   }
 };
 

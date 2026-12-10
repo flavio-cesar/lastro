@@ -87,8 +87,10 @@ html:has(#lastro-graph), html:has(#lastro-graph) body { margin: 0; height: 100%;
 .presets button[aria-pressed="true"] svg { color: var(--lt-surface-2); }
 
 .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: var(--lt-fs-2); color: var(--lt-text); }
-.legend li { display: flex; align-items: center; gap: 10px; min-height: 20px; }
-.legend .glyph { width: 26px; flex: none; display: grid; place-items: center; }
+.legend li { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+/* one box per symbol, the same for every row, centres in one column: no symbol reaches the row above (F-08) */
+.legend .glyph { width: 28px; height: 22px; flex: none; display: block; overflow: hidden; }
+.lt-graph .sym { display: block; flex: none; user-select: none; -webkit-user-drag: none; }
 .legend .lead { display: block; margin: 0 0 8px; line-height: 1.45; color: var(--lt-text-2); }
 .legend .lead b { color: var(--lt-text); font-weight: 650; }
 .legend .note { display: block; color: var(--lt-text-2); font-size: var(--lt-fs-1); margin: 2px 0 4px; }
@@ -98,6 +100,9 @@ html:has(#lastro-graph), html:has(#lastro-graph) body { margin: 0; height: 100%;
 .dot.kind-state { --dc: var(--lt-muted); width: 9px; height: 9px; }
 .dot.kind-memory, .dot.kind-reference { background: transparent; box-shadow: inset 0 0 0 1.6px var(--lt-muted); width: 9px; height: 9px; }
 .dot.kind-reference, .dot.square { border-radius: 2px; }
+/* a file is a hollow sheet, an agent a ringed seal: the same symbols as the map's (render/symbols.js) */
+.dot.file { background: transparent; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--dc); width: 10px; height: 10px; }
+.dot.agent { background: var(--lt-surface-3); box-shadow: inset 0 0 0 1.5px var(--dc); }
 .dot.diamond { border-radius: 1px; transform: rotate(45deg) scale(.86); }
 .dot.ringed { box-shadow: 0 0 0 2px var(--lt-surface-2), 0 0 0 3px var(--lt-text-2); }
 .dot.big { width: 17px; height: 17px; }
@@ -251,7 +256,6 @@ button.summary-line:hover { color: var(--lt-focus); }
   .panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 64vh; transform: translateY(24px); }
   .panel[data-open] { transform: none; }
   .zoom { left: 10px; bottom: 10px; }
-  .key { display: none; }
 }
 @media (max-width: 440px) { .brand .name { display: none; } }
 
@@ -278,21 +282,30 @@ button.summary-line:hover { color: var(--lt-focus); }
 .tree-item .dot.alert { width: 10px; height: 10px; }
 .tree-list .more { margin: 4px 8px; padding: 0; border: 0; }
 
-/* the map key: a small card in the map's corner, part of the map, never a button */
-.key { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: grid; gap: 6px; max-width: 300px; padding: 10px 12px; border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m); background: color-mix(in srgb, var(--lt-surface-2) 90%, transparent); font-size: var(--lt-fs-1); color: var(--lt-text-2); pointer-events: none; }
+/* the map key: a small card in the map's corner, part of the map, never a button. Its button, in the corner at
+   every width, folds and opens it (panels.js keeps the choice); open, it sits just above the button (F-10) */
+.key { position: absolute; right: 14px; bottom: 60px; z-index: 3; display: grid; gap: 6px; max-width: min(300px, calc(100% - 28px)); padding: 10px 12px; border: 1px solid var(--lt-line); border-radius: var(--lt-radius-m); background: color-mix(in srgb, var(--lt-surface-2) 90%, transparent); font-size: var(--lt-fs-1); color: var(--lt-text-2); pointer-events: none; }
+.key:not([data-open]) { display: none; }
+.key[data-open] { animation: open-down var(--lt-dur) var(--lt-ease); }
 .key p { margin: 0; display: flex; align-items: center; gap: 5px; }
-.key .dot { width: 9px; height: 9px; }
-.key .dot.big { width: 13px; height: 13px; }
-.key .dot.small { width: 6px; height: 6px; }
-.key .dot.alert { width: 11px; height: 11px; }
-
-/* a phone: the key folds away behind its button in the map's corner, so it never covers the notes */
-.key-btn { position: absolute; right: 10px; bottom: 10px; z-index: 4; background: var(--lt-surface-2); border: 1px solid var(--lt-line); }
+.key .gap { width: 6px; flex: none; }
+.lt-graph .key-btn { display: inline-grid; position: absolute; right: 14px; bottom: 14px; z-index: 4; background: var(--lt-surface-2); border: 1px solid var(--lt-line); }
 .key-btn[aria-expanded="true"] { color: var(--lt-text); background: var(--lt-surface-3); }
 @media (max-width: 760px) {
-  .key { display: none; right: 10px; bottom: 58px; max-width: calc(100% - 20px); }
-  .key[data-open] { display: grid; animation: open-down var(--lt-dur) var(--lt-ease); }
+  .key { right: 10px; bottom: 58px; max-width: calc(100% - 20px); }
+  .lt-graph .key-btn { right: 10px; bottom: 10px; }
 }
+
+/* a question with no answer says so in one line, at the top of the map: quiet text, never a button (F-12) */
+.empty-ask { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 32px); margin: 0; padding: 7px 14px; border-radius: var(--lt-radius-m); background: color-mix(in srgb, var(--lt-surface-2) 88%, transparent); color: var(--lt-text-2); font-size: var(--lt-fs-2); text-align: center; pointer-events: none; animation: open-down var(--lt-dur) var(--lt-ease); }
+
+/* "which rule weighs most?": every rule, the heaviest first, its weight in the margin (F-11) */
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; counter-reset: rank; }
+.rank-list li { min-width: 0; }
+.rank-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: var(--lt-radius-s); background: none; text-align: left; cursor: pointer; font-size: var(--lt-fs-2); }
+.rank-list button:hover, .rank-list button:focus-visible { background: var(--lt-surface-3); }
+.rank-list .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-list .num { flex: none; min-width: 24px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lt-text); }
 
 /* A host's drawer over the map's right side (a tablet, camera.js room()): the top bar, the panels and the key
    keep left of it (--graph-cover-r). When the map beside the list of notes would be too narrow, the list folds
@@ -310,6 +323,6 @@ button.summary-line:hover { color: var(--lt-focus); }
 .lt-graph[data-compact] .side[data-open] { transform: none; visibility: visible; transition: transform var(--lt-dur) var(--lt-ease), visibility 0s; }
 .lt-graph[data-compact] .panel { right: calc(12px + var(--graph-cover-r, 0px)); width: min(400px, calc(100% - 24px - var(--graph-cover-r, 0px))); }
 .lt-graph[data-compact] .key { right: calc(14px + var(--graph-cover-r, 0px)); }
-.lt-graph[data-key-fold] .key-btn { display: inline-grid; right: calc(10px + var(--graph-cover-r, 0px)); }
-.lt-graph[data-key-fold] .key { display: none; right: calc(10px + var(--graph-cover-r, 0px)); bottom: 58px; max-width: calc(100% - 20px - var(--graph-cover-r, 0px)); }
-.lt-graph[data-key-fold] .key[data-open] { display: grid; animation: open-down var(--lt-dur) var(--lt-ease); }
+.lt-graph[data-compact] .key-btn { right: calc(14px + var(--graph-cover-r, 0px)); }
+.lt-graph[data-key-fold] .key-btn { right: calc(10px + var(--graph-cover-r, 0px)); bottom: 10px; }
+.lt-graph[data-key-fold] .key { right: calc(10px + var(--graph-cover-r, 0px)); bottom: 58px; max-width: calc(100% - 20px - var(--graph-cover-r, 0px)); }

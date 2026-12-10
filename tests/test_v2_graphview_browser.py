@@ -440,10 +440,12 @@ def test_on_a_phone_the_key_folds_behind_a_button(browser: Browser, page: Path) 
         assert browser.eval(button) and not browser.eval(shown)
         browser.eval("document.querySelector('.lt-graph .key-btn').click()")
         assert browser.eval(shown) and browser.eval("document.querySelector('.lt-graph .key-btn').getAttribute('aria-expanded')") == "true"
+        browser.eval("localStorage.removeItem('lastro-key')")  # the choice is kept (QA-2026-12-10 F-10): start clean
         resize(browser, 1440, 900)
         open_page(browser, page)
-        assert browser.eval(shown) and not browser.eval(button)
+        assert browser.eval(shown) and browser.eval(button)  # wide: open, and its button folds it at any width (F-10)
     finally:
+        browser.eval("localStorage.removeItem('lastro-key')")
         resize(browser, 1440, 900)
 
 
