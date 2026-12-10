@@ -12,6 +12,7 @@ Map screen opens beside the graph.
 
 from __future__ import annotations
 
+import re
 import shutil
 import threading
 from datetime import datetime, timezone
@@ -22,6 +23,44 @@ from lastro.decide import Vault
 
 
 WAITING = ("open", "deferred")  # the queue's rule (Api.state): only these still wait for the person
+
+# The logos of the person's own agents (QA-2026-12-10 F-13): a folder `logos/` beside the workspace.yaml,
+# one file per agent, `<agent name in lowercase, words joined by ->.svg|png|webp` (docs/logos-dos-agentes.md).
+# Read only, and never a file outside that folder: the name is checked before any path is made of it.
+LOGO_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}\.(svg|png|webp)$")
+LOGO_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
+LOGO_MAX = 512_000  # bytes: a logo, not a photo
+
+
+def logo_folder(where: Any) -> Path | None:
+    """The folder of agent logos beside the workspace.yaml; None without a workspace."""
+    workspace = getattr(where, "workspace", None)
+    return Path(workspace.source).parent / "logos" if workspace is not None else None
+
+
+def logo_file(folder: Path | None, name: Any) -> Path | None:
+    """The logo file called `name` in `folder`, or None for a bad name, a missing file or anything outside it."""
+    if folder is None or not isinstance(name, str) or not LOGO_NAME.match(name) or ".." in name:
+        return None
+    try:
+        root = folder.resolve(strict=True)
+        target = (root / name).resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    if target.parent != root or not target.is_file() or target.stat().st_size > LOGO_MAX:
+        return None
+    return target
+
+
+def list_logos(folder: Path | None) -> dict[str, str]:
+    """{agent slug: file name} of every logo the folder holds (the first format found wins for one slug)."""
+    if folder is None or not folder.is_dir():
+        return {}
+    found: dict[str, str] = {}
+    for path in sorted(folder.iterdir(), key=lambda p: p.name):
+        if logo_file(folder, path.name) is not None:
+            found.setdefault(path.stem, path.name)
+    return found
 
 
 def _waits(node: dict[str, Any]) -> bool:

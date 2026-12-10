@@ -14,7 +14,9 @@ export const PRESETS = ["all", "holds", "always", "heaviest", "conflict", "behin
 // the other notes are points; files, agents and the queue keep their tone
 export function kindDot(cat, extra) {
   if (NOTE_CATS.indexOf(cat) >= 0) return h("span", { class: "dot kind-" + cat + (extra ? " " + extra : ""), "aria-hidden": "true" });
-  var shape = cat === "source" || cat === "agent" ? " square" : cat === "resolution" ? " diamond" : "";
+  // a file is a hollow sheet and an agent a ringed seal, as on the map (symbols.js)
+  if (cat === "source" || cat === "agent") return h("span", { class: "dot " + (cat === "source" ? "file" : "agent") + (extra ? " " + extra : ""), style: "--dc: " + catVar(cat), "aria-hidden": "true" });
+  var shape = cat === "resolution" ? " diamond" : "";
   return h("span", { class: "dot" + shape + (extra ? " " + extra : ""), style: "background: " + catVar(cat), "aria-hidden": "true" });
 }
 
@@ -55,7 +57,31 @@ export function installQuestions(v) {
   // what leaves goes at once, what arrives comes ring after ring (and, with `sweep`,
   // round the ring from the top, as when a closed group opens). The note in focus
   // brings its neighbours along, whatever the filter hides.
+  // what the question asks changes how the map answers: what was left behind is lit and named (F-12);
+  // "which rule weighs most?" lights every rule by its weight and lists them (F-11)
+  function answerStyle() {
+    var behind = v.filters.state === "behind" || v.filters.state === "out" || v.filters.state === "stale", heavy = v.activePreset === "heaviest";
+    if (behind !== !!v.askBehind || heavy !== !!v.GLOW) {
+      v.askBehind = behind;
+      v.GLOW = heavy ? glowByWeight() : null;
+      v.computeHubs();
+    }
+    var rank = v.$("rank");
+    if (!heavy && rank && rank.hasAttribute("data-open")) v.openPanel(null);
+  }
+  function glowByWeight() {
+    var glow = new Float32Array(v.N).fill(1), lo = Infinity, hi = -Infinity, i;
+    for (i = 0; i < v.N; i++) if (catOf(v.nodes[i]) === "rule") { lo = Math.min(lo, v.nodes[i].weight || 0); hi = Math.max(hi, v.nodes[i].weight || 0); }
+    for (i = 0; i < v.N; i++) if (catOf(v.nodes[i]) === "rule") glow[i] = hi > lo ? ((v.nodes[i].weight || 0) - lo) / (hi - lo) : 1;
+    return glow;
+  }
+  // a question with no answer says so in one line, on the map
+  var empty = h("p", { class: "empty-ask", role: "status", hidden: true });
+  v.$("stage").appendChild(empty);
+  function sayEmpty(text) { empty.textContent = text; empty.hidden = !text; }
+
   v.applyFilters = function (sweep) {
+    answerStyle();
     var N = v.N, count = 0, total = 0, ts = clock(), near = new Uint8Array(N), sel = v.selected;
     if (sel >= 0) {
       near[sel] = 1;
@@ -78,6 +104,7 @@ export function installQuestions(v) {
     if (sel >= 0 && !v.VT[sel]) v.clearSelection();
     else v.setEmphasis();
     v.$("showing").textContent = v.T.showing(count, total);
+    sayEmpty(!count && v.filters.state === "behind" ? v.T.f2Behind : "");
     v.measureRings();
     v.kick();
   };
@@ -110,25 +137,19 @@ export function installQuestions(v) {
     var hadContext = v.filters.context;
     v.filters = { cats: null, modes: null, agent: "", state: "all", minWeight: 0, pending: false, allLinks: v.filters.allLinks,
       context: name === "always" }; // "what is always read?" is the one question about files and agents
-    if (v.selected >= 0 && name !== "heaviest") v.clearSelection();
+    if (v.selected >= 0) v.clearSelection();
     v.linesAnswer();
     if (name === "holds") v.filters.state = "holds";
     if (name === "always") v.filters.modes = new Set(["always"]);
     if (name === "conflict") v.filters.state = "conflict";
     if (name === "behind") v.filters.state = "behind";
     if (name === "pending") v.filters.pending = true;
-    if (name === "heaviest") v.filters.cats = new Set(["rule"]);
+    if (name === "heaviest") { v.filters.cats = new Set(["rule"]); v.filters.state = "holds"; }
     syncControls();
     v.applyFilters();
     if (hadContext !== v.filters.context && name !== "all") v.fit(); // the frame follows what is on the map
-    if (name === "heaviest") {
-      var best = -1;
-      for (var i = 0; i < v.N; i++) {
-        if (catOf(v.nodes[i]) !== "rule" || v.FADED[i] || v.HIDE[i]) continue;
-        if (best < 0 || (v.nodes[i].weight || 0) > (v.nodes[best].weight || 0)) best = i;
-      }
-      if (best >= 0) v.select(best, { focus: true });
-    } else if (name === "pending") { v.openQueue(); v.fit(); } // the map steps aside for the queue
+    if (name === "heaviest") { v.openRanking(); v.fit(); } // every rule, the heaviest first (panels.js)
+    else if (name === "pending") { v.openQueue(); v.fit(); } // the map steps aside for the queue
     else if (name === "all") { v.clearSelection(); v.fit(); }
   };
 
@@ -212,38 +233,47 @@ export function installQuestions(v) {
     v.root.querySelectorAll("[data-preset]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-preset") === v.activePreset ? "true" : "false"); });
   }
 
-  // the map key, in the map's own corner: what is law, what weighs, what needs you
+  // the map key, in the map's own corner: what is law, what weighs, what needs you. Each symbol is drawn
+  // by the map's own code in a box of one size (F-08)
+  var NOTE = "--lt-text-2";
+  function sym(specs, w) { return v.symbolBox(specs, w || 20, 18, 4.5); }
   v.buildKey = function () {
-    var K = v.T.key, T = v.T, d = function (style, cls) { return h("span", { class: "dot" + (cls ? " " + cls : ""), style: style }); };
+    var K = v.T.key, T = v.T, gap = function () { return h("span", { class: "gap" }); };
     var rows = [
-      h("p", null, [d("--dc: var(--lt-text-2)", "seal"), K.law, d("--dc: var(--lt-text-2); margin-left: 10px"), K.rest]),
-      h("p", null, [d("--dc: var(--lt-muted)", "small"), d("--dc: var(--lt-text-2)", "big"), K.weigh]),
-      h("p", null, [d("--dc: var(--lt-fam-1)"), d("--dc: var(--lt-fam-2)"), d("--dc: var(--lt-fam-3)"), K.colour])
+      h("p", null, [sym([{ shape: 5, token: NOTE }]), K.law, gap(), sym([{ shape: 0, token: NOTE }]), K.rest]),
+      h("p", null, [sym([{ shape: 0, token: "--lt-muted", x: 5, r: 2.2 }, { shape: 0, token: NOTE, x: 17, r: 6.5 }], 26), K.weigh]),
+      h("p", null, [sym([{ shape: 0, token: "--lt-fam-1" }]), sym([{ shape: 0, token: "--lt-fam-2" }]), sym([{ shape: 0, token: "--lt-fam-3" }]), K.colour])
     ];
     if (v.nodes.some(function (n) { return n.type === "Resolution"; })) {
-      rows.push(h("p", null, [h("span", { class: "dot alert blocking" }), T.prio.blocking, h("span", { class: "dot alert important", style: "margin-left: 10px" }), T.prio.important]));
+      rows.push(h("p", null, [sym([{ shape: 0, token: NOTE, r: 3.5, alert: 3 }]), T.prio.blocking, gap(), sym([{ shape: 0, token: NOTE, r: 3.5, alert: 2 }]), T.prio.important]));
     }
     v.$("key").replaceChildren.apply(v.$("key"), rows);
   };
   v.buildLegend = function () {
     var legend = v.$("legend"), K = v.T.key, T = v.T;
     legend.appendChild(h("li", { class: "lead" }, [h("b", { text: K.lead }), K.leadRest]));
-    var row = function (glyph, text) { legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, glyph), text])); };
-    var d = function (style, cls) { return h("span", { class: "dot" + (cls ? " " + cls : ""), style: style }); };
-    row([d("--dc: var(--lt-text-2)", "seal")], K.law);
-    row([d("--dc: var(--lt-text-2)")], K.rest);
-    row([d("--dc: var(--lt-muted)", "small"), d("--dc: var(--lt-text-2); margin-left: 3px", "big")], K.weigh);
+    var row = function (specs, text) {
+      legend.appendChild(h("li", null, [h("span", { class: "glyph", "aria-hidden": "true" }, [v.symbolBox(specs, 28, 22, 5.5)]), h("span", { text: text })]));
+    };
+    row([{ shape: 5, token: NOTE }], K.law);
+    row([{ shape: 0, token: NOTE }], K.rest);
+    row([{ shape: 0, token: "--lt-muted", x: 5, r: 2.6 }, { shape: 0, token: NOTE, x: 19, r: 7.5 }], K.weigh);
     // the communities that have their own colour, biggest first
     Object.keys(v.familyOf).sort(function (a, b) { return v.familyOf[a] < v.familyOf[b] ? -1 : 1; }).forEach(function (s) {
       if (v.familyOf[s] === FAMILY_OTHER) return;
-      row([d("--dc: var(--lt-" + v.familyOf[s] + ")")], v.sectorName(s));
+      row([{ shape: 0, token: "--lt-" + v.familyOf[s] }], v.sectorName(s));
     });
+    // files and agents, as they appear when a question or a click shows them: each agent with its logo
+    row([{ shape: 1, token: tokenOfKey("c-source"), r: 7 }], T.f2File);
+    var agents = [];
+    v.nodes.forEach(function (n) { if (n.type === "Agent" && agents.indexOf(n.label) < 0) agents.push(n.label); });
+    agents.forEach(function (name) { row([{ shape: 3, token: tokenOfKey("c-agent"), agent: name, r: 8.5 }], name); });
     if (v.nodes.some(function (n) { return n.type === "Resolution"; })) {
-      row([h("span", { class: "dot alert blocking" })], T.legend.blocking);
-      row([h("span", { class: "dot alert important" })], T.legend.important);
+      row([{ shape: 0, token: NOTE, r: 4.5, alert: 3 }], T.legend.blocking);
+      row([{ shape: 0, token: NOTE, r: 4.5, alert: 2 }], T.legend.important);
     }
-    row([d("--dc: var(--lt-muted)", "ringed")], T.legend.ring);
-    row([d("--dc: var(--lt-text-2)", "faded")], T.legend.faded);
+    row([{ shape: 0, token: NOTE, r: 5, always: true }], T.legend.ring);
+    row([{ shape: 0, token: NOTE, alpha: 0.3 }], T.legend.faded);
     legend.appendChild(h("li", { class: "note", text: T.legend.context }));
   };
 }

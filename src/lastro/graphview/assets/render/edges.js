@@ -1,6 +1,8 @@
 /* Links. Calm by default: a line is drawn only when the question asked is about
  * it, in buckets of state and opacity (one stroke per bucket). The links of the
- * note in focus grow out of it, one after the other, as luminous curves. */
+ * note in focus grow out of it, one after the other, as luminous curves. Files
+ * and agents are drawn before the links, so a line that crosses one stays in
+ * sight; a line that ends at one stops at its edge (F-09). */
 
 import { EDGE_STYLES } from "../state.js";
 import { easeOut, ramp } from "../motion.js";
@@ -19,6 +21,13 @@ export function curveTo(ctx, ax, ay, bx, by, t) {
   var q1x = c[0] + (bx - c[0]) * t, q1y = c[1] + (by - c[1]) * t;
   ctx.quadraticCurveTo(q0x, q0y, q0x + (q1x - q0x) * t, q0y + (q1y - q0y) * t);
 }
+// the part of the curve between t0 and t1, as one quadratic (its control point is the blossom of t0 and t1)
+export function curveSpan(ctx, ax, ay, bx, by, t0, t1) {
+  var c = bend(ax, ay, bx, by), u0 = 1 - t0, u1 = 1 - t1, m = u0 * t1 + t0 * u1;
+  ctx.moveTo(u0 * u0 * ax + 2 * u0 * t0 * c[0] + t0 * t0 * bx, u0 * u0 * ay + 2 * u0 * t0 * c[1] + t0 * t0 * by);
+  ctx.quadraticCurveTo(u0 * u1 * ax + m * c[0] + t0 * t1 * bx, u0 * u1 * ay + m * c[1] + t0 * t1 * by,
+    u1 * u1 * ax + 2 * u1 * t1 * c[0] + t1 * t1 * bx, u1 * u1 * ay + 2 * u1 * t1 * c[1] + t1 * t1 * by);
+}
 export function curvePoint(ax, ay, bx, by, t) {
   var c = bend(ax, ay, bx, by), u = 1 - t;
   return [u * u * ax + 2 * u * t * c[0] + t * t * bx, u * u * ay + 2 * u * t * c[1] + t * t * by];
@@ -26,6 +35,19 @@ export function curvePoint(ax, ay, bx, by, t) {
 
 export function installEdges(v) {
   var edgeOrder = null, edgeBucket = null;
+  // how far from its centre a link to this node stops: the edge of a file or an agent, 0 for a note (drawn over it)
+  function stopAt(i) {
+    var shape = v.styles[v.STY[i]].shape;
+    return shape === 3 ? v.SR[i] + 0.5 : shape === 1 ? v.SR[i] * 0.86 + 0.5 : 0;
+  }
+  // a link from s to t, grown to `grow` of its length, between the edges of the files and agents it joins
+  v.linkPath = function (ctx, s, t, grow) {
+    var ax = v.SX[s], ay = v.SY[s], bx = v.SX[t], by = v.SY[t];
+    var a = stopAt(s), b = stopAt(t);
+    if (!a && !b) { ctx.moveTo(ax, ay); curveTo(ctx, ax, ay, bx, by, grow); return; }
+    var len = 1.05 * Math.hypot(bx - ax, by - ay) || 1, t0 = Math.min(0.45, a / len), t1 = 1 - Math.min(0.45, b / len);
+    if (t1 > t0) curveSpan(ctx, ax, ay, bx, by, t0, t0 + (t1 - t0) * grow);
+  };
   v.edgeTone = function (i) { return v.styles[v.STY[i]] ? v.styles[v.STY[i]].color : v.colors.edge; };
   v.edgeStyleTable = function () {
     var colors = v.colors;
@@ -77,9 +99,7 @@ export function installEdges(v) {
       ctx.beginPath();
       for (var j = starts[b], end = starts[b] + counts[b]; j < end; j++) {
         e = edgeOrder[j];
-        var ax = SX[ES[e]], ay = SY[ES[e]];
-        ctx.moveTo(ax, ay);
-        curveTo(ctx, ax, ay, SX[EE[e]], SY[EE[e]], drawIn);
+        v.linkPath(ctx, ES[e], EE[e], drawIn);
       }
       ctx.stroke();
     }
@@ -89,8 +109,7 @@ export function installEdges(v) {
 
   // the links of the note in focus (clicked, or under the pointer) grow out of it, one after the other
   function drawFocusLinks(ts, FI, edgeStyle) {
-    var ctx = v.ctx, SX = v.SX, SY = v.SY, VC = v.VC, adjStart = v.adjStart, adjList = v.adjList;
-    var sxs = SX[FI], sys = SY[FI];
+    var ctx = v.ctx, VC = v.VC, adjStart = v.adjStart, adjList = v.adjList;
     for (var j = adjStart[FI]; j < adjStart[FI + 1]; j++) {
       var e = adjList[j], other = v.other(e, FI);
       if (VC[other] < 0.3) continue;
@@ -101,9 +120,9 @@ export function installEdges(v) {
       // a luminous line: a wide faint stroke under a fine bright one, curving gently
       ctx.strokeStyle = tone; ctx.setLineDash(es2[2] || []);
       ctx.lineWidth = es2[1] + 4; ctx.globalAlpha = lit * (v.dark ? 0.16 : 0.1);
-      ctx.beginPath(); ctx.moveTo(sxs, sys); curveTo(ctx, sxs, sys, SX[other], SY[other], grown); ctx.stroke();
+      ctx.beginPath(); v.linkPath(ctx, FI, other, grown); ctx.stroke();
       ctx.lineWidth = es2[1] + 0.3; ctx.globalAlpha = lit;
-      ctx.beginPath(); ctx.moveTo(sxs, sys); curveTo(ctx, sxs, sys, SX[other], SY[other], grown); ctx.stroke();
+      ctx.beginPath(); v.linkPath(ctx, FI, other, grown); ctx.stroke();
     }
     ctx.setLineDash([]);
   }

@@ -94,12 +94,16 @@ export function installState(v) {
   // Hubs: the notes that carry a label card at rest. The heaviest of the whole
   // notebook, at most two per community so every subject gets its voice, and each
   // community's leader when it weighs enough to lead it.
+  // Asked what was left behind, the hubs are among the notes left behind; asked which rule weighs most,
+  // they are the heaviest rules, whatever their community (QA-2026-12-10 F-11, F-12).
   v.computeHubs = function () {
-    var N = v.N, nodes = v.nodes, HUB = new Uint8Array(N), claims = [];
+    var N = v.N, nodes = v.nodes, HUB = new Uint8Array(N), claims = [], behind = !!v.askBehind, rules = v.activePreset === "heaviest";
     for (var i = 0; i < N; i++) {
-      if (NOTE_CATS.indexOf(catOf(nodes[i])) >= 0 && nodes[i].type !== "Group" && !v.FADED[i] && !v.HIDE[i]) claims.push(i);
+      if (NOTE_CATS.indexOf(catOf(nodes[i])) >= 0 && nodes[i].type !== "Group" && !!v.FADED[i] === behind && !v.HIDE[i] &&
+          (!rules || catOf(nodes[i]) === "rule")) claims.push(i);
     }
     claims.sort(function (a, b) { return (nodes[b].weight || 0) - (nodes[a].weight || 0) || (nodes[a].id < nodes[b].id ? -1 : 1); });
+    if (rules) { claims.slice(0, 8).forEach(function (c) { HUB[c] = 1; }); v.HUB = HUB; v.bySize = null; return; }
     var cap = Math.max(5, Math.min(10, Math.round(Math.sqrt(claims.length) / 1.5))), per = {}, taken = 0;
     claims.forEach(function (c) {
       var s = nodes[c].sector, w = nodes[c].weight || 0;

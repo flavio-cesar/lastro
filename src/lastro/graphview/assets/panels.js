@@ -1,7 +1,9 @@
 /* The detail panel: one note, said once. Its title (the whole sentence when the
  * label only shortens it), the words of the source with a way to open the file,
  * what it waits for, a few facts as icons, why it weighs what it weighs, its links.
- * An agent shows what it reads at start, as a short list by folder. */
+ * An agent shows what it reads at start, as a short list by folder.
+ * Also here: the ranking of "which rule weighs most?" (F-11) and the key that opens
+ * and closes at any width, remembered (F-10). */
 
 import { h } from "./dom.js";
 import { catOf, fileName, humanLabel } from "./state.js";
@@ -14,13 +16,17 @@ function same(a, b) {
 }
 const FIRST_GROUPS = 2, FIRST_ITEMS = 4;
 
+const RANK_FIRST = 30, KEY_STORE = "lastro-key";
+
 export function installPanels(v) {
   var T = v.T;
-  v.panelOpen = function () { return v.$("panel").hasAttribute("data-open") || v.$("queue").hasAttribute("data-open"); };
+  var PANELS = ["panel", "queue", "rank"];
+  v.panelOpen = function () { return PANELS.some(function (p) { var el = v.$(p); return !!el && el.hasAttribute("data-open"); }); };
   v.openPanel = function (id) {
     if (id === "panel" && v.opts.embedded) id = null; // embedded: the host opens its own panel (onSelect)
-    ["panel", "queue"].forEach(function (p) {
+    PANELS.forEach(function (p) {
       var el = v.$(p), open = p === id;
+      if (!el) return;
       if (open) { el.setAttribute("data-open", ""); el.removeAttribute("inert"); el.setAttribute("aria-hidden", "false"); }
       else { el.removeAttribute("data-open"); el.setAttribute("inert", ""); el.setAttribute("aria-hidden", "true"); }
     });
@@ -239,5 +245,69 @@ export function installPanels(v) {
         fillTokens();
       });
     });
+  }
+
+  // --- "which rule weighs most?": every rule that holds, the heaviest first, its weight beside it (F-11)
+  var CLOSE = v.icon("i-close");
+  var rank = h("aside", { class: "panel rank", id: v.p + "rank", "aria-labelledby": v.p + "r-title" }, [
+    h("div", { class: "panel-head" }, [h("p", { class: "kind", id: v.p + "r-count" }),
+      h("button", { class: "icon", type: "button", title: T.close, html: CLOSE + '<span class="sr-only"></span>', on: { click: function () { v.openPanel(null); } } })]),
+    h("h2", { class: "panel-title", id: v.p + "r-title", tabindex: "-1", text: T.f2RankTitle }),
+    h("ol", { class: "rank-list", id: v.p + "r-items" })
+  ]);
+  rank.querySelector(".sr-only").textContent = T.close;
+  v.root.appendChild(rank);
+  v.listen(document, "keydown", function (ev) {
+    if (ev.key === "Escape" && rank.hasAttribute("data-open") && (!v.onScreen || v.onScreen())) v.openPanel(null);
+  });
+  v.openRanking = function () {
+    var rows = [];
+    for (var i = 0; i < v.N; i++) if (catOf(v.nodes[i]) === "rule" && !v.FADED[i] && !v.HIDE[i]) rows.push(i);
+    rows.sort(function (a, b) { return (v.nodes[b].weight || 0) - (v.nodes[a].weight || 0) || (humanLabel(v.nodes[a]) < humanLabel(v.nodes[b]) ? -1 : 1); });
+    var list = v.$("r-items");
+    list.replaceChildren();
+    v.$("r-count").textContent = T.f2RankCount(rows.length);
+    var show = function (from, to) {
+      rows.slice(from, to).forEach(function (j) {
+        list.appendChild(h("li", null, [h("button", { type: "button", on: { click: function () { v.select(j, { keyboard: true }); } } }, [
+          v.noteDot(j), h("span", { class: "txt", text: humanLabel(v.nodes[j]) }), h("span", { class: "num", text: String(v.nodes[j].weight || 0) })
+        ])]));
+      });
+    };
+    show(0, RANK_FIRST);
+    var old = rank.querySelector(".more");
+    if (old) old.remove();
+    if (rows.length > RANK_FIRST) {
+      var more = h("button", { class: "link more", type: "button", text: T.showMore(rows.length - RANK_FIRST), on: { click: function () { more.remove(); show(RANK_FIRST, rows.length); } } });
+      rank.appendChild(more);
+    }
+    v.openPanel("rank");
+    v.$("r-title").focus({ preventScroll: true });
+  };
+
+  // --- the key: a small button folds and opens it at any width, and the choice is kept (F-10).
+  // With no choice yet it is open on a wide map and folded on a phone or a narrow map (camera.js data-key-fold).
+  var key = v.$("key"), keyBtn = v.$("key-btn");
+  function stored() { try { return localStorage.getItem(KEY_STORE); } catch (e) { return null; } }
+  function syncKey() { keyBtn.setAttribute("aria-expanded", key.hasAttribute("data-open") ? "true" : "false"); }
+  function keyDefault() {
+    var saved = stored();
+    key.toggleAttribute("data-open", saved ? saved === "1" : !(v.root.hasAttribute("data-key-fold") || window.innerWidth <= 760));
+    syncKey();
+  }
+  function remember() { try { localStorage.setItem(KEY_STORE, key.hasAttribute("data-open") ? "1" : "0"); } catch (e) { /* storage may be off for files */ } }
+  // the button's own toggle (interaction.js) flips data-open; this keeps the choice once it has flipped
+  v.listen(keyBtn, "click", function () { setTimeout(function () { if (!v.dead) { remember(); syncKey(); } }, 0); });
+  v.toggleKey = function (open) {
+    key.toggleAttribute("data-open", open == null ? !key.hasAttribute("data-open") : !!open);
+    remember(); syncKey();
+    v.kick(); // the names step aside from the key, or take the room back
+    return key.hasAttribute("data-open");
+  };
+  keyDefault();
+  if (window.MutationObserver) {
+    var fold = new MutationObserver(function () { if (!stored()) { keyDefault(); v.kick(); } });
+    fold.observe(v.root, { attributes: true, attributeFilter: ["data-key-fold"] });
+    v.addCleanup(function () { fold.disconnect(); });
   }
 }

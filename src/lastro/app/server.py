@@ -14,6 +14,9 @@ Routes:
     POST /api/decide   {"item", "effect", "text"?, "reason"?}
     POST /api/file     {"path", "text", "sha256"}
     GET  /graph/...                the graph's ES modules and graph.css (src/lastro/graphview/assets, no data)
+    GET  /logos/                   {"logos": {agent slug: file}} of the folder logos/ beside the workspace.yaml
+    GET  /logos/<file>             one of those logos (.svg, .png, .webp), read only, never a file outside the folder
+                                   (an <img> sends no token: these two ask only the Host and a same-site fetch)
 
 The guard, on every request: the Host must be this server (127.0.0.1 or
 localhost on its port), so a page that rebinds a name to 127.0.0.1 gets
@@ -147,6 +150,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._asset(route[len("/brand/"):], BRAND)
         if route.startswith("/graph/"):
             return self._asset(route[len("/graph/"):], GRAPH)
+        if route.startswith("/logos/"):
+            return self._logo(route[len("/logos/"):])
         if route.startswith("/api/"):
             problem = self._api_ok(post=False)
             if problem:
@@ -155,6 +160,21 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/favicon.ico":
             return self._send(204, b"", "text/plain")
         return self._problem(404, "not found", route)
+
+    def _logo(self, name: str) -> None:
+        """The agents' logos of the person's workspace (QA-2026-12-10 F-13): the list, or one file by its checked name."""
+        from lastro.app.graphs import LOGO_TYPES, list_logos, logo_file, logo_folder
+
+        if (self.headers.get("Sec-Fetch-Site") or "same-origin") not in ("same-origin", "none"):
+            return self._problem(403, "refused", "cross-site request")
+        folder = logo_folder(self.server.api.ctx.where)
+        if not name:
+            return self._json(200, {"logos": list_logos(folder)})
+        target = logo_file(folder, name)
+        if target is None:
+            return self._problem(404, "not found", "no such logo")
+        # an SVG opened on its own runs nothing: no script, no style from outside, no frame
+        self._send(200, target.read_bytes(), LOGO_TYPES[target.suffix.casefold()], "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 
     def do_POST(self) -> None:
         if not self._host_ok():
