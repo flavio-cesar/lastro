@@ -80,6 +80,8 @@ class Api:
     def __init__(self, ctx: Context):
         self.ctx = ctx
         self.files = Files(ctx.where, ctx.read_only, ctx.backups)
+        if ctx.demo and ctx.where.workspace is not None:  # the invented notebook: its place in the repository
+            self.files.demo_copy = Path(ctx.where.workspace.source).parent
         self.knowledge = Knowledge(ctx.where.vaults)
         self.graphs = Graphs(ctx.where.vaults, ctx.workdir / "graph", ctx.lang)
         self.records = _records(ctx.resolutions)

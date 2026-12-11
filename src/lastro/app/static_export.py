@@ -26,11 +26,12 @@ from pathlib import Path
 from typing import Any
 
 from lastro.app.api import Api, ApiError
+from lastro.app.files import DEMO_SHOWN_AS
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 BRAND = Path(__file__).resolve().parent.parent / "brand"
 GRAPH = Path(__file__).resolve().parent.parent / "graphview" / "assets"
-SHOWN_AS = "examples/notebook-demo"   # where the invented notebook lives in the repository
+SHOWN_AS = DEMO_SHOWN_AS  # where the invented notebook lives in the repository
 DATA = "static-data"
 COPIED = {".html", ".js", ".css", ".svg", ".woff2", ".png", ".json", ".txt"}
 REWRITTEN = {".html", ".js", ".css"}
