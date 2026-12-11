@@ -1,8 +1,8 @@
 # Lastro
 
-You removed a rule last week. Two files your agents read at every start still say it, and one of your three agents never opens your notes at all.
+**You removed a rule last week. Two files your agents read at every start still say it, and one of your three agents never opens your notes at all.**
 
-Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
+Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, checks every quote it extracts word for word against the file, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction and stale copy in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
 
 ![The graph page of the invented notebook: the notebook as a lit orb in the centre, one coloured community per subject around it, laws drawn as seals, the heaviest notes with a label card, and a red or amber ring on each note that waits for a decision](docs/images/graph-page.png)
 
@@ -127,6 +127,12 @@ A flat file can hold the same sentences. It cannot say which copy is stale, whic
 
 Eight more answer the rest: `in-force` (by weight, with the reason), `stale-copies`, `unreached` (a rule in force that sits in a file no agent opens), `coverage` (one row with the number of files and claims, and how many files lack a card and how many claims lack the file and line they came from: on a sound load both are 0), `decision-queue`, `brief`, `heavy-vs-daily` and `research-for`.
 
+Each one runs on any notebook vault, the committed store of the invented notebook included (`lastro query --vault <vault>` with no name lists them):
+
+```
+python -m lastro query --vault examples/notebook-demo/store/studio conflicts-by-precedence
+```
+
 `visibility-gap`, in full:
 
 ```cypher
@@ -153,7 +159,7 @@ What Lastro uses from Relate:
 | Explicit transactions: a notebook lands whole or not at all | `lastro load-graph`, one per vault |
 | Cypher: variable-length paths, `EXISTS { }` and `CALL { }` subqueries, `UNION ALL`, list comprehensions | `queries/v2/*.cypher` |
 
-Three things measured on relate-db 1.4.0 shaped the code. It does not accept YAML anchors in the ontology. It checks property types but not the two ends of a relationship, nor whether the relationship type was declared, so Lastro checks every link against the ontology before it writes. And a second process that opens a Markdown store while the first is saving makes the save fail, so one program owns each vault and agents never open it. [docs/v2-architecture.md](docs/v2-architecture.md) has the design.
+[docs/v2-architecture.md](docs/v2-architecture.md) has the design.
 
 ## Setup and run
 
@@ -210,7 +216,19 @@ python -m lastro export-graph --vault <vault> --out <run>/graph-data
 python -m lastro graph --data <run>/graph-data/skeleton.json --details <run>/graph-data/details --out <page folder>
 ```
 
-`init` proposes a `lastro.yaml` for a notebook that exists (which folder is law, state, log, plan or research; the reading order; the decision marks) and writes nothing unless you add `--write`. It maps; it never moves or renames a file. The packs are plain text files with their instructions at the top: give each one to the reader model of the agent you use, in an empty folder. `judge --dry-run` writes the requests without calling anything; without it, `judge` runs Claude Code's `claude -p` with the login you already have, one process at a time. `install-block` shows the lines (five at most) it would add to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` and only writes them with `--write`; `uninstall-block` takes them out byte for byte.
+`init` proposes a `lastro.yaml` for a notebook that exists (which folder is law, state, log, plan or research; the reading order; the decision marks) and writes nothing unless you add `--write`. It maps; it never moves or renames a file. The packs are plain text files with their instructions at the top: give each one to the reader model of the agent you use, in an empty folder. `judge --dry-run` writes the requests without calling anything; without it, `judge` runs Claude Code's `claude -p` with the login you already have, one process at a time.
+
+### Use it from your coding agent (MCP and hooks)
+
+Agents never open a vault. A managed block in their instruction files tells them to read the vault's `BRIEF.md`, to run `check-action` before a step that is hard to undo and to `capture` what they learn as a draft; a local MCP server serves the same as five tools (`brief`, `check`, `capture`, `audit_review`, `timeline`):
+
+```
+python -m lastro install-block <project folder> --vault <notebook vault>
+python -m lastro agent-serve --vault <notebook vault> --transport stdio
+python -m lastro install-hook-v2 <project folder> --vault <notebook vault>
+```
+
+`install-block` shows the lines (five at most) it would add to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` and writes them only with `--write`; `uninstall-block` takes them out byte for byte. `install-hook-v2` adds a Claude Code hook that hands over the brief at session start and asks `check-action` before a shell command (also only with `--write`). `check-action` exits with code 3 when an open blocking item touches the command, and `capture` only ever writes a draft.
 
 `python -m lastro --help` lists every command. [tools/readme_check.py](tools/readme_check.py) runs the commands of this page and fails if one fails or if the clone changes.
 
@@ -233,8 +251,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the `dev` ext
 | `queries/v2/` | the 13 named queries of a notebook vault |
 | `src/lastro/schema/` | the v2 ontology, the data contracts and the reader header |
 | the graph page | a folder written by `lastro graph`: `index.html`, one script, one stylesheet and the data as `.js` files |
-| `vault/` | the store of the first version (32 rules about one workstation), frozen by hash for its evaluation |
-| `eval/` | the tasks, the preregistration, the recorded runs and the results of the first version's evaluation |
+| `vault/` | v1 baseline, frozen: the store of the first version (32 rules about one workstation), locked by hash for its evaluation |
+| `eval/` | v1 baseline, frozen: the tasks, the preregistration, the recorded runs and the results of the first version's evaluation |
 
 A real corpus never goes in the repository. The measurements below were taken on a private copy outside it.
 
@@ -275,18 +293,7 @@ Taken from 6 to 7 December 2026 on the author's notes, with private names replac
 
 **Reading chains.** A fresh reader process starts with 4,796 tokens in Claude Code, 17,718 in Codex (31,167 before its extra features are turned off) and 18,607 in Antigravity. The inventory of 4,197 files takes 13 to 16 seconds. Claude Code reads 10.7 thousand tokens at every start and 324 thousand when called for a notebook; Codex 5.5 thousand and 244 thousand. Antigravity starts with its 162-token instruction file and, when called, reaches the notebooks through the installed skills, as Codex does (that count was not taken again after the inventory learned its skill folders). What it never reaches is Claude Code's memory.
 
-**Readers.** Two pilots on the same files, scored against a gold written in two passes by two model families and checked word for word by script. Coverage is the share of the gold's claims a reader found; an invented quote is one the checker threw away.
-
-| Reader | Pack | Coverage | Invented quotes | Status right | Cost per pack |
-|---|---|---|---|---|---|
-| Claude Haiku 5.5 | 105k tokens | 41% | 2.0% | not scored | about US$0.90 at API prices |
-| Gemini 4 Hydrogen, low | 105k | 23% | 4.2% | not scored | 2% of the 5-hour window, 1% of the week |
-| GPT-6 Luna | 105k | 14% | 5.6% | not scored | 1% of the 5-hour window |
-| Claude Haiku 5.5 | 49k | **80%** (98% counting joined items) | 3.2% | 87% | about US$0.85 at API prices |
-| Claude Sonnet 5.5 | 49k | 74% (86%) | 1.6% | 94% | about US$2.30 at API prices |
-| Gemini 4 Hydrogen, medium | 49k | 53% (86%) | 0.4% | 94% | 3% of the 5-hour window, 1% of the week |
-
-The runs used the subscriptions; the dollar figures are what the same tokens would cost at list prices.
+**Readers.** Two pilots measured cheap reader models on the same files against a gold checked word for word: the best found 80% of the claims, with 3.2% of its quotes thrown away by the checker. Every reader, pack size and cost is in [docs/v2-measurements.md](docs/v2-measurements.md).
 
 **What went wrong on the way, and what changed.**
 
@@ -322,20 +329,18 @@ For any other model: `lastro bench` runs the invented notebook's gold on it and 
 - **Answers are written by `apply`, one item at a time.** `lastro app` records the answer and can edit a note (only from the bytes you read, with a copy kept first); turning an approved item into a text change stays with `lastro apply`.
 - **One notebook per map.** The map shows one vault at a time; `lastro app` switches between them.
 - **Platform barriers.** Antigravity has no flag to start without its global instruction file and MCP tools, so its base is the largest. Codex needs its Windows sandbox setting passed by hand when the user configuration is ignored.
-- **One Relate process per vault, and the engine is pinned** to `relate-db==1.4.0`.
+- **One Relate process per vault, and the engine is pinned** to `relate-db==1.4.0`. Three things measured on that version shaped the code. It does not accept YAML anchors in the ontology. It checks property types but not the two ends of a relationship, nor whether the relationship type was declared, so Lastro checks every link against the ontology before it writes. And a second process that opens a Markdown store while the first is saving makes the save fail, so one program owns each vault and agents never open it.
 
 [docs/limits.md](docs/limits.md) has the limits of the first version.
 
 ## Where it started
 
-The first version of Lastro (27 to 28 November 2026) kept one person's corrections as rules tied to the incident behind them and to anchors on disk: when an anchor changes, the rule drops to review. It is still here, with its vault of 32 rules, its six queries and a preregistered evaluation that ended in a null result: with Lastro the agent broke a rule in 13% of 60 dry runs, against 27% with nothing and 23% with a flat file, and the intervals overlap.
+The first version (27 to 28 November 2026) kept 32 hand-written rules about one workstation in `vault/`, tied to the incident behind each one. Its preregistered evaluation found no clear difference from a flat file (the intervals overlap), which is what led to this version. It still runs, and [docs/evaluation.md](docs/evaluation.md), [docs/architecture.md](docs/architecture.md) and [docs/lineage.md](docs/lineage.md) have the detail:
 
 ```
 python -m lastro demo
 python -m lastro eval --offline
 ```
-
-The first runs its walk-through on a temporary copy of a starter vault. The second checks the hashes of the frozen evaluation and grades the 288 recorded runs again, with no network. [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md) and [docs/coexistence-test.md](docs/coexistence-test.md) have the detail, and [docs/lineage.md](docs/lineage.md) names the work Lastro stands next to.
 
 ## AI tools used
 
