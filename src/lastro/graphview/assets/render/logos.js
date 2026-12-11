@@ -2,7 +2,7 @@
  * NOTICE.md says where each came from): the page carries their path data here, so it also
  * opens from disk, and tints them with the theme's ink. Any other agent can have its own:
  * the app lists a folder `logos/` beside the person's workspace.yaml (GET /logos/, then
- * /logos/<file>; docs/logos-dos-agentes.md) and that picture wins, drawn as it is. Without
+ * /logos/<file>; docs/agent-logos.md) and that picture wins, drawn as it is. Without
  * a logo the agent is a seal with its initial (symbols.js). An image draws once it has
  * loaded; until then, and while a new tint loads, the one before it stays: no flash. */
 

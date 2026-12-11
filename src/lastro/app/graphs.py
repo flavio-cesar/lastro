@@ -25,7 +25,7 @@ from lastro.decide import Vault
 WAITING = ("open", "deferred")  # the queue's rule (Api.state): only these still wait for the person
 
 # The logos of the person's own agents (QA-2026-12-10 F-13): a folder `logos/` beside the workspace.yaml,
-# one file per agent, `<agent name in lowercase, words joined by ->.svg|png|webp` (docs/logos-dos-agentes.md).
+# one file per agent, `<agent name in lowercase, words joined by ->.svg|png|webp` (docs/agent-logos.md).
 # Read only, and never a file outside that folder: the name is checked before any path is made of it.
 LOGO_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}\.(svg|png|webp)$")
 LOGO_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp"}
