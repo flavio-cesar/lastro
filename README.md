@@ -4,7 +4,7 @@
 
 Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, checks every quote it extracts word for word against the file, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction and stale copy in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
 
-![The graph page of the invented notebook: the notebook as a lit orb in the centre, one coloured community per subject around it, laws drawn as seals, the heaviest notes with a label card, and a red or amber ring on each note that waits for a decision](docs/images/graph-page.png)
+![The Map screen of lastro app on the invented notebook, asked "Where notes disagree": the notebook as a lit orb in the centre, one coloured community per subject around it, and red and amber lines between the notes that contradict each other, blocking ones in red](docs/images/app-map.png)
 
 *Lastro* is Portuguese for ballast, the weight that keeps a ship steady, and for the backing behind a claim.
 
@@ -32,6 +32,8 @@ No API key, no account, no model and no network after the install. Everything be
    ```
 
 3. **Open the app (2 minutes).** `.venv/bin/python -m lastro app --demo` opens your browser on a local server. Look at **Decisions** (14 cards for the queue's 24 items, the replaced deploy rule first: answer it, then undo), **Reader** (a card's file, with the line it points at lit up) and **Map** (ask "Where notes disagree", click a note to read it beside the map).
+
+   ![The Decisions screen: the replaced deploy rule as the first blocking card, with your new rule (A) and the old line still in the guide (B), each with its file and line, and the answers](docs/images/app-decisions.png)
 
 4. **Ask the committed store (30 seconds).** The vaults the demo builds are in [examples/notebook-demo/store/](examples/notebook-demo/store/). Which rules in force does one agent read and another never see (claim, file, agent: three hops)?
 
