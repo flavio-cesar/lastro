@@ -850,6 +850,26 @@ def cmd_repair(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_scan(args: argparse.Namespace) -> int:
+    from lastro import scan
+
+    try:
+        report = scan.run(args.path, args.out, say=lambda text: print(text, file=sys.stderr, flush=True))
+    except scan.ScanError as exc:
+        print(f"lastro: {exc}", file=sys.stderr)
+        return 1
+    if not _emit(args, report):
+        print(scan.text(report))
+    if args.app:
+        if not report["store"]:
+            print("lastro: no agent file found, so there is nothing to open in the app", file=sys.stderr)
+            return 0
+        from lastro.app.server import serve
+
+        return serve(scan.app_context(report), args.port, open_browser=not args.no_browser)
+    return 0
+
+
 def cmd_graph(args: argparse.Namespace) -> int:
     from lastro.graphview import export
 
@@ -1095,7 +1115,18 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--python", help="interpreter the hooks call (default: python, or python3 when that is what the system has)")
             sub.add_argument("--url", default="http://127.0.0.1:17717/mcp", help="where `lastro serve` listens")
 
-    graph = add("graph", cmd_graph, "write the graph page: a small folder that opens from disk, with no server and no network")
+    scan = with_json(add(
+        "scan", cmd_scan,
+        "what the coding agents of a project read, asked through Relate: reading chains, copies that drifted, "
+        "rules one agent never reads, suspected conflicts. No model, no key, no network; nothing is written in PATH",
+    ))
+    scan.add_argument("path", nargs="?", default=".", metavar="PATH", help="the project folder (default: .)")
+    scan.add_argument("--out", metavar="DIR", help="an empty folder outside PATH for the store and every step's files (default: a new temporary folder)")
+    scan.add_argument("--app", action="store_true", help="then open `lastro app` on the result, read only: the map and the reader of the project")
+    scan.add_argument("--port", type=int, default=0, help="with --app: the port (default: a free one)")
+    scan.add_argument("--no-browser", action="store_true", help="with --app: print the address and do not open a browser")
+
+    graph = add("graph", cmd_graph,"write the graph page: a small folder that opens from disk, with no server and no network")
     source = graph.add_mutually_exclusive_group(required=True)
     source.add_argument("--data", metavar="FILE", help="graph skeleton, JSON in the graph-data contract v1")
     source.add_argument("--demo", choices=("notebook", "synthetic"), help="invented data: a demo notebook, or 10 000 nodes to measure")
