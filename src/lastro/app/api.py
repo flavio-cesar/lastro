@@ -48,6 +48,7 @@ class Context:
     backups: Path | None
     resolutions: list[Path] = field(default_factory=list)   # resolutions.jsonl files, for `options`
     demo: bool = False
+    source: str = ""                  # "scan": opened by `lastro scan --app`, which never builds a decision queue
 
 
 def _records(paths: list[Path]) -> dict[str, dict[str, Any]]:
@@ -105,7 +106,7 @@ class Api:
     def state(self) -> dict[str, Any]:
         ws = self.ctx.where.workspace
         return {
-            "lang": self.ctx.lang, "read_only": self.ctx.read_only, "demo": self.ctx.demo,
+            "lang": self.ctx.lang, "read_only": self.ctx.read_only, "demo": self.ctx.demo, "source": self.ctx.source or None,
             "owner": (ws.reader_context.get("owner") if ws else None) or "",
             "notebooks": self.graphs.notebooks(),
             "counts": self.counts(),

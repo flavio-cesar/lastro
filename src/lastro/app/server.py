@@ -269,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(ctx: Context, port: int = 0, open_browser: bool = True, quiet: bool = True) -> int:
     server = AppServer(Api(ctx), port, quiet)
-    url = server.url()
+    url = server.url("#/mapa" if ctx.source == "scan" else "#/decisoes")  # the scan judges nothing: open on its map
 
     def warm() -> None:  # read the vaults and list the notes while the browser opens
         try:

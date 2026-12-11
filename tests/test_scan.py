@@ -124,7 +124,8 @@ def test_queries_and_store_are_shown(scanned):
     assert "boot-chain" in report["queries"]["agents"] and "visibility-gap" in report["queries"]["gap"]
     store = Path(report["store"])
     assert (store / ".relate").is_dir() and project not in store.parents
-    assert str(store.as_posix()) in report["relate"]["bash"]
+    assert report["open_with"] == f'lastro query --vault "{store.as_posix()}" boot-chain'
+    assert "relate -d" not in scan.text(report)
     text = scan.text(report)
     for line in ("Agents and what each reads, in order", "Copies of one file in different places",
                  "Rules one agent reads and another never does", "How each section was asked"):
@@ -164,11 +165,37 @@ def test_a_project_with_no_agent_file(tmp_path, capsys):
 
 def test_rule_lines_skip_headings_code_and_front_matter():
     text = "---\nname: x\ndescription: words words words\n---\n# A heading with many words\n\n```\n- not a rule at all\n```\n" \
-           "- [ ] Check the box before you merge.\n| a | b | c |\nShort one.\nA sentence line counts as a rule.\n"
+           "- [ ] Check the box before you merge.\n| a | b | c |\nShort one.\nA sentence line counts as a rule.\n" \
+           "\n- Use the skill\n  studio-orchestrator for the site.\n- Next item here now.\n"
     assert scan.rule_lines(text) == [
-        (10, "- [ ] Check the box before you merge.", "Check the box before you merge."),
-        (13, "A sentence line counts as a rule.", "A sentence line counts as a rule."),
+        (10, 10, "- [ ] Check the box before you merge.", "Check the box before you merge."),
+        (12, 13, "Short one. A sentence line counts as a rule.", "Short one. A sentence line counts as a rule."),
+        (15, 16, "- Use the skill studio-orchestrator for the site.", "Use the skill studio-orchestrator for the site."),
+        (17, 17, "- Next item here now.", "Next item here now."),
     ]
+
+
+def test_index_lines_are_not_rules_to_compare():
+    for line in ("focus-and-pending: where things stand", "README.md: how to start", "docs/api_v2: the endpoints"):
+        assert scan.INDEX_LINE.match(line), line
+    for line in ("Rule: never push to main.", "Never push to main: ask first.", "Use npm: it is the standard here."):
+        assert not scan.INDEX_LINE.match(line), line
+
+
+def test_suspected_pairs_seen_through_a_copy_or_an_index_line_drop_out(tmp_path):
+    project = tmp_path / "proj"
+    skill = "- Tag the release before the merge.\n- At the end, write where things stand in focus-and-pending.\n"
+    for rel, text in {
+        "CLAUDE.md": "- Tag the release after the merge.\n- focus-and-pending: where things stand today.\n",
+        "AGENTS.md": "- Keep functions short and named.\n",
+        ".claude/skills/y/SKILL.md": skill, ".agents/skills/y/SKILL.md": skill,
+    }.items():
+        (project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (project / rel).write_text(text, encoding="utf-8")
+    report = scan.run(project, tmp_path / "out")
+    assert [(s["a"]["path"], s["a"]["line"], s["b"]["path"], s["b"]["line"]) for s in report["suspected"]] == [
+        (".agents/skills/y/SKILL.md", 1, "CLAUDE.md", 1)]
+    assert report["copies"][0]["identical"] is True
 
 
 def test_cursor_rule_without_always_apply_is_on_task(tmp_path):
@@ -221,7 +248,7 @@ def test_limits_cut_with_a_note(tmp_path, monkeypatch):
     assert report["warnings"] == [
         "1 linked file(s) over 200 bytes left out",
         "only the first 3 of 4 linked files followed",
-        "only the first 6 of 17 rule lines loaded (files read at every start first)",
+        "only the first 6 of 17 rules loaded (files read at every start first)",
     ]
     assert report["summary"]["rules"] <= 6
     claude = next(a for a in report["agents"] if a["name"] == "claude-code")
@@ -234,7 +261,7 @@ def test_progress_goes_to_stderr(tmp_path, capsys):
     assert cli.main(["scan", str(project), "--out", str(tmp_path / "out"), "--json"]) == 0
     captured = capsys.readouterr()
     json.loads(captured.out)  # stdout stays pure JSON
-    assert "scanning" in captured.err and "loading 15 rule lines into Relate" in captured.err
+    assert "scanning" in captured.err and "loading 15 rules into Relate" in captured.err
 
 
 # --- --app ------------------------------------------------------------------------------------
@@ -261,7 +288,7 @@ def test_app_on_the_scan_is_read_only_and_has_no_decisions(scanned):
     thread.start()
     try:
         status, state = _get(server.port, "/api/state", server.token)
-        assert status == 200 and state["read_only"] is True
+        assert status == 200 and state["read_only"] is True and state["source"] == "scan"
         status, queue = _get(server.port, "/api/queue", server.token)
         assert status == 200 and queue["items"] == []
         status, files = _get(server.port, "/api/tree", server.token)
@@ -297,6 +324,7 @@ def test_scan_app_command_starts_and_stops(tmp_path):
             found = re.search(r"Lastro is open at (http://127\.0\.0\.1:(\d+)\S*)", line)
             if found:
                 url, port = found.group(1), int(found.group(2))
+        assert url.endswith("#/mapa"), url  # the scan judges nothing: the printed address opens the map
         status, page = _get(port, "/")
         assert status == 200 and b"<html" in page.lower()
     finally:
@@ -304,3 +332,24 @@ def test_scan_app_command_starts_and_stops(tmp_path):
         proc.wait(timeout=20)
     assert proc.poll() is not None
     assert tree(project) == before
+
+
+def test_app_from_the_scan_opens_on_the_map_and_never_says_all_decided():
+    """router.js `home()` run by Node; Decisions' empty list says the scan judges nothing (QA: "Every item is decided")."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is not installed")
+    assets = Path(__file__).resolve().parents[1] / "src" / "lastro" / "app" / "assets"
+    script = (f"import {{ home }} from {json.dumps((assets / 'router.js').as_uri())};"
+              "console.log(JSON.stringify([home({source: 'scan'}), home({source: null}), home({demo: true}), home(null)]));")
+    out = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == ["#/mapa", "#/decisoes", "#/decisoes", "#/decisoes"]
+    main = (assets / "main.js").read_text(encoding="utf-8")
+    assert 'history.replaceState(null, "", home(state))' in main
+    decisions = (assets / "screens" / "decisoes.js").read_text(encoding="utf-8")
+    assert 'ctx.state.source === "scan" ? scanEmpty() : empty()' in decisions
+    assert "lastro scan does not judge: no decisions here." in decisions
+    assert 'if (ctx.state.source === "scan" && !state.items.length) clear(head);' in decisions
+    server = (assets.parents[0] / "server.py").read_text(encoding="utf-8")
+    assert 'server.url("#/mapa" if ctx.source == "scan" else "#/decisoes")' in server

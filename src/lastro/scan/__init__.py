@@ -38,6 +38,7 @@ LINKED_SUFFIXES = (".md", ".mdc", ".txt")
 MAX_RULES = 500                  # rule lines loaded into the store (the load writes one note per rule: 2 000 took 30 s)
 LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$")
 MIN_RULE_WORDS = 3
+INDEX_LINE = re.compile(r"^[\w\[\]]*[-./_][\w\-./\[\]]*\s*:\s")  # "file-name: what it holds", a line of an index
 
 Q_CHAIN = "boot-chain"
 Q_GAP = "visibility-gap"
@@ -62,10 +63,12 @@ class ScanError(ValueError):
 # --- the rules of a file, with no model ---------------------------------------------------------
 
 
-def rule_lines(text: str) -> list[tuple[int, str, str]]:
-    """(line, quote, statement) of every list item and sentence line of at least three words.
+def rule_lines(text: str) -> list[tuple[int, int, str, str]]:
+    """(first line, last line, quote, statement) of every list item and paragraph of at least three words.
 
-    Headings, tables, code blocks, HTML and the front matter are not rules.
+    A line that goes on from the line above (no blank line, not a new item) belongs to the same rule, so a
+    sentence wrapped over two lines stays one rule. Headings, tables, code blocks, HTML and the front
+    matter are not rules.
     """
     lines = text.split("\n")
     start = 0
@@ -74,8 +77,17 @@ def rule_lines(text: str) -> list[tuple[int, str, str]]:
             if lines[n].strip() == "---":
                 start = n + 1
                 break
-    found = []
+    found: list[tuple[int, int, str, str]] = []
+    block: list[tuple[int, str, str]] = []  # (line, stripped text, body without the list mark)
     fence = ""
+
+    def flush() -> None:
+        if block:
+            statement = " ".join(strip_markdown(" ".join(body for _, _, body in block)).split())
+            if len(statement.split()) >= MIN_RULE_WORDS:
+                found.append((block[0][0], block[-1][0], " ".join(text for _, text, _ in block), statement[:400]))
+            block.clear()
+
     for n in range(start, len(lines)):
         line = lines[n]
         mark = FENCE.match(line)
@@ -84,17 +96,20 @@ def rule_lines(text: str) -> list[tuple[int, str, str]]:
                 fence = ""
             continue
         if mark:
+            flush()
             fence = mark.group(1)
             continue
         stripped = line.strip()
         if not stripped or stripped.startswith(("#", "|", "<", "---", "***", "___")):
+            flush()
             continue
         item = LIST_LINE.match(line)
-        body = item.group(1) if item else stripped.lstrip("> ").strip()
-        statement = " ".join(strip_markdown(body).split())
-        if len(statement.split()) < MIN_RULE_WORDS:
-            continue
-        found.append((n + 1, stripped, statement[:400]))
+        if item:
+            flush()
+            block.append((n + 1, stripped, item.group(1)))
+        else:
+            block.append((n + 1, stripped, stripped.lstrip("> ").strip()))
+    flush()
     return found
 
 
@@ -293,17 +308,17 @@ def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) 
         lines = rule_lines(_text(root / record["relpath"]))
         total += len(lines)
         room = max(0, MAX_RULES - len(claims))
-        for line, quote, statement in lines[:room]:
-            claim = {"kind": "claim", "pack": "scan", "source": record["id"], "line_start": line, "line_end": line,
+        for first, last, quote, statement in lines[:room]:
+            claim = {"kind": "claim", "pack": "scan", "source": record["id"], "line_start": first, "line_end": last,
                      "quote": quote, "statement": statement, "category": "rule", "authority": "owner_quote",
                      "status": "in_force", "notebook": nb, "confidence": "high"}
             claims.append({"claim": claim, "claim_id": claim_id(record["id"], quote), "line_fix": None,
                            "platform": "claude", "pack": "scan"})
     if total > len(claims):
-        warnings.append(f"only the first {len(claims):,} of {total:,} rule lines loaded (files read at every start first)")
+        warnings.append(f"only the first {len(claims):,} of {total:,} rules loaded (files read at every start first)")
     _jsonl(folder / "verified" / "verified-claims.jsonl", claims)
     _jsonl(folder / "verified" / "cards.jsonl", [])
-    say(f"loading {len(claims)} rule lines into Relate …")
+    say(f"loading {len(claims)} rules into Relate …")
     report = load.run(workspace, folder / "inventory", folder / "verified", folder / "load", models=READER, lang="en")
     if not report["ok"]:
         failed = next(v for v in report["vaults"].values() if not v["ok"])
@@ -340,16 +355,32 @@ def _suspected(folder: Path, notebook: str) -> list[dict[str, Any]]:
     candidates, _ = find(sorted(unified, key=lambda item: item["claim_id"]))
     (folder / "pairs").mkdir(parents=True, exist_ok=True)
     write_jsonl(folder / "pairs" / "candidates.jsonl", candidates)
+    # a file with the same bytes as another stands for it: the same pair seen through a copy is one pair
+    canon: dict[str, str] = {}
+    first_of: dict[str, str] = {}
+    for record in sorted(sources.values(), key=lambda r: r["relpath"]):
+        same = first_of.setdefault(record["sha256"], record["relpath"]) if record["sha256"] != "0" * 64 else record["relpath"]
+        canon[record["relpath"]] = same
     found = []
     for item in candidates:
         if item.get("verdict") == "copy" or normalize_text(item["a"]["statement"]) == normalize_text(item["b"]["statement"]):
             continue  # the same words: one rule in the store, shown under copies, not a conflict
+        if INDEX_LINE.match(item["a"]["statement"]) or INDEX_LINE.match(item["b"]["statement"]):
+            continue  # "focus-and-pending: where things stand" names a file, it is not a rule
         found.append({
             "a": {"path": item["a"]["path"].split("/", 1)[-1], "line": item["a"]["lines"][0], "rule": item["a"]["statement"]},
             "b": {"path": item["b"]["path"].split("/", 1)[-1], "line": item["b"]["lines"][0], "rule": item["b"]["statement"]},
             "reasons": item["reasons"], "jaccard": item["jaccard"], "status": "suspected",
         })
-    return sorted(found, key=lambda s: (-s["jaccard"], s["a"]["path"], s["a"]["line"], s["b"]["path"], s["b"]["line"]))
+    found.sort(key=lambda s: (-s["jaccard"], s["a"]["path"], s["a"]["line"], s["b"]["path"], s["b"]["line"]))
+    kept, seen = [], set()
+    for pair in found:
+        spots = frozenset((canon.get(side["path"], side["path"]), side["line"]) for side in (pair["a"], pair["b"]))
+        if len(spots) < 2 or spots in seen:
+            continue
+        seen.add(spots)
+        kept.append(pair)
+    return kept
 
 
 def _strip(nb: str, path: str) -> str:
@@ -406,8 +437,6 @@ def ask(prepared: dict[str, Any]) -> dict[str, Any]:
 
 def run(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> dict[str, Any]:
     """The whole scan. Returns the report (see `text`)."""
-    from lastro.graphload.vault import RELATE_ENV_V2
-
     prepared = prepare(path, out, say)
     report: dict[str, Any] = {"path": prepared["path"], "out": prepared["out"], "store": prepared["store"],
                               "workspace": prepared.get("workspace"), "warnings": prepared["warnings"],
@@ -422,9 +451,6 @@ def run(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> d
     say("looking for suspected conflicts …")
     suspected = _suspected(Path(prepared["out"]), prepared["notebook"])
     store = prepared["store"]
-    posix = " ".join(f"{k}={v}" for k, v in RELATE_ENV_V2.items())
-    power = "; ".join(f'$env:{k}="{v}"' for k, v in RELATE_ENV_V2.items())
-    example = "MATCH (a:Agent)-[l:LOADS]->(s:Source) RETURN a.name, l.order, s.path ORDER BY a.name, l.order"
     report.update(
         summary={
             "agents": len(answers["agents"]), "instruction_files": len(prepared["instruction"]), "rules": answers["rules"],
@@ -436,8 +462,7 @@ def run(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> d
             "agents": SHOW["agents"], "copies": Q_COPIES, "gap": SHOW["gap"],
             "suspected": "the candidate finder of lastro pairs (no model): candidates.jsonl in " + (Path(prepared["out"]) / "pairs").as_posix(),
         },
-        relate={"bash": f'{posix} relate -d "{Path(store).as_posix()}" "{example}"',
-                "powershell": f'{power}; relate -d "{Path(store)}" "{example}"'},
+        open_with=f'lastro query --vault "{Path(store).as_posix()}" boot-chain',
     )
     return report
 
@@ -449,7 +474,7 @@ def app_context(report: dict[str, Any]) -> Any:
 
     found = where(report["workspace"])
     return Context(where=found, lang="en", read_only=True, workdir=Path(tempfile.mkdtemp(prefix="lastro-app-")),
-                   backups=None, resolutions=[])
+                   backups=None, resolutions=[], source="scan")
 
 
 # --- the text -------------------------------------------------------------------------------------
@@ -516,6 +541,6 @@ def text(report: dict[str, Any], limit: int = 8) -> str:
     for name, query in report["queries"].items():
         lines.append(f"  {name + ':':10} {query}")
     lines += ["", f"Store (Relate, directory mode): {report['store']}",
-              f"Open it with Relate:  {report['relate']['bash']}",
+              f"Ask it again:  {report['open_with']}",
               f"Nothing was written in {report['path']}."]
     return "\n".join(lines)

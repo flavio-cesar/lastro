@@ -18,6 +18,18 @@ import { FILTERS, drawHead as paintHead, updateCounts as rollCounts } from "./de
 import { markNote, noteFilter, onNote, readNote } from "./decisoes-note.js";
 import { createNoteDrawer } from "./note-drawer.js";
 
+// `lastro scan --app`: the scan reads with no model and judges nothing, so an empty list says that, not "all decided".
+export const SCAN_EMPTY = ["lastro scan does not judge: no decisions here.",
+  "The full flow (readers, pairs and a judge) builds this queue. The Map and the Reader show what the scan found."];
+
+function scanEmpty() {
+  return h("div", { class: "state-box" }, [icon("map", "big"), h("h2", { text: SCAN_EMPTY[0] }), h("p", { text: SCAN_EMPTY[1] }),
+    h("div", { class: "state-links" }, [
+      h("a", { class: "opt", href: "#/mapa" }, [icon("map"), h("span", { text: t("map") })]),
+      h("a", { class: "opt", href: "#/leitor" }, [icon("book"), h("span", { text: t("reader") })]),
+    ])]);
+}
+
 const UNDO_MS = 6000;
 const GROUPS = ["blocking", "important", "can_wait"];
 
@@ -78,7 +90,10 @@ export function mount(el, params, ctx) {
   // the head (decisoes-head.js): the count, the filters and the note chip
   const headOn = { visible, pick: (key) => { if (state.note) seeAll(); state.filter = key; draw(true); trail(); },
     seeAll: () => { seeAll(); draw(true); trail(); } };
-  function drawHead() { paintHead(head, state, headOn); }
+  function drawHead() {
+    paintHead(head, state, headOn);
+    if (ctx.state.source === "scan" && !state.items.length) clear(head); // no "Nothing waits for you": the scan never decided
+  }
   function updateCounts() { rollCounts(head, state, headOn); }
 
   // Cards arrive with a short stagger only when the list is new (first load, a filter).
@@ -87,7 +102,7 @@ export function mount(el, params, ctx) {
     clear(list);
     list.classList.toggle("enter", !!animate);
     const shown = visible();
-    if (!state.items.length) { list.appendChild(empty()); return; }
+    if (!state.items.length) { list.appendChild(ctx.state.source === "scan" ? scanEmpty() : empty()); return; }
     if (state.note && !state.note.ids) { list.appendChild(skeleton()); return; }
     if (state.note && !shown.length) { // every card about the note is decided
       list.appendChild(h("div", { class: "state-box" }, [icon("check", "big"), h("h2", { text: t("noteDone") }),
