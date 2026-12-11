@@ -12,6 +12,8 @@ Lastro reads everything your coding agents wrote down, in the shared notebooks a
 
 No API key, no account, no model and no network after the install. Everything below runs on an invented notebook shipped in the repository.
 
+**No time to install?** The app runs in your browser on the same invented notebook: **https://flavio-cesar.github.io/lastro/** (a static copy; your answers stay in the tab, see [docs/static-demo.md](docs/static-demo.md)).
+
 1. **Install (1 minute).** Python 3.10 or newer. The Relate engine is pinned to `relate-db==1.4.0`.
 
    ```
@@ -39,14 +41,12 @@ No API key, no account, no model and no network after the install. Everything be
 
    19 rows: 17 rules never reach Antigravity, and 4 only Claude Code reads. [Open the store](#open-the-store) runs a four-hop query through Relate itself.
 
-5. **Try it on your own project (1 minute).** <!-- scan: confirm after merge --> No model, no key, and nothing is written in the project. It prints which instruction files each agent reads, the copies, the rules that reach one agent and not another, and the possible conflicts; `--app` opens the result in the app, read only.
+5. **Try it on your own project (1 minute).** No model, no key, and nothing is written in the project. It finds the instruction files of Claude Code, Codex, Antigravity/Gemini, Cursor, Copilot and Windsurf, loads their rules into a Relate store and asks it which files each agent reads, which copies drifted, which rules reach one agent and not another, and which pairs look like conflicts (marked "suspected"); `--app` opens the result in the app, read only. Details in [docs/scan.md](docs/scan.md).
 
    ```
    .venv/bin/python -m lastro scan <path to your project>
    .venv/bin/python -m lastro scan <path to your project> --app
    ```
-
-6. **Live demo, no install.** <!-- pages: confirm after merge --> The app on the invented notebook, in your browser: https://flavio-cesar.github.io/lastro/
 
 ## Use case
 

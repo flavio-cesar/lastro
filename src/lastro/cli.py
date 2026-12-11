@@ -894,7 +894,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lastro",
-        description="Rule memory for coding agents, stored in a Relate Markdown vault.",
+        description="One graph of what your coding agents were told: their notes and memories, stale copies and conflicts, one Relate vault per notebook.",
     )
     parser.add_argument("--version", action="version", version=f"lastro {__version__}")
     parser.add_argument("--vault", metavar="DIR", help="vault folder (default: LASTRO_VAULT, ./vault, or this clone's vault)")
