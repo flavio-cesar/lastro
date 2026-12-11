@@ -11,8 +11,11 @@ FOLDER/lastro.yaml, never over an existing file).
 
 The heuristics, all deterministic (the same folder gives the same proposal):
 
-    files        every *.md below FOLDER, outside dot-folders, node_modules and the
-                 folders Relate or tools own
+    files        every note file below FOLDER (.md, .markdown, .txt, .rst, .org,
+                 .adoc, plus any extension passed with --ext), outside dot-folders,
+                 node_modules and the folders Relate or tools own; `include` lists
+                 only the extensions actually found (so a Markdown-only folder gets
+                 ["**/*.md"], and one with Markdown and text gets ["**/*.md", "**/*.txt"])
     law          the agents' instruction files (CLAUDE.md, AGENTS.md, GEMINI.md,
                  .github/copilot-instructions.md, CONVENTIONS.md), skills (SKILL.md),
                  an index (00-index.md, index.md at the top), and files or folders whose
@@ -64,6 +67,11 @@ from lastro.schema.contracts import NOTEBOOK_RE
 from lastro.schema.vaultmark import init_vault
 
 SKIP_DIRS = frozenset({".git", ".obsidian", ".relate", ".lastro", ".trash", "node_modules", "__pycache__", ".venv", "venv"})
+NOTE_SUFFIXES = (".md", ".markdown", ".txt", ".rst", ".org", ".adoc")
+NON_NOTE_TXT = frozenset({
+    "requirements.txt", "constraints.txt", "cmakelists.txt", "robots.txt",
+    "license.txt", "copying.txt", "notice.txt",
+})
 INSTRUCTION_FILES = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "CONVENTIONS.md")
 INSTRUCTION_PATHS = (".github/copilot-instructions.md",)
 LAYER_WORDS: dict[str, tuple[str, ...]] = {
@@ -83,7 +91,7 @@ CATALOG_WORDS = ("leads", "contatos", "contacts", "clientes", "clients", "custom
 MARKS = ("Decisão", "Decisao", "Decidido", "Decision", "Decided", "REVOGADA", "REVOGADO", "Revogada", "Revoked",
          "REVOKED", "Substituída", "Superseded", "NUNCA", "NEVER", "SEMPRE", "ALWAYS", "✅ Regra", "Regra:", "Rule:",
          "Registrado por:", "DEPRECATED")
-DATED = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})(?:[-_ ].*)?\.md$")
+DATED = re.compile(r"^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})(?:[-_ ].*)?\.(?:md|markdown|txt|rst|org|adoc)$", re.IGNORECASE)
 ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 SLASHED = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 SHORT = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])")
@@ -96,21 +104,41 @@ def _plain(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
-def _walk(root: Path) -> list[str]:
+def _normalize_ext(ext: str) -> str:
+    clean = ext.strip().lower()
+    if not clean:
+        raise ProtocolError("--ext must not be empty")
+    if not clean.startswith("."):
+        clean = "." + clean
+    if not re.match(r"^\.[a-z0-9][a-z0-9_-]{0,15}$", clean):
+        raise ProtocolError(f"--ext {ext!r} must be a file extension like .txt or .org")
+    return clean
+
+
+def _walk(root: Path, suffixes: tuple[str, ...] = NOTE_SUFFIXES, extra_suffixes: tuple[str, ...] = ()) -> list[str]:
+    allowed = tuple(dict.fromkeys(s.casefold() for s in (*suffixes, *extra_suffixes)))
+    explicit = {s.casefold() for s in extra_suffixes}
     found = []
     for folder, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(files):
-            if name.casefold().endswith(".md"):
-                found.append((Path(folder) / name).relative_to(root).as_posix())
+            low = name.casefold()
+            ext = Path(low).suffix
+            if ext not in allowed:
+                continue
+            if low in NON_NOTE_TXT and ext not in explicit:
+                continue
+            found.append((Path(folder) / name).relative_to(root).as_posix())
     return sorted(found)
 
 
-def _name_words(part: str) -> set[str]:
-    return set(re.split(r"[^a-z0-9]+", _plain(Path(part).stem if part.endswith(".md") else part))) - {""}
+def _name_words(part: str, suffixes: tuple[str, ...] = NOTE_SUFFIXES) -> set[str]:
+    low = part.casefold()
+    stem = Path(part).stem if any(low.endswith(s) for s in suffixes) else part
+    return set(re.split(r"[^a-z0-9]+", _plain(stem))) - {""}
 
 
-def _layer_hits(files: list[str]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+def _layer_hits(files: list[str], suffixes: tuple[str, ...] = NOTE_SUFFIXES) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """Patterns per layer, and why each was chosen."""
     patterns: dict[str, list[str]] = {name: [] for name in LAYER_WORDS}
     why: dict[str, list[str]] = {name: [] for name in LAYER_WORDS}
@@ -129,12 +157,12 @@ def _layer_hits(files: list[str]) -> tuple[dict[str, list[str]], dict[str, list[
         if name.casefold() == "skill.md":
             add("law", rel, "a skill")
             continue
-        if len(parts) == 1 and name.casefold() in ("00-index.md", "index.md"):
+        if len(parts) == 1 and Path(name.casefold()).stem in ("00-index", "index"):
             add("law", rel, "the index")
             continue
         placed = False
         for depth, folder in enumerate(parts[:-1]):
-            words = _name_words(folder)
+            words = _name_words(folder, suffixes)
             for layer, vocabulary in LAYER_WORDS.items():
                 hit = words & set(vocabulary)
                 if hit:
@@ -149,7 +177,7 @@ def _layer_hits(files: list[str]) -> tuple[dict[str, list[str]], dict[str, list[
             folder = "/".join(parts[:-1])
             add("log", (folder + "/**") if folder else rel, "dated file names")
             continue
-        words = _name_words(name)
+        words = _name_words(name, suffixes)
         for layer, vocabulary in LAYER_WORDS.items():
             hit = words & set(vocabulary)
             if hit:
@@ -206,15 +234,20 @@ def _marks(texts: list[str]) -> list[str]:
     return [mark for mark, n in sorted(counts.items(), key=lambda kv: (-kv[1], MARKS.index(kv[0]))) if n >= 2]
 
 
-def propose(folder: str | Path, out: str | Path | None = None) -> dict[str, Any]:
+def propose(folder: str | Path, out: str | Path | None = None, extra_exts: tuple[str, ...] = ()) -> dict[str, Any]:
     """Read a notebook folder and propose its profile. Writes nothing."""
     root = Path(folder).resolve()
     if not root.is_dir():
         raise ProtocolError(f"{root} is not a folder")
-    files = _walk(root)
+    extras = tuple(dict.fromkeys(_normalize_ext(e) for e in extra_exts))
+    suffixes = tuple(dict.fromkeys((*NOTE_SUFFIXES, *extras)))
+    files = _walk(root, NOTE_SUFFIXES, extras)
     if not files:
-        raise ProtocolError(f"{root} holds no Markdown file: for a new notebook use `lastro init --new`")
-    patterns, why = _layer_hits(files)
+        raise ProtocolError(f"{root} holds no note file ({', '.join(suffixes)}): for a new notebook use `lastro init --new`")
+    seen_exts = {Path(rel).suffix.casefold() for rel in files}
+    formats = [ext for ext in suffixes if ext in seen_exts]
+    include = [f"**/*{ext}" for ext in formats]
+    patterns, why = _layer_hits(files, suffixes)
     exclude = _folders_with(files, EXCLUDE_WORDS)
     catalog = _folders_with(files, CATALOG_WORDS)
     tops = [name for name in INSTRUCTION_FILES if name in files]
@@ -225,13 +258,13 @@ def propose(folder: str | Path, out: str | Path | None = None) -> dict[str, Any]
             target = target.split("|")[0].strip()
             if not target:
                 continue
-            for candidate in (target, target + ".md"):
+            for candidate in (target, *(target + ext for ext in formats)):
                 if candidate in files and candidate not in read_order:
                     read_order.append(candidate)
                     break
     from lastro.schema.profile import Profile
 
-    trial = Profile(notebook="x", root=root, layers={k: tuple(v) for k, v in patterns.items() if v})
+    trial = Profile(notebook="x", root=root, layers={k: tuple(v) for k, v in patterns.items() if v}, include=tuple(include))
     ruling = [rel for rel in files if trial.layer_of(rel) in ("law", "state", "log")]
     texts = [_read(root, rel) for rel in ruling[:400]]
     language = _language([_read(root, rel) for rel in files if trial.layer_of(rel) == "law"][:100])
@@ -246,12 +279,12 @@ def propose(folder: str | Path, out: str | Path | None = None) -> dict[str, Any]
     profile = {
         "lastro_profile": 1, "notebook": name, "title": root.name, "root": root_text or ".",
         "language": language, "layers": {k: v for k, v in patterns.items() if v}, "read_order": read_order,
-        "include": ["**/*.md"], "exclude": exclude, "catalog_only": catalog,
+        "include": include, "exclude": exclude, "catalog_only": catalog,
         "decision_marks": _marks(texts), "date_formats": _date_formats(texts),
     }
     counts = Counter(trial.layer_of(rel) for rel in files)
     return {"folder": str(root), "out": str(out_path), "profile": profile, "why": why,
-            "files": len(files), "by_layer": dict(sorted(counts.items())), "yaml": render(profile, why, counts)}
+            "files": len(files), "formats": formats, "by_layer": dict(sorted(counts.items())), "yaml": render(profile, why, counts)}
 
 
 def _q(value: str) -> str:
@@ -283,7 +316,7 @@ def render(profile: dict[str, Any], why: dict[str, list[str]], counts: Counter[s
         lines.append("  {}")
     lines += [
         f"read_order: {_list(profile['read_order'])}   # instruction files, then what their reading lists name",
-        f"include: {_list(profile['include'])}",
+        f"include: {_list(profile['include'])}   # add patterns like \"**/*.txt\" or \"**/*.rst\" for other note formats",
         f"exclude: {_list(profile['exclude'])}   # never read, not even by content",
         f"catalog_only: {_list(profile['catalog_only'])}   # listed by name and size, never sent to a model",
         f"decision_marks: {_list(profile['decision_marks'])}   # marks seen at least twice",
@@ -356,6 +389,8 @@ def short_text(result: dict[str, Any]) -> str:
         return "\n".join([f"created notebook '{result['notebook']}' in {result['folder']}:"] +
                          [f"  {name}" for name in result["made"]] +
                          [f"  vault: {result['vault']}", f"  brief: {result['brief_file']}"])
-    head = f"# {result['files']} Markdown files in {result['folder']}\n"
+    formats = result.get("formats", [".md"])
+    kind = "Markdown files" if formats == [".md"] else f"note files ({', '.join(formats)})"
+    head = f"# {result['files']} {kind} in {result['folder']}\n"
     tail = f"\n# Not written. `lastro init {result['folder']} --write` writes it to {result['out']}.\n"
     return head + result["yaml"] + tail

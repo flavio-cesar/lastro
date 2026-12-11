@@ -12,7 +12,7 @@ The boundary, checked on every call:
     the root is one the workspace lists; the file resolves (links followed) under that root,
         or is exactly one of the profile's extra files
     a file the profile or the memory excludes (secrets) is never read
-    only text notes (.md, .markdown, .txt), at most MAX_BYTES
+    only text notes (.md, .markdown, .txt, .rst, .org, .adoc), at most MAX_BYTES
 
 Writing is narrower: the file must be a notebook file of the workspace
 (`decide.notebook_file`: never an agent's own memory, never a catalogued-only
@@ -37,7 +37,7 @@ from typing import Any
 from lastro.decide import Where, check_outside_notebooks, notebook_file
 from lastro.schema.profile import AgentMemory, Profile
 
-TEXT_SUFFIXES = (".md", ".markdown", ".txt")
+TEXT_SUFFIXES = (".md", ".markdown", ".txt", ".rst", ".org", ".adoc")
 MAX_BYTES = 2_000_000
 MAX_NAME = 1024
 SKIP_DIRS = {".git", ".relate", ".obsidian", "node_modules", ".venv", "__pycache__", ".lastro"}

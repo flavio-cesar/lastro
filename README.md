@@ -115,11 +115,11 @@ No API key, no account, no model and no network after the install. Everything be
 
 ### Try it on your own project
 
-5. **Your own repository (1 minute).** No model, no key, and nothing is written in the project. It finds the instruction files of Claude Code, Codex, Antigravity/Gemini, Cursor, Copilot and Windsurf, loads their rules into a Relate store and asks it which files each agent reads, which copies drifted, which rules reach one agent and not another, and which pairs look like conflicts (marked "suspected"); `--app` opens the result in the app, read only. A monorepo with 600 agent files takes about 17 s. Details in [docs/scan.md](docs/scan.md).
+5. **Your own repository (1 minute).** No model, no key, and nothing is written in the project. It finds the instruction files of Claude Code, Codex, Antigravity/Gemini, Cursor, Copilot and Windsurf (across one or several folders, and optionally your global agent folders `~/.claude`, `~/.codex`, `~/.gemini` with `--global`), loads their rules into a Relate store and asks it which files each agent reads, which copies drifted, which rules reach one agent and not another, and which pairs look like conflicts (marked "suspected"); `--app` opens the result in the app, read only. A monorepo with 600 agent files takes about 17 s. Details in [docs/scan.md](docs/scan.md).
 
    ```
    .venv/bin/python -m lastro scan <path to your project>
-   .venv/bin/python -m lastro scan <path to your project> --app
+   .venv/bin/python -m lastro scan <path to your project> --global --app
    ```
 
 ## Use case
@@ -135,11 +135,11 @@ You point Lastro at your notes. It reads every file, checks every quote against 
 
 | Your notes look like... | What Lastro does |
 |---|---|
-| One folder | ✓ `lastro init <folder>` proposes its map (`lastro.yaml`) and writes nothing until you add `--write` |
-| Several folders | With configuration: one notebook per folder in `workspace.yaml`, and `extra` for single files that live elsewhere. `init` maps one folder at a time; nothing searches your disk on its own |
+| One folder | ✓ `lastro init <folder>` proposes its map (`lastro.yaml`) for Markdown and other text note formats, and writes nothing until you add `--write` |
+| Several folders (and global agent folders) | ✓ `lastro scan <path1> <path2> --global` compares agent files across folders and global home folders (`~/.claude`, `~/.codex`, `~/.gemini`) with no writes. For full audits, `workspace.yaml` lists one notebook per folder and `extra` adds single files |
 | No structure at all | ✓ Notes with no structure are still read, in full. Folder and file names like `rules`, `guide` or `constitution` just give a rule more weight in a conflict |
-| Plain text files | With configuration, one line in `lastro.yaml`: `include: ["**/*.md", "**/*.txt"]` (`init` proposes only `**/*.md`) |
-| Comments and TODOs inside your code | Not yet: the flow reads note files, not source code |
+| Plain text and other note formats | ✓ `lastro init` detects `.md`, `.markdown`, `.txt`, `.rst`, `.org` and `.adoc` (plus custom extensions with `--ext`) and adds only the formats found to `include` |
+| Comments and TODOs inside your code (or external exports) | ✓ Guided by your own agent with [skills/lastro-find-notes/SKILL.md](skills/lastro-find-notes/SKILL.md) and `lastro ingest --from <findings.jsonl>`: your agent locates rules in source comments or other formats, and Lastro checks every quote word for word on disk before saving drafts and surfacing contradictions |
 | One agent | ✓ `lastro audit --plan --platforms claude` (or `codex`, or `antigravity`) builds the reading packs for that agent alone |
 | Several agents | ✓ Claude Code, Codex and Antigravity, each with its own reading chain; `lastro scan` also finds the files of Cursor, Copilot and Windsurf |
 
@@ -356,6 +356,14 @@ python -m lastro install-hook-v2 <project folder> --vault <notebook vault>
 
 `install-block` shows the lines (five at most) it would add to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` and writes them only with `--write`; `uninstall-block` takes them out byte for byte. `install-hook-v2` adds a Claude Code hook that hands over the brief at session start and asks `check-action` before a shell command (also only with `--write`). `check-action` exits with code 3 when an open blocking item touches the command, and `capture` only ever writes a draft.
 
+To have your own agent locate scattered notes in other formats or rules buried in source-code comments without touching your repository files, install the bundled skill [skills/lastro-find-notes/SKILL.md](skills/lastro-find-notes/SKILL.md) and feed its JSONL findings through `lastro ingest`:
+
+```
+python -m lastro ingest --workspace <workspace.yaml> --from <findings.jsonl> --root <project folder> --dry-run
+```
+
+`ingest` checks every quote word for word against its real file on disk (refusing anything invented), saves valid findings as drafts linked to their source file and line, and immediately reports existing rules that may contradict them.
+
 `python -m lastro --help` lists every command. [tools/readme_check.py](tools/readme_check.py) runs the commands of this page and fails if one fails or if the clone changes.
 
 ### Tests
@@ -376,6 +384,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the `dev` ext
 | `examples/notebook-demo/` | the invented notebook: the work folder, Claude's memory, the profiles, the reading packs, the recorded answers and the bench gold |
 | `queries/v2/` | the 13 named queries of a notebook vault |
 | `src/lastro/schema/` | the v2 ontology, the data contracts and the reader header |
+| `skills/lastro-find-notes/` | agent skill instructions to locate scattered notes (any text format or code comments), offload big reads to smaller models and ingest verified drafts via `lastro ingest` |
 | the graph page | a folder written by `lastro graph`: `index.html`, one script, one stylesheet and the data as `.js` files |
 | `vault/` | v1 baseline, frozen: the store of the first version (32 rules about one workstation), locked by hash for its evaluation |
 | `eval/` | v1 baseline, frozen: the tasks, the preregistration, the recorded runs and the results of the first version's evaluation |
@@ -470,8 +479,8 @@ For any other model: `lastro bench` runs the invented notebook's gold on it and 
 - **I have not reviewed the gold yet.** The second of two passes, by another model family, matched 169 of the first pass's 170 claims and gave the same verdict on 80 of 92 pairs; the 12 pairs where they differ and 17 that only I can settle are waiting for me.
 - **Coverage below 85%.** The best reader found 80% of the gold's claims. A second reader and the retry packs close part of the gap; a claim no reader writes is not in the graph.
 - **Answers are written by `apply`, one item at a time.** `lastro app` records the answer and can edit a note (only from the bytes you read, with a copy kept first); turning an approved item into a text change stays with `lastro apply`.
-- **Notes inside source code are not read as notes.** The flow was built for note files; comments and TODOs in code are not pulled out.
-- **Nothing searches your disk.** `init` maps the folder you name and `workspace.yaml` lists the rest. `init` proposes only Markdown; a `.txt` needs one more pattern in `include`.
+- **Notes inside source code and external apps rely on your agent, not a static parser.** `lastro scan` deterministically checks agent instruction files across folders and global home directories (`--global`), and `lastro init` detects `.md`, `.txt`, `.rst`, `.org`, `.adoc` and custom `--ext` formats; comments inside source code and external note exports are located by your own agent via `skills/lastro-find-notes/SKILL.md` and verified quote-for-quote by `lastro ingest` before entering a vault as drafts.
+- **Nothing searches your whole disk.** `scan --global` only inspects known global agent folders (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.cursor`, `~/.windsurf`), and `init` maps only the folder you name.
 - **One notebook per map.** The map shows one vault at a time; `lastro app` switches between them.
 - **Platform barriers.** Antigravity has no flag to start without its global instruction file and MCP tools, so its base is the largest. Codex needs its Windows sandbox setting passed by hand when the user configuration is ignored.
 - **One Relate process per vault, and the engine is pinned** to `relate-db==1.4.0`. Three things measured on that version shaped the code. It does not accept YAML anchors in the ontology. It checks property types but not the two ends of a relationship, nor whether the relationship type was declared, so Lastro checks every link against the ontology before it writes. And a second process that opens a Markdown store while the first is saving makes the save fail, so one program owns each vault and agents never open it.

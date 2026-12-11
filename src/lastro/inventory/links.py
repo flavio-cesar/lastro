@@ -41,6 +41,7 @@ FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 DRIVE = re.compile(r"^[A-Za-z]:/")
 ATTACHMENT = re.compile(r"\.[A-Za-z0-9]{1,5}$")
+NOTE_LINK_SUFFIXES = (".md", ".markdown", ".mdc", ".txt", ".rst", ".org", ".adoc")
 
 # The lists an agent is told to read first: a heading or sentence with one of
 # these phrases, and the numbered or bulleted items right below it.
@@ -93,7 +94,7 @@ def md_target(raw: str) -> str | None:
     if URL_SCHEME.match(target) and not DRIVE.match(target):
         return None
     target = unquote(target.split("#", 1)[0].split("?", 1)[0]).strip()
-    return target if target.casefold().endswith(".md") else None
+    return target if target.casefold().endswith(NOTE_LINK_SUFFIXES) else None
 
 
 def _without_md(relpath: str) -> str:

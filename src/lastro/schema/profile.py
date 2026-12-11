@@ -223,7 +223,14 @@ def load_profile(path: str | Path) -> Profile:
         extra_path = Path(os.path.expanduser(item["path"]))
         if not extra_path.is_absolute():
             extra_path = (path.parent / extra_path).resolve()
-        extra.append(ExtraFile(path=extra_path, layer=layer, relpath=extra_relpath(extra_path)))
+        custom_rel = item.get("relpath")
+        if custom_rel is not None:
+            if not isinstance(custom_rel, str) or not custom_rel.startswith("@extra/") or "\\" in custom_rel or ".." in custom_rel.split("/"):
+                raise ProfileError(f"{where}: extra[{i}].relpath must start with '@extra/' and have no '..'")
+            rel = custom_rel
+        else:
+            rel = extra_relpath(extra_path)
+        extra.append(ExtraFile(path=extra_path, layer=layer, relpath=rel))
     include = _patterns(data, "include", where) if "include" in data else ("**/*.md",)
     return Profile(
         notebook=notebook,

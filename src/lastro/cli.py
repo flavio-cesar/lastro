@@ -854,7 +854,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
     from lastro import scan
 
     try:
-        report = scan.run(args.path, args.out, say=lambda text: print(text, file=sys.stderr, flush=True))
+        report = scan.run(
+            args.paths or (None if args.include_global else ["."]),
+            args.out,
+            say=lambda text: print(text, file=sys.stderr, flush=True),
+            include_global=args.include_global,
+            home=args.home,
+        )
     except scan.ScanError as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1
@@ -1117,11 +1123,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     scan = with_json(add(
         "scan", cmd_scan,
-        "what the coding agents of a project read, asked through Relate: reading chains, copies that drifted, "
-        "rules one agent never reads, suspected conflicts. No model, no key, no network; nothing is written in PATH",
+        "what the coding agents of one or more projects (and optionally global agent folders) read, asked through Relate: "
+        "reading chains, copies that drifted, rules one agent never reads, suspected conflicts. No model, no key, no network; "
+        "nothing is written in any scanned folder",
     ))
-    scan.add_argument("path", nargs="?", default=".", metavar="PATH", help="the project folder (default: .)")
-    scan.add_argument("--out", metavar="DIR", help="an empty folder outside PATH for the store and every step's files (default: a new temporary folder)")
+    scan.add_argument("paths", nargs="*", metavar="PATH", help="one or more project folders (default: . unless --global is given alone)")
+    scan.add_argument("--global", dest="include_global", action="store_true",
+                      help="also scan global agent instruction files (~/.claude, ~/.codex, ~/.gemini, ~/.agents, ~/.cursor, ~/.windsurf)")
+    scan.add_argument("--home", metavar="DIR", help="with --global: use this folder as the home folder")
+    scan.add_argument("--out", metavar="DIR", help="an empty folder outside every scanned folder for the store and every step's files (default: a new temporary folder)")
     scan.add_argument("--app", action="store_true", help="then open `lastro app` on the result, read only: the map and the reader of the project")
     scan.add_argument("--port", type=int, default=0, help="with --app: the port (default: a free one)")
     scan.add_argument("--no-browser", action="store_true", help="with --app: print the address and do not open a browser")

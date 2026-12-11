@@ -62,6 +62,18 @@ def cmd_check_action(args: argparse.Namespace) -> int:
 
 
 @_explained
+def cmd_ingest(args: argparse.Namespace) -> int:
+    from lastro.protocol import ingest
+
+    raw = sys.stdin.read() if args.source_file == "-" else open(args.source_file, encoding="utf-8-sig").read()
+    result = ingest.ingest(
+        _target(args), raw, root=args.root, default_agent=args.agent, dry_run=args.dry_run,
+    )
+    _print(args, result, ingest.short_text(result))
+    return 1 if args.strict and result["rejected"] else 0
+
+
+@_explained
 def cmd_capture(args: argparse.Namespace) -> int:
     from lastro.protocol import capture
 
@@ -181,7 +193,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         result = init.new_notebook(args.folder, notebook=args.notebook, vault=args.init_vault)
         _print(args, result, init.short_text(result))
         return 0
-    result = init.propose(args.folder, out=args.out)
+    result = init.propose(args.folder, out=args.out, extra_exts=tuple(args.ext or ()))
     if args.write:
         result["written"] = str(init.write_proposal(result))
     _print(args, result, init.short_text(result) if not args.write else f"wrote {result['written']}")
@@ -216,6 +228,18 @@ def register(add: Callable[..., argparse.ArgumentParser], with_json: Callable[[a
     kind = check.add_mutually_exclusive_group()
     kind.add_argument("--command", action="store_true", help="read the action as a command line")
     kind.add_argument("--phrase", action="store_true", help="read the action as a sentence")
+
+    ingest_cmd = with_json(add(
+        "ingest", cmd_ingest,
+        "bring findings found by your agent (in any text note or source code) into the vault as drafts, checking every quote against its file on disk",
+    ))
+    _where(ingest_cmd, profile=True)
+    ingest_cmd.add_argument("--from", dest="source_file", required=True, metavar="FILE",
+                            help="JSON Lines (or JSON array) of findings, or '-' to read stdin")
+    ingest_cmd.add_argument("--root", metavar="DIR", help="base folder for relative paths (default: the notebook's root)")
+    ingest_cmd.add_argument("--agent", default="agent", help="default agent name for findings that omit it")
+    ingest_cmd.add_argument("--dry-run", action="store_true", help="check every quote and show potential conflicts without writing to the vault")
+    ingest_cmd.add_argument("--strict", action="store_true", help="exit with code 1 if any finding is refused")
 
     capture = with_json(add("capture", cmd_capture, "an agent proposes a note: a draft linked to what exists, never in force on its own"))
     _where(capture)
@@ -280,4 +304,5 @@ def register(add: Callable[..., argparse.ArgumentParser], with_json: Callable[[a
     init.add_argument("--notebook", help="with --new: the notebook's name (default: from the folder)")
     init.add_argument("--vault", dest="init_vault", metavar="DIR", help="with --new: where the vault goes (default: FOLDER/.lastro/vault)")
     init.add_argument("--out", metavar="FILE", help="where the proposal is written (default: FOLDER/lastro.yaml)")
+    init.add_argument("--ext", action="append", metavar="EXT", help="also include another text note extension (for example --ext .notes)")
     init.add_argument("--write", action="store_true", help="write the proposal (never over an existing file)")

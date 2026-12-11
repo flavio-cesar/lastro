@@ -46,8 +46,32 @@ SKIP_DIRS = frozenset({
 MAX_DEPTH = 8
 MAX_ENTRIES = 400_000          # files and folders the walk looks at before it stops (and says so)
 AGENT_DIRS = frozenset({".claude", ".agents", ".agent", ".codex", ".gemini", ".cursor", ".github", ".windsurf"})
+LINKED_SUFFIXES = (".md", ".mdc", ".txt", ".rst", ".org", ".adoc")
 KNOWN_NAMES = frozenset({"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".cursorrules",
                          ".windsurfrules", "copilot-instructions.md", "skill.md"})
+
+# Global agent files in the user's home folder (`lastro scan --global`).
+# Only these exact files and folders are touched; the rest of the home folder is never walked.
+GLOBAL_FILES = (
+    ".claude/CLAUDE.md",
+    ".codex/AGENTS.md",
+    ".codex/AGENTS.override.md",
+    ".gemini/GEMINI.md",
+)
+GLOBAL_DIRS = (
+    ".claude/skills",
+    ".claude/commands",
+    ".claude/agents",
+    ".codex/skills",
+    ".gemini/antigravity/rules",
+    ".gemini/antigravity/skills",
+    ".gemini/config/skills",
+    ".agent/rules",
+    ".agent/skills",
+    ".agents/skills",
+    ".cursor/rules",
+    ".windsurf/rules",
+)
 
 
 @dataclass(frozen=True)
@@ -89,6 +113,36 @@ AGENTS = (
     )),
     Agent("windsurf", "Windsurf", (
         Spot(".windsurfrules", "always"), Spot(".windsurf/rules/**/*.md", "always"),
+    )),
+)
+GLOBAL_AGENTS = (
+    Agent("claude", "Claude Code", (
+        Spot(".claude/CLAUDE.md", "always"),
+        Spot(".claude/skills/*/SKILL.md", "on_task"),
+        Spot(".claude/commands/**/*.md", "on_task"),
+        Spot(".claude/agents/**/*.md", "on_task"),
+    )),
+    Agent("codex", "Codex", (
+        Spot(".codex/AGENTS.md", "always"),
+        Spot(".codex/AGENTS.override.md", "always"),
+        Spot(".codex/skills/*/SKILL.md", "on_task"),
+        Spot(".agents/skills/*/SKILL.md", "on_task", shared=True),
+    )),
+    Agent("antigravity", "Antigravity", (
+        Spot(".gemini/GEMINI.md", "always"),
+        Spot(".gemini/antigravity/rules/**/*.md", "always"),
+        Spot(".gemini/antigravity/skills/*/SKILL.md", "on_task"),
+        Spot(".gemini/config/skills/*/SKILL.md", "on_task"),
+        Spot(".agent/rules/**/*.md", "always"),
+        Spot(".agent/skills/*/SKILL.md", "on_task"),
+        Spot(".agents/skills/*/SKILL.md", "on_task", shared=True),
+    )),
+    Agent("cursor", "Cursor", (
+        Spot(".cursor/rules/**/*.mdc", "always"),
+        Spot(".cursor/rules/**/*.md", "always"),
+    )),
+    Agent("windsurf", "Windsurf", (
+        Spot(".windsurf/rules/**/*.md", "always"),
     )),
 )
 TITLES = {agent.name: agent.title for agent in AGENTS} | {"claude-code": "Claude Code"}
@@ -154,7 +208,7 @@ def walk(root: Path, max_entries: int = MAX_ENTRIES) -> Walked:
                 if low not in skip and not hidden and depth < MAX_DEPTH:
                     stack.append((Path(entry.path), relpath, depth + 1, in_agent or low in AGENT_DIRS))
                 continue
-            if low.endswith(".md"):
+            if low.endswith(LINKED_SUFFIXES):
                 walked.notes.append(relpath)
             if low in KNOWN_NAMES or in_agent:
                 walked.candidates.append(relpath)
@@ -216,3 +270,84 @@ def order_key(agent: Agent, relpath: str, mode: str) -> tuple[int, int, int, str
 
 def by_name(name: str) -> Agent:
     return next(agent for agent in AGENTS if agent.name == name)
+
+
+def global_by_name(name: str) -> Agent | None:
+    return next((agent for agent in GLOBAL_AGENTS if agent.name == name), None)
+
+
+def walk_global(home: Path, max_entries: int = MAX_ENTRIES) -> Walked:
+    """Walk only the known global agent files and folders inside `home`. Never lists `home` itself."""
+    walked = Walked([], [])
+    for rel in GLOBAL_FILES:
+        target = home / rel
+        try:
+            if target.is_file():
+                walked.entries += 1
+                walked.candidates.append(rel)
+                if rel.casefold().endswith(LINKED_SUFFIXES):
+                    walked.notes.append(rel)
+        except OSError:
+            continue
+    for rel_dir in GLOBAL_DIRS:
+        start = home / rel_dir
+        try:
+            if not start.is_dir():
+                continue
+        except OSError:
+            continue
+        stack: list[tuple[Path, str, int]] = [(start, rel_dir, 0)]
+        while stack and not walked.cut:
+            folder, rel, depth = stack.pop()
+            try:
+                with os.scandir(folder) as listing:
+                    entries = list(listing)
+            except OSError:
+                continue
+            for entry in entries:
+                walked.entries += 1
+                if walked.entries > max_entries:
+                    walked.cut = True
+                    break
+                name = entry.name
+                low = name.casefold()
+                relpath = f"{rel}/{name}"
+                try:
+                    is_dir = entry.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if is_dir:
+                    if low not in SKIP_DIRS and not low.startswith(".") and depth < MAX_DEPTH:
+                        stack.append((Path(entry.path), relpath, depth + 1))
+                    continue
+                if low.endswith(LINKED_SUFFIXES):
+                    walked.notes.append(relpath)
+                    walked.candidates.append(relpath)
+    walked.candidates = sorted(set(walked.candidates))
+    walked.notes = sorted(set(walked.notes))
+    return walked
+
+
+def global_instruction_files(home: Path, files: list[str]) -> dict[str, dict[str, tuple[str, bool]]]:
+    """For each agent, the global files it reads under `home`: relpath -> (mode, shared)."""
+    found: dict[str, dict[str, tuple[str, bool]]] = {}
+    for agent in GLOBAL_AGENTS:
+        for relpath in files:
+            for spot in agent.spots:
+                if match_glob(relpath, spot.pattern):
+                    mode = spot.mode
+                    if agent.name == "cursor" and relpath.casefold().endswith(".mdc") and not ALWAYS_APPLY.search(_frontmatter(home / relpath)):
+                        mode = "on_task"
+                    found.setdefault(agent.name, {})[relpath] = (mode, spot.shared)
+                    break
+    return found
+
+
+def global_order_key(agent_name: str, relpath: str, mode: str) -> tuple[int, int, int, str]:
+    rank = 0 if mode == "always" else 1
+    agent = global_by_name(agent_name)
+    if agent is not None:
+        for i, spot in enumerate(agent.spots):
+            if match_glob(relpath, spot.pattern):
+                return (rank, 0, i, relpath)
+    return (rank, 2, 99, relpath)

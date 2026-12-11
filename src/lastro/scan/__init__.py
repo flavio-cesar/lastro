@@ -21,6 +21,7 @@ import json
 import re
 import tempfile
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +35,7 @@ READER = {"claude": "none (lastro scan: one rule per line, no model)"}
 MAX_INSTRUCTION = 120            # instruction files read, the nearest the top first
 MAX_LINKED = 80                  # notes followed one hop from them
 MAX_LINKED_BYTES = 256_000
-LINKED_SUFFIXES = (".md", ".mdc", ".txt")
+LINKED_SUFFIXES = agent_table.LINKED_SUFFIXES
 MAX_RULES = 500                  # rule lines loaded into the store (the load writes one note per rule: 2 000 took 30 s)
 LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$")
 MIN_RULE_WORDS = 3
@@ -132,7 +133,7 @@ def _found(nb: str, root: Path, relpath: str) -> Found:
 
 def _hops(nb: str, root: Path, files: list[str], instruction: list[str]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """For each instruction file: the notes its reading lists name, and the other notes it links to (relpaths)."""
-    pool = sorted(set(f for f in files if f.casefold().endswith(".md")) | set(instruction))
+    pool = sorted(set(f for f in files if f.casefold().endswith(LINKED_SUFFIXES)) | set(instruction))
     found = [_found(nb, root, rel) for rel in pool]
     resolver = Resolver(found)
     rel_of = {item.id: item.relpath for item in found}
@@ -156,12 +157,26 @@ def _hops(nb: str, root: Path, files: list[str], instruction: list[str]) -> tupl
 
 
 def _chains(nb: str, root: Path, found: dict[str, dict[str, tuple[str, bool]]], names: list[str],
-            lists: dict[str, list[str]], linked: dict[str, list[str]], ids: dict[str, str]) -> dict[str, Any]:
+            lists: dict[str, list[str]], linked: dict[str, list[str]], ids: dict[str, str],
+            meta: dict[str, tuple[bool, str]] | None = None) -> dict[str, Any]:
     chains: dict[str, Any] = {}
     for name in names:
         agent = agent_table.by_name(name)
         own = found[name]
-        base = sorted(own, key=lambda rel: agent_table.order_key(agent, rel, own[rel][0]))
+
+        def sort_key(rel: str) -> tuple[int, int, int, int, str]:
+            mode = own[rel][0]
+            if meta and rel in meta:
+                is_global, raw_rel = meta[rel]
+                if is_global:
+                    rank, depth_rank, spot_i, _ = agent_table.global_order_key(name, raw_rel, mode)
+                    return (rank, 0, depth_rank, spot_i, rel)
+                rank, depth_rank, spot_i, _ = agent_table.order_key(agent, raw_rel, mode)
+                return (rank, 1, depth_rank, spot_i, rel)
+            rank, depth_rank, spot_i, _ = agent_table.order_key(agent, rel, mode)
+            return (rank, 1, depth_rank, spot_i, rel)
+
+        base = sorted(own, key=sort_key)
         entries: list[dict[str, Any]] = []
         seen: set[str] = set()
 
@@ -190,9 +205,13 @@ def _jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.write_bytes("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8"))
 
 
-def _check_out(root: Path, out: Path) -> None:
-    if out == root or root in out.parents:
-        raise ScanError(f"--out {out.as_posix()} is inside {root.as_posix()}; the scan never writes in the project, pick a folder outside it")
+def _check_out(roots: list[Path], out: Path, home_agent_dirs: list[Path] = ()) -> None:
+    for root in roots:
+        if out == root or root in out.parents:
+            raise ScanError(f"--out {out.as_posix()} is inside {root.as_posix()}; the scan never writes in the project, pick a folder outside it")
+    for agent_dir in home_agent_dirs:
+        if out == agent_dir or agent_dir in out.parents:
+            raise ScanError(f"--out {out.as_posix()} is inside {agent_dir.as_posix()}; pick a folder outside agent directories")
     if out.exists() and any(out.iterdir()):
         raise ScanError(f"--out {out.as_posix()} is not empty; give an empty or new folder")
 
@@ -201,9 +220,41 @@ def _quiet(_: str) -> None:
     pass
 
 
-def _linked_files(root: Path, instruction: list[str], lists: dict[str, list[str]], linked: dict[str, list[str]],
+def _normalize_paths(path: str | Path | Sequence[str | Path] | None, include_global: bool) -> list[Path]:
+    if path is None:
+        raw: list[str | Path] = [] if include_global else ["."]
+    elif isinstance(path, (str, Path)):
+        raw = [path]
+    else:
+        raw = list(path)
+        if not raw and not include_global:
+            raw = ["."]
+    roots: list[Path] = []
+    seen: set[Path] = set()
+    for item in raw:
+        resolved = Path(item).resolve()
+        if not resolved.is_dir():
+            raise ScanError(f"{resolved.as_posix()} is not a folder")
+        if resolved not in seen:
+            seen.add(resolved)
+            roots.append(resolved)
+    return roots
+
+
+def _unique_labels(roots: list[Path]) -> list[str]:
+    used: dict[str, int] = {}
+    labels: list[str] = []
+    for root in roots:
+        base = guard.slugify(root.name)[:31].strip("-") or "project"
+        count = used.get(base, 0) + 1
+        used[base] = count
+        labels.append(base if count == 1 else f"{base}-{count}")
+    return labels
+
+
+def _linked_files(real_of: dict[str, Path], instruction: list[str], lists: dict[str, list[str]], linked: dict[str, list[str]],
                   warnings: list[str]) -> list[str]:
-    """The notes one hop away, in the order they are named: .md/.mdc/.txt, at most MAX_LINKED_BYTES each, MAX_LINKED in all."""
+    """The notes one hop away, in the order they are named: LINKED_SUFFIXES, at most MAX_LINKED_BYTES each, MAX_LINKED in all."""
     wanted: list[str] = []
     for rel in instruction:
         for target in lists.get(rel, []) + linked.get(rel, []):
@@ -214,8 +265,11 @@ def _linked_files(root: Path, instruction: list[str], lists: dict[str, list[str]
         if not target.casefold().endswith(LINKED_SUFFIXES):
             other += 1
             continue
+        real = real_of.get(target)
+        if real is None:
+            continue
         try:
-            size = (root / target).stat().st_size
+            size = real.stat().st_size
         except OSError:
             continue
         if size > MAX_LINKED_BYTES:
@@ -225,7 +279,7 @@ def _linked_files(root: Path, instruction: list[str], lists: dict[str, list[str]
     if big:
         warnings.append(f"{big} linked file(s) over {MAX_LINKED_BYTES:,} bytes left out")
     if other:
-        warnings.append(f"{other} linked file(s) that are not .md, .mdc or .txt left out")
+        warnings.append(f"{other} linked file(s) that are not text notes left out")
     if len(kept) > MAX_LINKED:
         warnings.append(f"only the first {MAX_LINKED} of {len(kept)} linked files followed")
         kept = kept[:MAX_LINKED]
@@ -235,46 +289,127 @@ def _linked_files(root: Path, instruction: list[str], lists: dict[str, list[str]
     return sorted(kept)
 
 
-def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> dict[str, Any]:
-    """Find the agents' files, map them as a notebook, inventory them, read their rules and load the store."""
+def prepare(
+    path: str | Path | Sequence[str | Path] | None = ".",
+    out: str | Path | None = None,
+    say: Any = _quiet,
+    include_global: bool = False,
+    home: str | Path | None = None,
+) -> dict[str, Any]:
+    """Find the agents' files (in one or more folders, and optionally in the user's home folder), map them, read their rules and load the store."""
     from lastro import inventory
     from lastro.graphload import load
     from lastro.inventory import chain as chain_mod
     from lastro.protocol.init import CATALOG_WORDS, EXCLUDE_WORDS, _folders_with
 
-    root = Path(path).resolve()
-    if not root.is_dir():
-        raise ScanError(f"{root.as_posix()} is not a folder")
+    roots = _normalize_paths(path, include_global)
+    home_dir = Path(home).resolve() if home else Path.home().resolve()
+    if include_global and not home_dir.is_dir():
+        raise ScanError(f"{home_dir.as_posix()} is not a folder")
+    home_agent_dirs = [home_dir / name for name in agent_table.AGENT_DIRS] if include_global else []
     folder = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix="lastro-scan-")).resolve()
-    _check_out(root, folder)
+    _check_out(roots, folder, home_agent_dirs)
     folder.mkdir(parents=True, exist_ok=True)
-    nb = _notebook_name(root)
+
+    single_project = len(roots) == 1
+    nb = _notebook_name(roots[0]) if single_project else ("global-agents" if not roots else "workspace-scan")
     warnings: list[str] = []
-    say(f"scanning {root.as_posix()} …")
-    walked = agent_table.walk(root)
-    if walked.cut:
-        warnings.append(f"the walk stopped after {agent_table.MAX_ENTRIES:,} files and folders; some agent files may be missing")
-    found = agent_table.instruction_files(root, walked.candidates)
+    found: dict[str, dict[str, tuple[str, bool]]] = {}
+    meta: dict[str, tuple[bool, str]] = {}  # key -> (is_global, raw_rel_in_its_root)
+    real_of: dict[str, Path] = {}
+    lists: dict[str, list[str]] = {}
+    linked: dict[str, list[str]] = {}
+    labels = _unique_labels(roots)
+
+    for root, label in zip(roots, labels):
+        say(f"scanning {root.as_posix()} …")
+        walked = agent_table.walk(root)
+        if walked.cut:
+            warnings.append(f"the walk of {root.name} stopped after {agent_table.MAX_ENTRIES:,} files and folders; some agent files may be missing")
+        proj_found = agent_table.instruction_files(root, walked.candidates)
+        proj_instr = sorted({rel for items in proj_found.values() for rel in items})
+        prefix = "" if single_project else f"@extra/{label}/"
+        for agent_name, items in proj_found.items():
+            for raw_rel, pair in items.items():
+                key = prefix + raw_rel
+                found.setdefault(agent_name, {})[key] = pair
+                meta[key] = (False, raw_rel)
+                real_of[key] = root / raw_rel
+        if proj_instr:
+            p_lists, p_linked = _hops(nb, root, walked.notes, proj_instr)
+            for raw_rel, targets in p_lists.items():
+                key = prefix + raw_rel
+                lists[key] = [prefix + t for t in targets]
+                for t in targets:
+                    real_of.setdefault(prefix + t, root / t)
+            for raw_rel, targets in p_linked.items():
+                key = prefix + raw_rel
+                linked[key] = [prefix + t for t in targets]
+                for t in targets:
+                    real_of.setdefault(prefix + t, root / t)
+
+    if include_global:
+        say("scanning global agent files (~/) …")
+        g_walked = agent_table.walk_global(home_dir)
+        if g_walked.cut:
+            warnings.append(f"the walk of global agent files stopped after {agent_table.MAX_ENTRIES:,} entries")
+        g_found = agent_table.global_instruction_files(home_dir, g_walked.candidates)
+        for agent_name, items in g_found.items():
+            for raw_rel, pair in items.items():
+                key = f"@extra/~/{raw_rel}"
+                found.setdefault(agent_name, {})[key] = pair
+                meta[key] = (True, raw_rel)
+                real_of[key] = home_dir / raw_rel
+
     names = agent_table.detected(found)
     found = {name: found[name] for name in names}
-    instruction = sorted({rel for name in names for rel in found[name]}, key=lambda rel: (rel.count("/"), rel))
+    instruction = sorted(
+        {rel for name in names for rel in found[name]},
+        key=lambda rel: (0 if meta.get(rel, (False, ""))[0] else 1, meta.get(rel, (False, rel))[1].count("/"), rel),
+    )
     if len(instruction) > MAX_INSTRUCTION:
         warnings.append(f"only the {MAX_INSTRUCTION} instruction files nearest the top of {len(instruction)} read")
         instruction = instruction[:MAX_INSTRUCTION]
         found = {name: {rel: v for rel, v in found[name].items() if rel in instruction} for name in names}
     instruction.sort()
-    result: dict[str, Any] = {"path": root.as_posix(), "out": folder.as_posix(), "notebook": nb, "agents": names,
-                              "instruction": instruction, "linked": [], "store": None, "warnings": warnings}
+
+    scanned_paths = [r.as_posix() for r in roots]
+    display_path = scanned_paths[0] if (len(scanned_paths) == 1 and not include_global) else ", ".join(
+        scanned_paths + (["~ (global agent files)"] if include_global else [])
+    )
+    result: dict[str, Any] = {
+        "path": display_path, "paths": scanned_paths, "global": include_global,
+        "out": folder.as_posix(), "notebook": nb, "agents": names,
+        "instruction": instruction, "linked": [], "store": None, "warnings": warnings,
+    }
     if not instruction:
         return result
-    lists, linked = _hops(nb, root, walked.notes, instruction)
-    extra = _linked_files(root, instruction, lists, linked, warnings)
-    say(f"found {len(instruction)} instruction files for {len(names)} agents and {len(extra)} linked notes; reading them …")
-    chosen = instruction + extra
+    extra_linked = _linked_files(real_of, instruction, lists, linked, warnings)
+    say(f"found {len(instruction)} instruction files for {len(names)} agents and {len(extra_linked)} linked notes; reading them …")
+    chosen = instruction + extra_linked
+
+    if single_project:
+        profile_root = roots[0]
+        local_chosen = [rel for rel in chosen if not rel.startswith("@extra/")]
+        extra_entries = [
+            {"path": real_of[rel].as_posix(), "layer": "law" if rel in instruction else "research", "relpath": rel}
+            for rel in chosen if rel.startswith("@extra/")
+        ]
+    else:
+        profile_root = folder / "_scan_root"
+        profile_root.mkdir(exist_ok=True)
+        local_chosen = []
+        extra_entries = [
+            {"path": real_of[rel].as_posix(), "layer": "law" if rel in instruction else "research", "relpath": rel}
+            for rel in chosen
+        ]
+
     profile = {
-        "lastro_profile": 1, "notebook": nb, "title": root.name, "root": root.as_posix(), "language": "en",
-        "layers": {"law": instruction, **({"research": extra} if extra else {})}, "read_order": [],
-        "include": chosen, "exclude": _folders_with(chosen, EXCLUDE_WORDS), "catalog_only": _folders_with(chosen, CATALOG_WORDS),
+        "lastro_profile": 1, "notebook": nb, "title": roots[0].name if single_project else nb,
+        "root": profile_root.as_posix(), "language": "en",
+        "layers": {"law": instruction, **({"research": extra_linked} if extra_linked else {})}, "read_order": [],
+        "include": local_chosen, "extra": extra_entries,
+        "exclude": _folders_with(chosen, EXCLUDE_WORDS), "catalog_only": _folders_with(chosen, CATALOG_WORDS),
     }
     (folder / "profile.json").write_text(json.dumps(profile, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     workspace = folder / "workspace.json"
@@ -285,7 +420,7 @@ def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) 
     records, _, summary = inventory.build(ws, profiles)
     by_rel = {r["relpath"]: r for r in records}
     ids = {rel: r["id"] for rel, r in by_rel.items()}
-    chains = _chains(nb, root, found, names, lists, linked, ids)
+    chains = _chains(nb, profile_root, found, names, lists, linked, ids, meta=meta)
     for item in chains.values():
         for entry in item["chain"]:
             entry["tokens"] = by_rel[entry["relpath"]]["tokens"]
@@ -305,7 +440,7 @@ def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) 
     for record in ordered:
         if record["excluded"]:
             continue
-        lines = rule_lines(_text(root / record["relpath"]))
+        lines = rule_lines(_text(Path(record["path"])))
         total += len(lines)
         room = max(0, MAX_RULES - len(claims))
         for first, last, quote, statement in lines[:room]:
@@ -323,7 +458,7 @@ def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) 
     if not report["ok"]:
         failed = next(v for v in report["vaults"].values() if not v["ok"])
         raise ScanError(f"the store could not be loaded: {failed['error']}")
-    result.update(linked=extra, store=(folder / "vault").as_posix(), workspace=workspace.as_posix(),
+    result.update(linked=extra_linked, store=(folder / "vault").as_posix(), workspace=workspace.as_posix(),
                   readings=len(claims), excluded=[r["relpath"] for r in records if r["excluded"]])
     return result
 
@@ -359,8 +494,9 @@ def _suspected(folder: Path, notebook: str) -> list[dict[str, Any]]:
     canon: dict[str, str] = {}
     first_of: dict[str, str] = {}
     for record in sorted(sources.values(), key=lambda r: r["relpath"]):
-        same = first_of.setdefault(record["sha256"], record["relpath"]) if record["sha256"] != "0" * 64 else record["relpath"]
-        canon[record["relpath"]] = same
+        clean = _strip(notebook, record["relpath"])
+        same = first_of.setdefault(record["sha256"], clean) if record["sha256"] != "0" * 64 else clean
+        canon[clean] = same
     found = []
     for item in candidates:
         if item.get("verdict") == "copy" or normalize_text(item["a"]["statement"]) == normalize_text(item["b"]["statement"]):
@@ -368,8 +504,8 @@ def _suspected(folder: Path, notebook: str) -> list[dict[str, Any]]:
         if INDEX_LINE.match(item["a"]["statement"]) or INDEX_LINE.match(item["b"]["statement"]):
             continue  # "focus-and-pending: where things stand" names a file, it is not a rule
         found.append({
-            "a": {"path": item["a"]["path"].split("/", 1)[-1], "line": item["a"]["lines"][0], "rule": item["a"]["statement"]},
-            "b": {"path": item["b"]["path"].split("/", 1)[-1], "line": item["b"]["lines"][0], "rule": item["b"]["statement"]},
+            "a": {"path": _strip(notebook, item["a"]["path"]), "line": item["a"]["lines"][0], "rule": item["a"]["statement"]},
+            "b": {"path": _strip(notebook, item["b"]["path"]), "line": item["b"]["lines"][0], "rule": item["b"]["statement"]},
             "reasons": item["reasons"], "jaccard": item["jaccard"], "status": "suspected",
         })
     found.sort(key=lambda s: (-s["jaccard"], s["a"]["path"], s["a"]["line"], s["b"]["path"], s["b"]["line"]))
@@ -384,7 +520,8 @@ def _suspected(folder: Path, notebook: str) -> list[dict[str, Any]]:
 
 
 def _strip(nb: str, path: str) -> str:
-    return path[len(nb) + 1:] if path.startswith(nb + "/") else path
+    stripped = path[len(nb) + 1:] if path.startswith(nb + "/") else path
+    return stripped[len("@extra/"):] if stripped.startswith("@extra/") else stripped
 
 
 def ask(prepared: dict[str, Any]) -> dict[str, Any]:
@@ -435,13 +572,22 @@ def ask(prepared: dict[str, Any]) -> dict[str, Any]:
     return {"agents": agent_list, "rules": rules, "copies": copies, "gap": gap, "gap_rules": gap_rules}
 
 
-def run(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> dict[str, Any]:
+def run(
+    path: str | Path | Sequence[str | Path] | None = ".",
+    out: str | Path | None = None,
+    say: Any = _quiet,
+    include_global: bool = False,
+    home: str | Path | None = None,
+) -> dict[str, Any]:
     """The whole scan. Returns the report (see `text`)."""
-    prepared = prepare(path, out, say)
-    report: dict[str, Any] = {"path": prepared["path"], "out": prepared["out"], "store": prepared["store"],
-                              "workspace": prepared.get("workspace"), "warnings": prepared["warnings"],
-                              "instruction_files": prepared["instruction"],
-                              "linked_files": prepared["linked"]}
+    prepared = prepare(path, out, say, include_global=include_global, home=home)
+    report: dict[str, Any] = {
+        "path": prepared["path"], "paths": prepared["paths"], "global": prepared["global"],
+        "out": prepared["out"], "store": prepared["store"],
+        "workspace": prepared.get("workspace"), "warnings": prepared["warnings"],
+        "instruction_files": prepared["instruction"],
+        "linked_files": prepared["linked"],
+    }
     if not prepared["store"]:
         report.update(summary={"agents": 0, "instruction_files": 0, "rules": 0, "copies": 0, "drift": 0, "gap": 0,
                                "suspected": 0}, agents=[], copies=[], gap=[], gap_rules=[], suspected=[], queries={})
@@ -540,7 +686,11 @@ def text(report: dict[str, Any], limit: int = 8) -> str:
     lines += ["", "How each section was asked"]
     for name, query in report["queries"].items():
         lines.append(f"  {name + ':':10} {query}")
+    if len(report.get("paths", [])) == 1 and not report.get("global"):
+        untouched = f"Nothing was written in {report['path']}."
+    else:
+        untouched = "Nothing was written in any scanned folder."
     lines += ["", f"Store (Relate, directory mode): {report['store']}",
               f"Ask it again:  {report['open_with']}",
-              f"Nothing was written in {report['path']}."]
+              untouched]
     return "\n".join(lines)
