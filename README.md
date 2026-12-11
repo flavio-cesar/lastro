@@ -1,10 +1,73 @@
-# Lastro
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/lastro/brand/logo/lastro-logo-dark.svg">
+    <img src="src/lastro/brand/logo/lastro-logo.svg" alt="Lastro" width="280">
+  </picture>
+</p>
 
-**You removed a rule last week. Two files your agents read at every start still say it, and one of your three agents starts every session with 162 tokens that lead to none of your notes.**
+<p align="center">
+  <b>Finds where your coding agents' notes contradict each other,<br>and stops the command before an agent follows the wrong one.</b>
+</p>
 
-Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, checks every quote it extracts word for word against the file, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction and stale copy in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
+<p align="center">
+  <a href="https://flavio-cesar.github.io/lastro/"><b>Live demo</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://youtu.be/i1fyJjSrKI8">Video (1:41)</a>
+  &nbsp;·&nbsp;
+  <a href="#try-it-on-your-own-project">Try it on your project</a>
+  &nbsp;·&nbsp;
+  <a href="#how-it-uses-relate">How it uses Relate</a>
+</p>
 
-![The Map screen of lastro app on the invented notebook, asked "Where notes disagree": the notebook as a lit orb in the centre, one coloured community per subject around it, and red and amber lines between the notes that contradict each other, blocking ones in red](docs/images/app-map.png)
+<p align="center">
+  <a href="https://github.com/flavio-cesar/lastro/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/flavio-cesar/lastro/ci.yml?branch=main&label=ci&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-555?style=flat-square"></a>
+  <a href="https://pypi.org/project/relate-db/1.4.0/"><img alt="Relate: relate-db 1.4.0" src="https://img.shields.io/badge/relate--db-1.4.0-2E4BB8?style=flat-square"></a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-555?style=flat-square">
+</p>
+
+![The Decisions screen of the Lastro app, recorded on the invented notebook: the card "A replaced rule is still written" shows A, the newer rule from constitution.md line 17 (deploys only through CI), and B, the old line still in guide/working-with-agents.md line 10 (run ./deploy.sh from a laptop). The pointer clicks "The new one wins", undoes it, and opens the drawer on the old line](docs/images/lastro-demo.gif)
+
+## You moved deploys to CI. Your agent's guide still says `./deploy.sh`.
+
+Two files, two answers, and the agent reads both:
+
+| | The line | Where |
+|---|---|---|
+| **A** · your newer rule | harvest-board deploys go only through the CI pipeline, never from a laptop. | `studio/constitution.md:17`, 2026-11-20 |
+| **B** · still in the guide | To deploy harvest-board, run ./deploy.sh from your laptop after the tests pass. | `studio/guide/working-with-agents.md:10`, read on every task |
+
+Lastro finds the pair, quotes both sides with file and line, puts it first in your queue as blocking, and answers an agent that asks before running the command:
+
+```
+$ lastro check-action --vault <studio vault> --command "./deploy.sh"
+BLOCKED: open blocking item `r-2a398ee42475` (superseded_cited) touches this action. Ask the owner first.
+  - `harvest-board-deploy-ab707f` (superseded): To deploy harvest-board, run ./deploy.sh from a laptop after the tests pass. (studio/guide/working-with-agents.md:10)
+  - `harvest-board-deploy-1a35bb` (active): harvest-board deploys go only through the CI pipeline, never from a laptop. (studio/constitution.md:17)
+```
+
+Exit code 3 until you pick a side. Nothing in your files changes until you approve it, item by item.
+
+That case comes from the invented notebook shipped in this repository. The same patterns, counted on the author's own notes:
+
+<table>
+  <tr>
+    <td align="center" width="33%"><h3>1,379</h3>of 4,197 files are reached by no agent: no instruction, skill, index or link leads there</td>
+    <td align="center" width="33%"><h3>162 tokens</h3>is all one of three agents reads at every start, and it leads to no notebook</td>
+    <td align="center" width="33%"><h3>212 of 362</h3>memory notes are missing from the index their agent actually loads</td>
+  </tr>
+</table>
+
+<sub>Measured on the author's notes (4,197 files, 12.85 million tokens). The numbers are public; the notes are not, and nothing from them is in this repository.</sub>
+
+### Four fair questions
+
+| | |
+|---|---|
+| **Another agent memory?** | No. Lastro adds no memory. It audits the notebooks and private memories your agents already keep, across Claude Code, Codex and Antigravity, and says which lines disagree, which copy is stale and which agent never sees a rule. |
+| **Is the graph decorative?** | The answers are multi-hop Cypher over a Relate store: which agent loads which file, which line in it states a replaced rule, which side wins and by which precedence rule. 13 named queries, [shown below](#what-relate-does-here-that-a-flat-file-would-not). |
+| **Will it run for me?** | One `pip install -e .` on Python 3.10+. CI runs every command of this page on Ubuntu and Windows. `demo-v2` prints 30 checks in seconds. |
+| **Does it need a key or a model?** | Not for anything on this page. The inventory, the quote checker, the pairs, the queue, the graph, the app and `scan` run with no model. A model only reads packs and judges pairs when you audit your own notes, through the agent CLI you already have. |
 
 *Lastro* is Portuguese for ballast, the weight that keeps a ship steady, and for the backing behind a claim.
 
@@ -12,7 +75,12 @@ Lastro reads everything your coding agents wrote down, in the shared notebooks a
 
 No API key, no account, no model and no network after the install. Everything below runs on an invented notebook shipped in the repository.
 
-**No time to install?** The app runs in your browser on the same invented notebook: **https://flavio-cesar.github.io/lastro/** (a static copy; your answers stay in the tab, see [docs/static-demo.md](docs/static-demo.md)).
+| Time | Path |
+|---|---|
+| 30 seconds | **[Open the live demo](https://flavio-cesar.github.io/lastro/)**: the app in your browser, nothing to install (a static copy; your answers stay in the tab, see [docs/static-demo.md](docs/static-demo.md)) |
+| 1:41 | **[Watch the video](https://youtu.be/i1fyJjSrKI8)**: the deploy case above, from the pair to the blocked command |
+| 4 minutes | Steps 1 to 4 below: install, run the whole flow, open the app, ask the store |
+| 1 minute | [Step 5](#try-it-on-your-own-project): point it at a project of yours |
 
 1. **Install (1 minute).** Python 3.10 or newer. The Relate engine is pinned to `relate-db==1.4.0`.
 
@@ -33,7 +101,9 @@ No API key, no account, no model and no network after the install. Everything be
 
 3. **Open the app (2 minutes).** `.venv/bin/python -m lastro app --demo` opens your browser on a local server. Look at **Decisions** (14 cards for the queue's 24 items, the replaced deploy rule first: answer it, then undo), **Reader** (a card's file, with the line it points at lit up) and **Map** (ask "Where notes disagree", click a note to read it beside the map).
 
-   ![The Decisions screen: the replaced deploy rule as the first blocking card, with your new rule (A) and the old line still in the guide (B), each with its file and line, and the answers](docs/images/app-decisions.png)
+   | Decisions | Map | Reader, beside the card |
+   |---|---|---|
+   | ![The Decisions screen: the replaced deploy rule as the first blocking card, with your new rule (A) and the old line still in the guide (B), each with its file and line, and the answers](docs/images/app-decisions.png) | ![The Map screen asked "Where notes disagree": the notebook as a lit orb in the centre, one coloured community per subject around it, and red and amber lines between the notes that contradict each other](docs/images/app-map.png) | ![The note drawer beside the Decisions card: the guide working-with-agents.md open at line 10, the old deploy line lit, while the card beside it still waits for an answer](docs/images/app-reader.png) |
 
 4. **Ask the committed store (30 seconds).** The vaults the demo builds are in [examples/notebook-demo/store/](examples/notebook-demo/store/). Which rules in force does one agent read and another never see (claim, file, agent: three hops)?
 
@@ -43,7 +113,9 @@ No API key, no account, no model and no network after the install. Everything be
 
    19 rows: 17 claims in force (13 rules, a decision and 3 memories) never reach Antigravity, and 4 only Claude Code reads. [Open the store](#open-the-store) runs a four-hop query through Relate itself.
 
-5. **Try it on your own project (1 minute).** No model, no key, and nothing is written in the project. It finds the instruction files of Claude Code, Codex, Antigravity/Gemini, Cursor, Copilot and Windsurf, loads their rules into a Relate store and asks it which files each agent reads, which copies drifted, which rules reach one agent and not another, and which pairs look like conflicts (marked "suspected"); `--app` opens the result in the app, read only. Details in [docs/scan.md](docs/scan.md).
+### Try it on your own project
+
+5. **Your own repository (1 minute).** No model, no key, and nothing is written in the project. It finds the instruction files of Claude Code, Codex, Antigravity/Gemini, Cursor, Copilot and Windsurf, loads their rules into a Relate store and asks it which files each agent reads, which copies drifted, which rules reach one agent and not another, and which pairs look like conflicts (marked "suspected"); `--app` opens the result in the app, read only. A monorepo with 600 agent files takes about 17 s. Details in [docs/scan.md](docs/scan.md).
 
    ```
    .venv/bin/python -m lastro scan <path to your project>
@@ -72,9 +144,30 @@ Measured on the author's own notes. The numbers are public; the notes are not, a
 | Notes the agents keep in their own memories | 929, in 16 folders |
 | Notes of the largest memory missing from the index its agent actually loads | 212 of 362 |
 
-The repository ships an invented notebook, in [examples/notebook-demo/](examples/notebook-demo/README.md), that reproduces the same seven patterns with other words and other subjects: a freelance developer called Ana, two projects, the same three agents. Every example below comes from it.
+The repository ships an invented notebook, in [examples/notebook-demo/](examples/notebook-demo/README.md), that reproduces the same seven patterns with other words and other subjects: a freelance developer called Ana, two projects, the same three agents. Every example on this page comes from it.
 
 ### How it works
+
+```mermaid
+flowchart LR
+  subgraph read ["1 · Read what is written"]
+    direction TB
+    N["Notebooks + each agent's memory"] --> I["Inventory<br/>hash, tokens, copies, reading chains<br/><b>no model</b>"]
+    I --> P["Reading packs<br/>a cheap reader writes one claim per rule"]
+    P --> Q["Quote checker<br/>every quote word for word in its file<br/><b>no model</b>"]
+  end
+  subgraph decide ["2 · Find what disagrees"]
+    direction TB
+    S["Suspect pairs <b>no model</b><br/>then a judge on those pairs only"] --> R["Queue by precedence<br/>blocking · important · can wait"]
+  end
+  subgraph use ["3 · Store, check, decide"]
+    direction TB
+    V[("One Relate vault<br/>per notebook")] --> A["lastro app<br/>you answer each card"]
+    V --> C["check-action<br/>exit 3 = blocked"]
+    A --> D["lastro apply<br/>shows the diff, then writes"]
+  end
+  read --> decide --> use
+```
 
 1. **Inventory, with no model.** Every file of every notebook and memory: hash, tokens, layer (files that set rules, logs and plans, research), identical copies, links, and each agent's reading chain from its instruction file. This is where `read_mode` comes from: read always, read for a task, only linked, or never reached.
 2. **Reading packs, read by the cheap model you already have.** `lastro audit --plan` cuts the files into packs that fit the model's window with room to spare, with numbered lines and the instructions at the top. A reader writes one claim per rule, decision, state or memory, each with the file, the lines and an exact quote.
@@ -87,13 +180,6 @@ The repository ships an invented notebook, in [examples/notebook-demo/](examples
 The agents' own memories go through `lastro consolidate`: a frozen copy checked by hash, a ledger with one line per note, routing to a notebook, and a proof with three counts that every sentence of every note survives somewhere in the graph.
 
 Agents then read what holds through `lastro brief` (or a short `BRIEF.md` in each vault), ask `lastro check-action` before a step that is hard to undo, and propose new notes with `lastro capture`, which only ever writes a draft. Those three, with `audit_review` (a few new suspect pairs per session) and `timeline`, are the five tools of a local MCP server (`lastro agent-serve`).
-
-```
-$ lastro check-action --vault <studio vault> --command "./deploy.sh"
-BLOCKED: open blocking item `r-2a398ee42475` (superseded_cited) touches this action. Ask the owner first.
-  - `harvest-board-deploy-ab707f` (superseded): To deploy harvest-board, run ./deploy.sh from a laptop after the tests pass. (studio/guide/working-with-agents.md:10)
-  - `harvest-board-deploy-1a35bb` (active): harvest-board deploys go only through the CI pipeline, never from a laptop. (studio/constitution.md:17)
-```
 
 The queue proposes and never writes by itself. You answer each item in `lastro app` (or with `lastro decide`), and `lastro apply` shows the change in the file as a diff before it writes anything.
 
@@ -117,7 +203,18 @@ A `Source` is a file, with its path, hash, tokens, layer and `read_mode`. A clai
 
 ### What Relate does here that a flat file would not
 
-A flat file can hold the same sentences. It cannot say which copy is stale, which agent reads which line, or which of two lines wins and by which rule. Those answers take several hops, and they are named Cypher files in [queries/v2/](queries/v2/). On the invented notebook:
+A flat file can hold the same sentences. It cannot say which copy is stale, which agent reads which line, or which of two lines wins and by which rule. Those answers take several hops. Here is one of them, taken from the committed store of the invented notebook: a rule revoked by a dated decision, still written in the two files that Claude Code and Codex load at every start.
+
+```mermaid
+flowchart LR
+  CC(["Agent<br/>claude-code"]) -- "LOADS {mode: always}" --> S1["Source<br/>global/CLAUDE.md"]
+  CX(["Agent<br/>codex"]) -- "LOADS {mode: always}" --> S2["Source<br/>global/AGENTS.md"]
+  OLD["Rule · revoked<br/>read the whole agenda folder<br/>at the start of every session"] -- "MENTIONED_IN {line 12}" --> S1
+  OLD -- "MENTIONED_IN {line 8}" --> S2
+  NEW["Decision · 2026-12-02<br/>read only the latest agenda"] -- SUPERSEDES --> OLD
+```
+
+[Open the store](#open-the-store) asks exactly this path through Relate, in four hops, and prints those two rows. The other questions are named Cypher files in [queries/v2/](queries/v2/). On the invented notebook:
 
 | Query | The question | Hops | On the invented notebook |
 |---|---|---|---|
@@ -135,7 +232,8 @@ Each one runs on any notebook vault, the committed store of the invented noteboo
 python -m lastro query --vault examples/notebook-demo/store/studio conflicts-by-precedence
 ```
 
-`visibility-gap`, in full:
+<details>
+<summary><code>visibility-gap</code>, in full</summary>
 
 ```cypher
 MATCH (everyone_agent:Agent)
@@ -149,6 +247,8 @@ RETURN c.name AS claim, toLower(labels(c)[0]) AS category, c.title AS title, c.w
        readers AS read_by, [x IN everyone WHERE NOT x IN readers] AS not_read_by
 ORDER BY weight DESC, claim
 ```
+
+</details>
 
 What Lastro uses from Relate:
 
@@ -205,6 +305,9 @@ Reading your own notebooks needs the `audit` extra (PyYAML for the profiles, tik
 python -m pip install -e ".[audit]"
 ```
 
+<details>
+<summary>The full audit, step by step (ten commands)</summary>
+
 ```
 python -m lastro init <notebook folder>
 python -m lastro inventory --workspace <workspace.yaml> --out <run>/inventory
@@ -217,6 +320,8 @@ python -m lastro load-graph --workspace <workspace.yaml> --inventory <run>/inven
 python -m lastro export-graph --vault <vault> --out <run>/graph-data
 python -m lastro graph --data <run>/graph-data/skeleton.json --details <run>/graph-data/details --out <page folder>
 ```
+
+</details>
 
 `init` proposes a `lastro.yaml` for a notebook that exists (which folder is law, state, log, plan or research; the reading order; the decision marks) and writes nothing unless you add `--write`. It maps; it never moves or renames a file. The packs are plain text files with their instructions at the top: give each one to the reader model of the agent you use, in an empty folder. `judge --dry-run` writes the requests without calling anything; without it, `judge` runs Claude Code's `claude -p` with the login you already have, one process at a time.
 
@@ -293,6 +398,12 @@ The rule to read the whole agenda at every start was revoked by a dated decision
 
 Taken from 6 to 7 December 2026 on the author's notes, with private names replaced by neutral labels. [docs/v2-measurements.md](docs/v2-measurements.md) has the method, every table and what the numbers do not show.
 
+> [!NOTE]
+> In short: the best cheap reader found 80% of the claims, with 3.2% of its quotes thrown away by the checker. After five fixes, the queue of the first real load held the 3 conflicts the owner already knew about (not every copy of them). A synthetic graph of 10,000 nodes draws in 0.3 seconds. 929 memory notes were consolidated: 58,569 sentences, 0 missing.
+
+<details>
+<summary>Every measurement, and what went wrong on the way</summary>
+
 **Reading chains.** A fresh reader process starts with 4,796 tokens in Claude Code, 17,718 in Codex (31,167 before its extra features are turned off) and 18,607 in Antigravity. The inventory of 4,197 files takes 13 to 16 seconds. Claude Code reads 10.7 thousand tokens at every start and 324 thousand when called for a notebook; Codex 5.5 thousand and 244 thousand. Antigravity starts with its 162-token instruction file and, when called, reaches the notebooks through the installed skills, as Codex does (that count was not taken again after the inventory learned its skill folders). What it never reaches is Claude Code's memory.
 
 **Readers.** Two pilots measured cheap reader models on the same files against a gold checked word for word: the best found 80% of the claims, with 3.2% of its quotes thrown away by the checker. Every reader, pack size and cost is in [docs/v2-measurements.md](docs/v2-measurements.md).
@@ -311,7 +422,10 @@ Taken from 6 to 7 December 2026 on the author's notes, with private names replac
 
 **The agent protocol.** On the 20 tasks of the first version's evaluation, `brief` handed over the relevant rule in 20 of 20, which proves little: all 32 rules fit in its 60 lines. `check-action` found the rule on the forbidden command in 10 of 18 and refused nothing it should not have. An incremental `sweep` over 4,000 files takes 0.6 seconds.
 
-## Which reader model to use
+</details>
+
+<details>
+<summary>Which reader model to use</summary>
 
 From the pilots:
 
@@ -323,7 +437,15 @@ From the pilots:
 
 For any other model: `lastro bench` runs the invented notebook's gold on it and says whether it passes the floor (coverage 85%, invented quotes at most 2%, category and status 90%, conflicts found 85%). A reader needs a window larger than the pack plus its base, and room for its output in files of its own.
 
+</details>
+
 ## Limits
+
+> [!IMPORTANT]
+> The reader numbers come from two pilots on 27 files, not from the whole corpus. The gold still waits for its owner's review. The best reader found 80% of the claims, below the 85% floor. The full list is below.
+
+<details>
+<summary>Every limit of this version</summary>
 
 - **The full reading had not run when this was written.** The reader numbers come from two pilots on the same 27 files, not from the whole corpus.
 - **The gold has not been reviewed by its owner yet.** The second of two passes, by another model family, matched 169 of the first pass's 170 claims and gave the same verdict on 80 of 92 pairs; the 12 pairs where they differ and 17 that only the owner can settle are waiting for him.
@@ -334,6 +456,8 @@ For any other model: `lastro bench` runs the invented notebook's gold on it and 
 - **One Relate process per vault, and the engine is pinned** to `relate-db==1.4.0`. Three things measured on that version shaped the code. It does not accept YAML anchors in the ontology. It checks property types but not the two ends of a relationship, nor whether the relationship type was declared, so Lastro checks every link against the ontology before it writes. And a second process that opens a Markdown store while the first is saving makes the save fail, so one program owns each vault and agents never open it.
 
 [docs/limits.md](docs/limits.md) has the limits of the first version.
+
+</details>
 
 ## Where it started
 
