@@ -188,6 +188,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the `dev` ext
 | Path | What it holds |
 |---|---|
 | a vault per notebook | where `workspace.yaml` says (`init --new` puts it in `<notebook>/.lastro/vault`): `ontology.yaml`, one folder of notes per label, and `BRIEF.md` for the agents. Relate keeps its working files in `.relate/` |
+| `examples/notebook-demo/store/` | the Relate store of the invented notebook, as `lastro demo-v2` builds it: two vaults, `studio` (138 notes) and `global` (43), each a folder of Markdown notes with its `ontology.yaml` and Relate's `.relate/` |
 | `examples/notebook-demo/` | the invented notebook: the work folder, Claude's memory, the profiles, the reading packs, the recorded answers and the bench gold |
 | `queries/v2/` | the 13 named queries of a notebook vault |
 | `src/lastro/schema/` | the v2 ontology, the data contracts and the reader header |
@@ -196,6 +197,37 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the `dev` ext
 | `eval/` | the tasks, the preregistration, the recorded runs and the results of the first version's evaluation |
 
 A real corpus never goes in the repository. The measurements below were taken on a private copy outside it.
+
+### Open the store
+
+Every note of the store is a Markdown file you can read in any editor: `examples/notebook-demo/store/studio/Rule/` holds the rules, `Source/` the files, `Resolution/` the queue. To ask it, run a named query on it:
+
+```
+python -m lastro query --vault examples/notebook-demo/store/studio superseded-still-cited
+```
+
+Or open it with Relate itself, read only, from Python (the `relate-db` package Lastro installs). This asks, in four hops, which replaced rule is still written in a file an agent reads at every start:
+
+```python
+import os, relate
+
+os.environ["RELATE_SNAPSHOT_FORMAT"] = "markdown"
+db = relate.connect("examples/notebook-demo/store/studio", read_only=True)
+query = """
+MATCH (a:Agent)-[:LOADS {mode: 'always'}]->(s:Source)<-[m:MENTIONED_IN]-(old:Rule)<-[:SUPERSEDES]-(new)
+RETURN a.name AS agent, s.path AS file, m.line_start AS line, old.name AS still_says, new.name AS replaced_by
+ORDER BY agent"""
+for row in db.execute(query).fetchall():
+    print(dict(row))
+db.close()
+```
+
+```
+{'agent': 'claude-code', 'file': 'global/CLAUDE.md', 'line': 12, 'still_says': 'agenda-at-session-start-12bdcc', 'replaced_by': 'agenda-at-session-start-602dbc'}
+{'agent': 'codex', 'file': 'global/AGENTS.md', 'line': 8, 'still_says': 'agenda-at-session-start-12bdcc', 'replaced_by': 'agenda-at-session-start-602dbc'}
+```
+
+The rule to read the whole agenda at every start was revoked by a dated decision, and the instruction files of two agents still say it. Opening the store read only changes nothing in it. `python tools/demo_store.py` writes it again from the demo, and a test fails when the copy in the repository falls behind.
 
 ## Measured results
 

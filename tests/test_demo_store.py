@@ -28,3 +28,15 @@ def test_the_committed_store_answers_a_query_and_stays_as_it_was() -> None:
     rows = vault_queries.run(vault, "coverage", today="2026-12-10")
     assert rows[0]["missing_cards"] == 0 and rows[0]["claims"] > 0
     assert {r: (vault / r).read_bytes() for r in demo_store._kept(vault)} == before
+
+
+def test_the_readme_query_on_the_store_prints_what_the_readme_shows() -> None:
+    import re
+    import subprocess
+
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    section = text.split("### Open the store", 1)[1]
+    code, shown = re.findall(r"```python\n(.*?)```\n\n```\n(.*?)```", section, re.S)[0]
+    done = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == shown.strip()
