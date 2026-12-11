@@ -26,9 +26,10 @@ export function logoKey(name) {
 export function installLogos(v) {
   var cache = {};
   v.userLogos = {};
-  // the person's own logos: only when the Lastro app serves the page (it answers GET /logos/)
+  // the person's own logos: only when the Lastro app serves the page (it answers GET /logos/). The page
+  // `lastro graph` writes sets neither option, and a page opened from disk never asks the network.
   var base = typeof v.opts.logos === "string" ? v.opts.logos : v.opts.embedded && /^https?:$/.test(location.protocol) ? "/logos/" : "";
-  if (base && window.fetch) {
+  if (base && window.fetch && location.protocol !== "file:") {
     fetch(base, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (got) {
       if (!got || !got.logos || v.dead) return;
       Object.keys(got.logos).forEach(function (slug) { v.userLogos[slug] = base + encodeURIComponent(got.logos[slug]); });

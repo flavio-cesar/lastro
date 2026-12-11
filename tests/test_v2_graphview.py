@@ -189,8 +189,19 @@ def test_the_folder_opens_from_disk_with_no_network(demo, tmp_path: Path) -> Non
     expected = {"index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js", "data/sectors.js"}
     expected |= {f"data/detail-{g}.js" for g in demo[1]}
     assert set(files) == expected
+    # One fetch is allowed, in graph.js: the app's own logos (render/logos.js). It needs an option the
+    # static page never passes, and it never runs from file://.
+    guarded = 'if (base && window.fetch && location.protocol !== "file:") {\n    fetch(base, { credentials: "same-origin" })'
+    static_mount = "data: window.LASTRO_GRAPH, sectors: window.LASTRO_SECTORS || {}, theme: saved, hash: true\n  });"
     for name in ("index.html", "assets/graph.js", "assets/graph.css", "data/skeleton.js", "data/sectors.js"):
         text = files[name].decode("utf-8")
+        if name == "assets/graph.js":
+            assert text.count("fetch(") == 1 and text.count(guarded) == 1, "graph.js asks the network outside the logos guard"
+            assert text.count("mountGraph(host, {") == 1 and static_mount in text, "the static page passes more options"
+            text = text.replace(guarded, "")
+            # the SVG namespace of the agents' logos is a name, never fetched (they become data: URLs)
+            assert text.count('xmlns="http://www.w3.org/2000/svg"') == 1
+            text = text.replace('xmlns="http://www.w3.org/2000/svg"', "")
         assert "fetch(" not in text, name
         assert "XMLHttpRequest" not in text, name
         assert not re.search(r"^\s*(import|export)\s", text, re.M), f"{name} uses ES modules"
