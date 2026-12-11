@@ -8,6 +8,46 @@ Lastro reads everything your coding agents wrote down, in the shared notebooks a
 
 *Lastro* is Portuguese for ballast, the weight that keeps a ship steady, and for the backing behind a claim.
 
+## For judges in 5 minutes
+
+No API key, no account, no model and no network after the install. Everything below runs on an invented notebook shipped in the repository.
+
+1. **Install (1 minute).** Python 3.10 or newer. The Relate engine is pinned to `relate-db==1.4.0`.
+
+   ```
+   git clone https://github.com/flavio-cesar/lastro.git
+   cd lastro
+   python -m venv .venv
+   .venv/bin/python -m pip install -e .
+   ```
+
+   On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
+
+2. **Run the whole flow (10 seconds).** It reads the notebook and the agents' memories, checks every quote, builds the queue and one Relate vault per notebook, runs the queries and writes the graph page, then prints 30 numbered checks, each with what it proves.
+
+   ```
+   .venv/bin/python -m lastro demo-v2
+   ```
+
+3. **Open the app (2 minutes).** `.venv/bin/python -m lastro app --demo` opens your browser on a local server. Look at **Decisions** (14 cards for the queue's 24 items, the replaced deploy rule first: answer it, then undo), **Reader** (a card's file, with the line it points at lit up) and **Map** (ask "Where notes disagree", click a note to read it beside the map).
+
+4. **Ask the committed store (30 seconds).** The vaults the demo builds are in [examples/notebook-demo/store/](examples/notebook-demo/store/). Which rules in force does one agent read and another never see (claim, file, agent: three hops)?
+
+   ```
+   .venv/bin/python -m lastro query --vault examples/notebook-demo/store/studio visibility-gap
+   ```
+
+   19 rows: 17 rules never reach Antigravity, and 4 only Claude Code reads. [Open the store](#open-the-store) runs a four-hop query through Relate itself.
+
+5. **Try it on your own project (1 minute).** <!-- scan: confirm after merge --> No model, no key, and nothing is written in the project. It prints which instruction files each agent reads, the copies, the rules that reach one agent and not another, and the possible conflicts; `--app` opens the result in the app, read only.
+
+   ```
+   .venv/bin/python -m lastro scan <path to your project>
+   .venv/bin/python -m lastro scan <path to your project> --app
+   ```
+
+6. **Live demo, no install.** <!-- pages: confirm after merge --> The app on the invented notebook, in your browser: https://flavio-cesar.github.io/lastro/
+
 ## Use case
 
 One person, three coding agents (Claude Code, Codex and Antigravity) and a few projects. Each project has a notebook: a folder of Markdown files the agents read and write for each other, with a constitution, a guide, agendas, plans, research and the instruction files each agent loads. Each agent also keeps a memory of its own, outside the notebook.
