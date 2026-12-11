@@ -507,3 +507,25 @@ def test_a_host_queue_lists_the_cases_of_another_notebook_too(browser: Browser, 
     assert got["where"] == "outro" and got["first"] == "Uma regra de outro caderno", got  # blocking comes first
     assert got["panel"] == total and got["panelWhere"] == 1, got
     assert got["picked"] == [["elsewhere", "Resolution/r-invented", "outro"]] * 2, got
+
+
+def test_the_bar_and_the_side_count_the_same_notes_when_a_group_opens(browser: Browser, tmp_path: Path) -> None:
+    """The bar said "68 notes" while the side said "All 72 on the map are shown": a closed group without its
+    weight counted as no note, and the bar was not counted again when the group opened (11/12)."""
+    skeleton, details = copy.deepcopy(demo_data.demo_notebook())
+    for node in skeleton["nodes"]:
+        if node["type"] == "Group":
+            node.pop("weight", None)  # as the notebook export wrote it before
+    write_graph(skeleton, details, tmp_path / "page", lang="en")
+    open_page(browser, tmp_path / "page" / "index.html")
+    said = r"(function(){var s=document.querySelector('.lt-graph [id$=summary]').textContent.match(/^(\d+) notes/);" \
+           r"var w=document.querySelector('.lt-graph [id$=showing]').textContent.match(/(\d+) on the map/);return s[1]+' '+w[1];})()"
+    bar, side = browser.eval(said).split()
+    assert bar == side
+    browser.eval("window.LASTRO_VIEW.focus('g-research')")
+    browser.wait_for("[...document.querySelectorAll('.lt-graph button')].some(b=>/^Put the/.test(b.textContent))", 10)
+    browser.eval("[...document.querySelectorAll('.lt-graph button')].find(b=>/^Put the/.test(b.textContent)).click()")
+    browser.wait_for("/^All|of the/.test(document.querySelector('.lt-graph [id$=showing]').textContent) && "
+                     f"!document.querySelector('.lt-graph [id$=showing]').textContent.includes(' {side} on the map')", 10)
+    bar, opened = browser.eval(said).split()
+    assert int(opened) > int(side) and bar == opened

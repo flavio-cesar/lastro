@@ -639,6 +639,8 @@ def test_the_export_validates_and_opens_small(loaded, tmp_path):
     assert [item["id"] for item in details["queue"]["queue"]] == ["Resolution/r-c", "Resolution/r-a", "Resolution/r-b"]
     assert all(item["command"].startswith("lastro decide ") for item in details["queue"]["queue"])
     assert len(details["references"]["members"]["nodes"]) == 2
+    # the closed group counts as its notes on the page (its bar said one number and its side another)
+    assert groups[0]["weight"] == 2
     # the graph page accepts every detail file as it is
     from lastro.graphview.export import check_detail, check_skeleton
     check_skeleton(skeleton)

@@ -104,6 +104,8 @@ export function installQuestions(v) {
     if (sel >= 0 && !v.VT[sel]) v.clearSelection();
     else v.setEmphasis();
     v.$("showing").textContent = v.T.showing(count, total);
+    // the bar counts the notes the same way: a group opened or closed changes both at once
+    if (v.summaryNotes !== undefined && v.summaryNotes !== total) v.summarise();
     sayEmpty(!count && v.filters.state === "behind" ? v.T.f2Behind : "");
     v.measureRings();
     v.kick();

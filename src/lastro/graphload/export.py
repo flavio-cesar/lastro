@@ -262,7 +262,8 @@ def collect(session: ReadSession, lang: str = "en") -> GraphData:
         nid = "Group/references"
         data.nodes.append({"id": nid, "type": "Group", "label": RESEARCH_GROUP[lang].format(n=len(data.references)),
                            "size": round(10 + min(20.0, math.log2(len(data.references) + 1) * 2), 2),
-                           "category": "reference", "flags": ["heavy"], "group": "references"})
+                           # weight: how many notes the closed group stands for, so the page counts them (graph-data contract)
+                           "category": "reference", "weight": len(data.references), "flags": ["heavy"], "group": "references"})
         data.details["references"][nid] = {"count": len(data.references)}
     return data
 
