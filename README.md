@@ -85,7 +85,7 @@ A flat file can hold the same sentences. It cannot say which copy is stale, whic
 | `conflicts-by-precedence` | Which conflicts are open, who wins, by which rule? | Resolution → claims → SUPERSEDES | 13 open items, the 3 blocking ones first |
 | `timeline` | What happened to this claim: who replaced it, where it is still copied, what the queue says? | variable length, both ways | the laptop deploy rule: replaced on 2026-11-20, still at line 10 of the guide, one open item |
 
-Eight more answer the rest: `in-force` (by weight, with the reason), `stale-copies`, `unreached` (a rule in force that sits in a file no agent opens), `coverage` (files without a card and memory notes without a home: it must return nothing), `decision-queue`, `brief`, `heavy-vs-daily` and `research-for`.
+Eight more answer the rest: `in-force` (by weight, with the reason), `stale-copies`, `unreached` (a rule in force that sits in a file no agent opens), `coverage` (one row with the number of files and claims, and how many files lack a card and how many claims lack the file and line they came from: on a sound load both are 0), `decision-queue`, `brief`, `heavy-vs-daily` and `research-for`.
 
 `visibility-gap`, in full:
 
@@ -145,11 +145,17 @@ python3 -m venv .venv
 ```
 
 1. **`demo-v2`** runs the whole flow on a temporary copy of the invented notebook, with recorded answers in place of a model. It takes about 3.5 seconds and prints 30 numbered checks, each with what it proves: the rules only Claude Code ever reads (its memory and `CLAUDE.md`), the files nobody reaches, the invented quote the checker throws away, the queue with the replaced deploy rule and the revoked rule as blocking, and the answers of the queries above. `--keep` keeps the vaults and every step's files, and `--lang pt` writes the queue, the reasons behind each weight and the page in Portuguese.
-2. **Open the graph page.** The demo ends with the path of an `index.html`. Open it in a browser. Laws sit in the centre and research at the edge; colour is the kind of note, size is the weight, an outline means always read, a red line means two notes disagree, a dashed one means replaced, and the yellow diamonds wait for a decision. Click a node for its quote, file, line, weight and history, or open the queue.
+2. **Open the graph page.** The demo ends with the path of an `index.html`. Open it in a browser. The notebook is the orb in the centre and each subject is one community around it, in its own colour, with its heaviest note in the middle. Rules are drawn as seals, bigger and brighter means it weighs more, an outline means always read, a red ring blocks you and an amber ring is important (both wait for a decision), and faded means it no longer holds. When a question shows the links, a red line means two notes disagree and a dashed one means replaced. Click a node for its quote, file, line, weight and history, or open the queue.
 3. **`bench`** measures a reader against the frozen gold of the invented notebook: 80 claims and 18 labelled pairs, locked by sha256. On the recorded answers it reports coverage 77 of 80, 1 invented quote in 79, and passes the floor. To measure your own model, give it the packs in `examples/notebook-demo/packs/` and point `--outputs` at what it wrote ([how](examples/notebook-demo/README.md#the-bench)).
 4. **`app --demo`** opens the invented notebook in your browser, on a local server bound to 127.0.0.1 (Ctrl+C closes it). Three screens that link to each other: **Decisions**, one card per item with the two sentences, the file and line of each and the answers ("the new one wins", "different scope"...), a field for your view and a few seconds to undo; **Reader**, the notes rendered, the line an item points at lit up, an edit checked as a diff before it is written, and beside it what Lastro knows about each line and which agent reads the file; and **Map**, the graph page, where a click opens the note beside the map. An answer goes to the same decisions log `lastro decide` writes, so `lastro apply` and your agents see it on their next round. Decisions counts cards, not items: queue items about the same places with the same title are twins and share one card, so the demo's 24 items (3 blocking) show as 14 cards (2 blocking), and the head of the screen says both numbers. On your own notes: `lastro app --workspace <workspace.yaml>`, with `--read-only` to only look and `--lang pt` for Portuguese.
 
 ### On your own notebooks
+
+Reading your own notebooks needs the `audit` extra (PyYAML for the profiles, tiktoken for the token counts):
+
+```
+python -m pip install -e ".[audit]"
+```
 
 ```
 python -m lastro init <notebook folder>
@@ -175,7 +181,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-CI runs them on Ubuntu and Windows with Python 3.10 and 3.13.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the `dev` extra, runs `lastro demo`, the tests, every command of this page and the leak scan, on Ubuntu and Windows with Python 3.10 and 3.13; macOS runs only when asked for.
 
 ## Where the data lives
 
