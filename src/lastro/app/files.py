@@ -67,6 +67,19 @@ def shown_origin(real: Path, home: Path | None = None) -> str:
         return str(real)
 
 
+DEMO_SHOWN_AS = "examples/notebook-demo"  # where the invented notebook lives in the repository
+
+
+def demo_origin(real: Path, copy: Path) -> str | None:
+    """A file of the demo's temporary copy of the notebook, written where it lives in the repository
+    (examples/notebook-demo/...): `lastro app --demo` never shows the temporary folder. None outside the copy."""
+    try:
+        rel = real.resolve().relative_to(copy.resolve())
+    except (ValueError, OSError):
+        return None
+    return f"{DEMO_SHOWN_AS}/{rel.as_posix()}" if rel.parts else DEMO_SHOWN_AS
+
+
 def _inside(path: Path, root: Path) -> bool:
     try:
         Path(os.path.normcase(str(path))).relative_to(os.path.normcase(str(root)))
@@ -132,6 +145,15 @@ class Files:
             check_outside_notebooks(backups, where.workspace, where.profiles)
         self._lock = threading.Lock()
         self._tree: list[dict[str, Any]] | None = None
+        self.demo_copy: Path | None = None  # set by Api for --demo: the temporary copy of the notebook
+
+    def shown(self, real: Path) -> str:
+        """Where a file is, as the app shows it: the real path (home as ~), or, in the demo, its place in the repository."""
+        if self.demo_copy is not None:
+            found = demo_origin(real, self.demo_copy)
+            if found is not None:
+                return found
+        return shown_origin(real)
 
     # --- naming -------------------------------------------------------------------------
 
@@ -208,12 +230,12 @@ class Files:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         return {"path": f"{root.name}/{relpath}", "text": text, "sha256": sha256(data), "bytes": len(data),
                 "notebook": root.notebook, "kind": "memory" if root.notebook is None else "notebook",
-                "writable": self.writable(root, real, relpath), "origin": shown_origin(real)}
+                "writable": self.writable(root, real, relpath), "origin": self.shown(real)}
 
     def origin(self, name: Any) -> str | None:
         """The real place of a file as the app shows it, or None when the app could not open it."""
         try:
-            return shown_origin(self.resolve(name)[2])
+            return self.shown(self.resolve(name)[2])
         except FileError:
             return None
 

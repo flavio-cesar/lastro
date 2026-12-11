@@ -126,7 +126,10 @@
 .loc .ic { width: 14px; height: 14px; }
 /* the whole real path: it wraps at any point rather than lose its folders to an ellipsis (F-17) */
 .loc-path { min-width: 0; padding: 6px 0; line-height: 1.45; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
-.loc-diff { padding: 0 3px; border-radius: 4px; background: var(--lt-accent-soft); color: var(--lt-accent-text); font-weight: 600; }
+/* the part that differs from the other side: the text colour on the soft accent (accent-text is for text on the
+   strong accent, and read dark on dark); on a side already tinted soft, the mark sits on the lightest surface */
+.loc-diff { padding: 0 3px; border-radius: 4px; background: var(--lt-accent-soft); color: var(--lt-text); font-weight: 600; }
+.dec-side.kept .loc-diff { background: var(--lt-surface-3); }
 .loc:hover .loc-path { text-decoration-color: currentColor; }
 
 /* --- the answers: real choices, each its own target ------------------------------------------ */
