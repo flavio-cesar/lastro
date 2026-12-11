@@ -103,8 +103,8 @@ function side(c, s, i, on) {
   ]);
 }
 
-// The real place of the file, whole (QA-2026-12-10 F-17): "flavio/@extra/.agents/…" and
-// "flavio/@extra/.claude/…" read the same at a glance. The folders where this side's path parts
+// The real place of the file, whole (QA-2026-12-10 F-17): "notebook/@extra/.agents/…" and
+// "notebook/@extra/.claude/…" read the same at a glance. The folders where this side's path parts
 // from the other sides' are marked; what they share stays quiet.
 function locPath(s, sides) {
   const whole = s.origin || s.path;
