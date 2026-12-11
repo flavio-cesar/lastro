@@ -7,7 +7,7 @@
 //
 // The Map's right-click menu calls it (on a note, or on the empty map).
 
-import { ApiFail, takeToken, api } from "../api.js";
+import { ApiFail, STATIC, takeToken, api } from "../api.js";
 import { h, icon, iconButton } from "../dom.js";
 import { t } from "../i18n.js";
 
@@ -16,6 +16,7 @@ const MAX = 400; // schema/contracts.py MAX_STATEMENT_CHARS: one rule, one sente
 export function canNewRule(ctx) { return !!ctx && !!ctx.state && !ctx.state.read_only; }
 
 async function post(body) {
+  if (STATIC) return api.capture(body); // the static demo: kept in this tab only (static-api.js)
   const res = await fetch("/api/capture", {
     method: "POST", cache: "no-store", body: JSON.stringify(body),
     headers: { "X-Lastro-Token": takeToken(), "Content-Type": "application/json" },
