@@ -4,6 +4,7 @@ const STRINGS = {
   en: {
     decisions: "Decisions", reader: "Reader", map: "Map", readOnly: "Read only", theme: "Light or dark", demo: "Invented notebook",
     waiting: (n) => (n === 1 ? "1 waits for you" : `${n} wait for you`), blocking: (n) => `${n} blocking`,
+    cardsItems: (c, i, b) => `${c} ${c === 1 ? "card" : "cards"} · ${i} ${i === 1 ? "item" : "items"}${b ? ` (${b} blocking)` : ""}: twin items share one card`,
     nothing: "Nothing waits for you", nothingHint: "Every item is decided. Your agents read the answers on their next round.",
     all: "All", prio: { blocking: "Blocking", important: "Important", can_wait: "Can wait" },
     groups: { blocking: "Blocking", important: "Important", can_wait: "Can wait" },
@@ -64,6 +65,7 @@ const STRINGS = {
   pt: {
     decisions: "Decisões", reader: "Leitor", map: "Mapa", readOnly: "Só leitura", theme: "Claro ou escuro", demo: "Caderno fictício",
     waiting: (n) => (n === 1 ? "1 espera você" : `${n} esperam você`), blocking: (n) => (n === 1 ? "1 bloqueante" : `${n} bloqueantes`),
+    cardsItems: (c, i, b) => `${c} ${c === 1 ? "cartão" : "cartões"} · ${i} ${i === 1 ? "item" : "itens"}${b ? ` (${b} ${b === 1 ? "bloqueante" : "bloqueantes"})` : ""}: itens gêmeos dividem um cartão`,
     nothing: "Nada espera você", nothingHint: "Tudo decidido. Seus agentes leem as respostas na próxima rodada.",
     all: "Todas", prio: { blocking: "Bloqueante", important: "Importante", can_wait: "Pode esperar" },
     groups: { blocking: "Bloqueantes", important: "Importantes", can_wait: "Podem esperar" },

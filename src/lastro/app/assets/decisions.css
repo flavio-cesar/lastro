@@ -12,6 +12,8 @@
 .dec-sum .blk { display: inline-flex; align-items: center; gap: 8px; color: var(--lt-danger); }
 .dec-sum .blk .ic { width: 24px; height: 24px; }
 .dec-sum .blk-n { font-variant-numeric: tabular-nums; }
+.dec-items { margin: -8px 0 0; color: var(--lt-muted); font-size: var(--lt-fs-2); font-variant-numeric: tabular-nums; }
+.dec-items[hidden] { display: none; }
 .dec-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .dec-chips .dec-chip:not(:first-child) .ic { color: var(--lt-text-2); }
 /* the note the list is filtered by (QA-2026-12-09-110): its name, its count, and the x that shows all again */
