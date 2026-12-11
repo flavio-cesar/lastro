@@ -304,3 +304,9 @@ a.crumb:hover, button.crumb:hover { background: var(--lt-surface-2); color: var(
 html.side-dragging, html.side-dragging * { cursor: col-resize !important; user-select: none !important; }
 html.side-dragging .rd, html.side-dragging .dec .dec-list > *, html.side-dragging .dec .dec-head { transition: none !important; }
 @media (max-width: 760px) { .side-grip { display: none !important; } }
+
+/* --- the static demo's notice (static-api.js): plain words beside the theme switch, never a button --------- */
+.demo-note { display: flex; align-items: center; gap: 6px; font-size: var(--lt-fs-1); color: var(--lt-muted); padding: 0 6px; white-space: nowrap; cursor: default; user-select: none; }
+.demo-note .ic { width: 14px; height: 14px; flex: none; }
+.demo-note .demo-short { display: none; }
+@media (max-width: 1099px) { .demo-note .demo-long { display: none; } .demo-note .demo-short { display: inline; } }

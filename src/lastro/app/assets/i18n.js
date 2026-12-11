@@ -136,3 +136,7 @@ export function t(key, ...args) {
   if (typeof value === "function") return value(...args);
   return value === undefined ? key.split(".").pop() : value;
 }
+
+// --- static demo (static-api.js): the notice of the page that runs with no server ----------------------
+Object.assign(STRINGS.en, { staticDemo: "Live demo · changes stay in this tab", staticDemoShort: "Live demo" });
+Object.assign(STRINGS.pt, { staticDemo: "Demo ao vivo · as mudanças ficam nesta aba", staticDemoShort: "Demo ao vivo" });

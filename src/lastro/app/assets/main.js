@@ -1,6 +1,6 @@
 // The shell: token, theme, language, the three tabs, the trail and the toast. Screens live in screens/.
 
-import { api, ApiFail, takeToken } from "./api.js";
+import { api, ApiFail, STATIC, takeToken } from "./api.js";
 import { append, clear, h, icon, iconHref, setCount } from "./dom.js";
 import { setLang, t } from "./i18n.js";
 import { createRouter } from "./router.js";
@@ -169,6 +169,7 @@ async function boot() {
   $("trail").setAttribute("aria-label", t("trail"));
   installTips();
   $("ro").hidden = !state.read_only;
+  $("demo-note").hidden = !STATIC; // the static demo: nothing leaves this tab (static-api.js)
   if (state.demo) { $("brand-tag").hidden = false; $("brand-tag").textContent = t("demo"); }
 
   const ctx = {
