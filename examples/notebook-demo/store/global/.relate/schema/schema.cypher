@@ -1,0 +1,14 @@
+CREATE CONSTRAINT `name_Agent_key` FOR (n:`Agent`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Anchor_key` FOR (n:`Anchor`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Decision_key` FOR (n:`Decision`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Family_key` FOR (n:`Family`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Incident_key` FOR (n:`Incident`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Memory_key` FOR (n:`Memory`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Project_key` FOR (n:`Project`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Reference_key` FOR (n:`Reference`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Resolution_key` FOR (n:`Resolution`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Rule_key` FOR (n:`Rule`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Source_key` FOR (n:`Source`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_State_key` FOR (n:`State`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_TaskKind_key` FOR (n:`TaskKind`) REQUIRE (n.`name`) IS KEY;
+CREATE CONSTRAINT `name_Tool_key` FOR (n:`Tool`) REQUIRE (n.`name`) IS KEY;

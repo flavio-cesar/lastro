@@ -17,7 +17,7 @@ is meant. Each file keeps the original path data unchanged; only the wrapper
 | `antigravity.svg` | Google Antigravity | Lobe Icons 1.107.0 (`@lobehub/icons-static-svg`, `icons/antigravity.svg`, https://github.com/lobehub/lobe-icons), the one-colour version of the arch-shaped "A"; Simple Icons has no Antigravity logo | MIT, notice below |
 
 Logos for other agents live with the person's own workspace, not here: see
-`docs/logos-dos-agentes.md`.
+`docs/agent-logos.md`.
 
 ## Lobe Icons licence (MIT)
 

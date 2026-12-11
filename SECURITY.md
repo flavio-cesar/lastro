@@ -19,6 +19,17 @@ Lastro is a local tool. It keeps rules in a folder of notes and hands them to co
 - **What a rule says.** Lastro does not judge whether a rule is true or safe. A person reads a draft before it becomes a rule. Text from a web page, a log or another tool should never be promoted unread.
 - **The agent obeying.** Delivery is not obedience. See [docs/evaluation.md](docs/evaluation.md).
 
+## The app's local server (`lastro app`)
+
+`lastro app` serves the Decisions, Reader and Map screens from a server of its own, with the standard library only ([src/lastro/app/server.py](src/lastro/app/server.py)).
+
+- **Loopback only.** It binds to `127.0.0.1` on a free port, and Ctrl+C closes it.
+- **The Host is checked on every request.** It must be this server (`127.0.0.1` or `localhost` on its port), so a page that rebinds a name to `127.0.0.1` gets nothing.
+- **A session token on every API call.** A random token is made at start and given only in the address the command prints and opens. Each `/api` call carries it in the `X-Lastro-Token` header, compared in constant time. The two logo routes (`/logos/`) take no token, because an `<img>` sends none: they check the Host and a same-site request, and serve only the files of the `logos/` folder beside the workspace.
+- **Origin checked.** A cross-site `Sec-Fetch-Site` or a foreign `Origin` is refused, and a POST must come with this server's own `Origin` and a JSON body. Every answer says `no-referrer`.
+- **What it writes.** Only notebook files, never an agent's own memory, only from the sha256 the screen read, after a copy of the old bytes. `--read-only` decides nothing and writes nothing.
+- **What it does not guard against.** Another program of the same user that reads the printed address, or the browser's history, has the token. Close the server when you are done.
+
 ## Keeping private data out of a public vault
 
 The vault in this repository is public. `tools/leakscan.py` scans what is about to be committed for credentials, personal paths and a private list of terms that lives outside the repository. The commit hooks in `tools/hooks/` run it on every commit and on every commit message. To use them in a clone: `git config core.hooksPath tools/hooks`.

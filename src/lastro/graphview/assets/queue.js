@@ -159,7 +159,8 @@ export function installQueue(v) {
     // the numbers are the words that matter in the sentence: they carry the weight
     var part = function (n, key) { return h("span", null, [h("b", { text: String(n) }), T.parts[key][n === 1 ? 0 : 1]]); };
     var summary = v.$("summary");
-    summary.replaceChildren(part(v.noteCount(), "notes"));
+    v.summaryNotes = v.noteCount(); // applyFilters says it again when a group opening or closing changes it
+    summary.replaceChildren(part(v.summaryNotes, "notes"));
     if (waiting) summary.append(h("span", { class: "sep", "aria-hidden": "true", text: "·" }), part(waiting, "waiting"));
     if (blocking) summary.append(h("span", { class: "warn" }, [h("b", { text: String(blocking) }), T.parts.blocking[blocking === 1 ? 0 : 1]]));
     v.$("queue-count").textContent = String(waiting);

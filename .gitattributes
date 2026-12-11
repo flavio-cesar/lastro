@@ -7,3 +7,4 @@
 vault/** -text
 examples/starter-vault/** -text
 tests/fixtures/** -text
+examples/notebook-demo/store/** -text

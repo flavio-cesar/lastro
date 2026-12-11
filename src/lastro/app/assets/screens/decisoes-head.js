@@ -28,6 +28,7 @@ export function drawHead(head, state, on) {
         h("span", { class: "blk-n", text: String(blocking) }), h("span", { class: "blk-w", text: " " + t("blocking", blocking).replace(/^\d+\s*/, "") })])]
     : [icon("check"), t("nothing")]));
   if (!waiting) return;
+  head.appendChild(h("p", { class: "dec-items", hidden: !twinned(state), text: itemsLine(state) }));
   const bar = h("div", { class: "dec-chips", role: "toolbar", "aria-label": t("filter") });
   const chip = (key, iconName, label, count) => h("button", {
     type: "button", class: "dec-chip chip-" + key, "aria-pressed": state.filter === key && !state.note ? "true" : "false",
@@ -69,6 +70,8 @@ export function updateCounts(head, state, on) {
   setCount(head.querySelector(".blk-n"), blocking);
   // the word follows its number, by key or by click (QA-2026-12-09-103: "1 bloqueantes")
   head.querySelector(".blk-w").textContent = " " + t("blocking", blocking).replace(/^\d+\s*/, "");
+  const items = head.querySelector(".dec-items");
+  if (items) { items.hidden = !twinned(state); items.textContent = itemsLine(state); }
   head.querySelectorAll(".dec-chip:not(.chip-note)").forEach((chipEl) => {
     const key = [...chipEl.classList].find((c) => c.startsWith("chip-")).slice(5);
     const f = FILTERS.find((x) => x[0] === key);
@@ -83,5 +86,19 @@ export function updateCounts(head, state, on) {
     noteChip.setAttribute("aria-label", `${t("onlyNote")}: ${noteChip.querySelector(".lbl").textContent} ${n}. ${t("seeAll")}`);
   }
 }
+
+// The CLI and the map count queue items; a card holds an item and its twins (cards.py), so the head says
+// both numbers when they differ: "14 cards · 24 items (3 blocking): twin items share one card"
+export function itemCounts(state) {
+  let items = 0, blocking = 0;
+  for (const c of state.items) {
+    const n = 1 + ((c.twins && c.twins.length) || 0);
+    items += n;
+    if (c.priority === "blocking") blocking += n;
+  }
+  return { cards: state.items.length, items, blocking };
+}
+function twinned(state) { const n = itemCounts(state); return n.items !== n.cards; }
+export function itemsLine(state) { const n = itemCounts(state); return t("cardsItems", n.cards, n.items, n.blocking); }
 
 function noteName(note) { return note.name || baseName(note.path); }

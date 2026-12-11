@@ -319,3 +319,27 @@ def test_the_command_refuses_demo_with_a_workspace(capsys):
     args = build_parser().parse_args(["app", "--demo", "--workspace", "x.yaml", "--no-browser"])
     assert args.func(args) == 1
     assert "--demo opens the invented notebook" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_the_address_and_token_reach_a_file_at_once(tmp_path):
+    """`lastro app --no-browser > file`: the URL with its token is in the file while the server runs."""
+    import subprocess
+    import sys
+    import time
+
+    out = tmp_path / "app.log"
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    with out.open("w", encoding="utf-8") as sink:
+        proc = subprocess.Popen([sys.executable, "-m", "lastro", "app", "--demo", "--no-browser"], stdout=sink,
+                                stderr=subprocess.STDOUT, env=env)
+        try:
+            deadline = time.monotonic() + 60
+            while "?t=" not in out.read_text(encoding="utf-8") and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.2)
+            text = out.read_text(encoding="utf-8")
+            assert proc.poll() is None, text  # still serving
+            assert "http://127.0.0.1:" in text and "?t=" in text, text
+        finally:
+            proc.terminate()
+            proc.wait(timeout=30)

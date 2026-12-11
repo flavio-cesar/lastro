@@ -1,0 +1,298 @@
+# The contract of a notebook vault (Lastro v2). Copied into every vault that
+# `lastro init` creates. The vault the project ships with (vault/) keeps its
+# own frozen ontology; this file never touches it.
+#
+# One folder per label. The file name of a note is its `name`.
+# A vault made from this file carries a `.lastro-vault` marker next to it:
+# Lastro refuses to open any folder without that marker, so a notebook
+# (the agents' own notes) is never opened as a vault by mistake.
+schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json
+id: lastro-notebook
+version: "2"
+name: Lastro notebook vault
+description: >-
+  The graph of one agent notebook: what the agents were told (rules,
+  decisions), what they keep (memories, states), what they read (sources,
+  references), which agent reads what, and the queue of conflicts a person
+  decides.
+
+nodes:
+  Rule:
+    label: Rule
+    description: "Something an agent must do, or must never do."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      status: {type: STRING, one_of: [draft, active, under_review, superseded, archived]}
+      rule: {type: STRING, description: "The rule itself. Body of the note."}
+      why: {type: STRING, description: "Body section."}
+      how_to_apply: {type: STRING, description: "Body section."}
+      origin: {type: STRING, one_of: [human, agent, importer, hook, test]}
+      created_on: {type: STRING}
+      confirmed_on: {type: STRING}
+      valid_until: {type: STRING}
+      severity: {type: STRING, one_of: [low, medium, high]}
+      enforce: {type: STRING}
+      original_pt: {type: STRING}
+      review_reason: {type: STRING}
+      needs_why: {type: STRING}
+      source: {type: STRING}
+      quote: {type: STRING, description: "The exact sentence in the source."}
+      authority: {type: STRING, one_of: [owner_quote, owner_approved, agent_note]}
+      subject: {type: STRING}
+      notebook: {type: STRING, description: "Notebook it belongs to, or global."}
+      date_on: {type: STRING, description: "ISO date the source gives for it."}
+      date_raw: {type: STRING}
+      weight: {type: INTEGER}
+      weight_why: {type: STRING}
+      read_mode: {type: STRING, one_of: [always, on_task, on_demand, unreached]}
+      confidence: {type: STRING, one_of: [high, low]}
+      extracted_by: {type: STRING}
+  Decision:
+    label: Decision
+    description: "A dated decision, with who took it and why."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      statement: {type: STRING, description: "Body of the note."}
+      status: {type: STRING, one_of: [draft, active, under_review, superseded, archived]}
+      decided_on: {type: STRING}
+      decided_by: {type: STRING}
+      quote: {type: STRING}
+      reason: {type: STRING}
+      authority: {type: STRING, one_of: [owner_quote, owner_approved, agent_note]}
+      subject: {type: STRING}
+      notebook: {type: STRING}
+      date_raw: {type: STRING}
+      weight: {type: INTEGER}
+      weight_why: {type: STRING}
+      read_mode: {type: STRING, one_of: [always, on_task, on_demand, unreached]}
+      confidence: {type: STRING, one_of: [high, low]}
+      extracted_by: {type: STRING}
+  Memory:
+    label: Memory
+    description: "A fact or preference an agent kept."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      statement: {type: STRING, description: "Body of the note."}
+      status: {type: STRING, one_of: [draft, active, under_review, superseded, archived]}
+      about: {type: STRING}
+      first_seen: {type: STRING}
+      agent_origin: {type: STRING}
+      quote: {type: STRING}
+      authority: {type: STRING, one_of: [owner_quote, owner_approved, agent_note]}
+      subject: {type: STRING}
+      notebook: {type: STRING}
+      date_on: {type: STRING}
+      date_raw: {type: STRING}
+      weight: {type: INTEGER}
+      weight_why: {type: STRING}
+      read_mode: {type: STRING, one_of: [always, on_task, on_demand, unreached]}
+      confidence: {type: STRING, one_of: [high, low]}
+      extracted_by: {type: STRING}
+      original_text: {type: STRING, description: "The whole source note, kept so nothing is lost."}
+  State:
+    label: State
+    description: "Where a subject stood on a date. A newer state of the same subject makes it stale."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      statement: {type: STRING, description: "Body of the note."}
+      status: {type: STRING, one_of: [draft, active, under_review, superseded, archived]}
+      subject: {type: STRING}
+      as_of: {type: STRING}
+      valid_until: {type: STRING}
+      stale: {type: STRING, one_of: ["yes", "no"]}
+      quote: {type: STRING}
+      authority: {type: STRING, one_of: [owner_quote, owner_approved, agent_note]}
+      notebook: {type: STRING}
+      date_raw: {type: STRING}
+      weight: {type: INTEGER}
+      weight_why: {type: STRING}
+      read_mode: {type: STRING, one_of: [always, on_task, on_demand, unreached]}
+      confidence: {type: STRING, one_of: [high, low]}
+      extracted_by: {type: STRING}
+  Reference:
+    label: Reference
+    description: "A piece of research or a report. Read on demand."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      summary: {type: STRING, description: "Body of the note."}
+      date_on: {type: STRING}
+      tokens: {type: INTEGER}
+      has_decision: {type: STRING, one_of: ["yes", "no"]}
+      notebook: {type: STRING}
+      source_path: {type: STRING}
+      extracted_by: {type: STRING}
+  Source:
+    label: Source
+    description: "A file the agents wrote or read."
+    properties:
+      name: {type: STRING, key: true}
+      path: {type: STRING}
+      sha256: {type: STRING}
+      layer: {type: STRING, one_of: [T1, T2, T3]}
+      kind: {type: STRING}
+      tokens: {type: INTEGER}
+      read_mode: {type: STRING, one_of: [always, on_task, on_demand, unreached]}
+      weight_class: {type: STRING, one_of: [daily, heavy]}
+      agent_origin: {type: STRING}
+      notebook: {type: STRING}
+      mtime: {type: STRING}
+  Resolution:
+    label: Resolution
+    description: "An item of the decision queue: a proposal about two claims and what a person decided."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      kind: {type: STRING, one_of: [conflict, stale_copy, superseded_cited, newer_memory, duplicate, undated]}
+      priority: {type: STRING, one_of: [blocking, important, can_wait]}
+      proposal: {type: STRING, description: "Body of the note."}
+      rule_applied: {type: STRING}
+      status: {type: STRING, one_of: [open, approved, inverted, kept_both, deferred, edited, applied, refused]}
+      decided_by: {type: STRING}
+      decided_on: {type: STRING}
+      reason: {type: STRING}
+      notebook: {type: STRING}
+  Agent:
+    label: Agent
+    description: "An agent that reads the notebook: Claude Code, Codex, Antigravity, or another."
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      entry_points: {type: STRING, description: "Comma-separated files the agent loads first."}
+  Incident:
+    label: Incident
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      happened_on: {type: STRING}
+      what_happened: {type: STRING, description: "Body section."}
+  Anchor:
+    label: Anchor
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      kind: {type: STRING, one_of: [file, tool, version, date]}
+      target: {type: STRING}
+      expect: {type: STRING}
+      state: {type: STRING, one_of: [ok, broken, unknown]}
+      detail: {type: STRING}
+      checked_on: {type: STRING}
+  Family:
+    label: Family
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      description: {type: STRING}
+  Project:
+    label: Project
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+  Tool:
+    label: Tool
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      match: {type: STRING}
+  TaskKind:
+    label: TaskKind
+    properties:
+      name: {type: STRING, key: true}
+      title: {type: STRING}
+      match: {type: STRING}
+
+# Claims are the four labels an agent reads as instructions or facts:
+# Rule, Decision, Memory and State. Every claim points at the sources that
+# mention it, with the lines and the exact quote of each mention.
+relationships:
+  RULE_MENTIONED_IN:
+    type: MENTIONED_IN
+    from: {node: Rule}
+    to: {node: Source}
+    properties:
+      line_start: {type: INTEGER}
+      line_end: {type: INTEGER}
+      quote: {type: STRING}
+      copy_state: {type: STRING, one_of: [current, stale, divergent, truncated]}
+  DECISION_MENTIONED_IN:
+    type: MENTIONED_IN
+    from: {node: Decision}
+    to: {node: Source}
+    properties:
+      line_start: {type: INTEGER}
+      line_end: {type: INTEGER}
+      quote: {type: STRING}
+      copy_state: {type: STRING, one_of: [current, stale, divergent, truncated]}
+  MEMORY_MENTIONED_IN:
+    type: MENTIONED_IN
+    from: {node: Memory}
+    to: {node: Source}
+    properties:
+      line_start: {type: INTEGER}
+      line_end: {type: INTEGER}
+      quote: {type: STRING}
+      copy_state: {type: STRING, one_of: [current, stale, divergent, truncated]}
+  STATE_MENTIONED_IN:
+    type: MENTIONED_IN
+    from: {node: State}
+    to: {node: Source}
+    properties:
+      line_start: {type: INTEGER}
+      line_end: {type: INTEGER}
+      quote: {type: STRING}
+      copy_state: {type: STRING, one_of: [current, stale, divergent, truncated]}
+
+  RULE_SUPERSEDES_RULE: {type: SUPERSEDES, from: {node: Rule}, to: {node: Rule}}
+  RULE_SUPERSEDES_DECISION: {type: SUPERSEDES, from: {node: Rule}, to: {node: Decision}}
+  RULE_SUPERSEDES_MEMORY: {type: SUPERSEDES, from: {node: Rule}, to: {node: Memory}}
+  DECISION_SUPERSEDES_RULE: {type: SUPERSEDES, from: {node: Decision}, to: {node: Rule}}
+  DECISION_SUPERSEDES_DECISION: {type: SUPERSEDES, from: {node: Decision}, to: {node: Decision}}
+  DECISION_SUPERSEDES_MEMORY: {type: SUPERSEDES, from: {node: Decision}, to: {node: Memory}}
+  MEMORY_SUPERSEDES_RULE: {type: SUPERSEDES, from: {node: Memory}, to: {node: Rule}}
+  MEMORY_SUPERSEDES_DECISION: {type: SUPERSEDES, from: {node: Memory}, to: {node: Decision}}
+  MEMORY_SUPERSEDES_MEMORY: {type: SUPERSEDES, from: {node: Memory}, to: {node: Memory}}
+  STATE_SUPERSEDES_STATE: {type: SUPERSEDES, from: {node: State}, to: {node: State}}
+
+  RULE_CONFLICTS_WITH_RULE: {type: CONFLICTS_WITH, from: {node: Rule}, to: {node: Rule}}
+  RULE_CONFLICTS_WITH_DECISION: {type: CONFLICTS_WITH, from: {node: Rule}, to: {node: Decision}}
+  RULE_CONFLICTS_WITH_MEMORY: {type: CONFLICTS_WITH, from: {node: Rule}, to: {node: Memory}}
+  DECISION_CONFLICTS_WITH_DECISION: {type: CONFLICTS_WITH, from: {node: Decision}, to: {node: Decision}}
+  DECISION_CONFLICTS_WITH_MEMORY: {type: CONFLICTS_WITH, from: {node: Decision}, to: {node: Memory}}
+  MEMORY_CONFLICTS_WITH_MEMORY: {type: CONFLICTS_WITH, from: {node: Memory}, to: {node: Memory}}
+
+  RESOLUTION_ABOUT_RULE: {type: ABOUT, from: {node: Resolution}, to: {node: Rule}}
+  RESOLUTION_ABOUT_DECISION: {type: ABOUT, from: {node: Resolution}, to: {node: Decision}}
+  RESOLUTION_ABOUT_MEMORY: {type: ABOUT, from: {node: Resolution}, to: {node: Memory}}
+  RESOLUTION_ABOUT_STATE: {type: ABOUT, from: {node: Resolution}, to: {node: State}}
+
+  RULE_APPLIES_TO_PROJECT: {type: APPLIES_TO, from: {node: Rule}, to: {node: Project}}
+  RULE_APPLIES_TO_TOOL: {type: APPLIES_TO, from: {node: Rule}, to: {node: Tool}}
+  RULE_APPLIES_TO_TASK_KIND: {type: APPLIES_TO, from: {node: Rule}, to: {node: TaskKind}}
+  DECISION_APPLIES_TO_PROJECT: {type: APPLIES_TO, from: {node: Decision}, to: {node: Project}}
+  DECISION_APPLIES_TO_TOOL: {type: APPLIES_TO, from: {node: Decision}, to: {node: Tool}}
+  DECISION_APPLIES_TO_TASK_KIND: {type: APPLIES_TO, from: {node: Decision}, to: {node: TaskKind}}
+  MEMORY_APPLIES_TO_PROJECT: {type: APPLIES_TO, from: {node: Memory}, to: {node: Project}}
+  MEMORY_APPLIES_TO_TOOL: {type: APPLIES_TO, from: {node: Memory}, to: {node: Tool}}
+  MEMORY_APPLIES_TO_TASK_KIND: {type: APPLIES_TO, from: {node: Memory}, to: {node: TaskKind}}
+  STATE_APPLIES_TO_PROJECT: {type: APPLIES_TO, from: {node: State}, to: {node: Project}}
+
+  DECISION_DERIVES_FROM: {type: DERIVES_FROM, from: {node: Decision}, to: {node: Source}}
+  SOURCE_CITES: {type: CITES, from: {node: Source}, to: {node: Source}}
+  AGENT_LOADS:
+    type: LOADS
+    from: {node: Agent}
+    to: {node: Source}
+    properties:
+      order: {type: INTEGER}
+      mode: {type: STRING, one_of: [always, on_task, on_demand]}
+  SOURCE_NEXT_READ: {type: NEXT_READ, from: {node: Source}, to: {node: Source}}
+  REFERENCE_SUMMARIZED_IN: {type: SUMMARIZED_IN, from: {node: Reference}, to: {node: Source}}
+  REFERENCE_FROM_SOURCE: {type: FROM_SOURCE, from: {node: Reference}, to: {node: Source}}
+
+  BORN_FROM: {type: BORN_FROM, from: {node: Rule}, to: {node: Incident}}
+  ANCHORED_ON: {type: ANCHORED_ON, from: {node: Rule}, to: {node: Anchor}}
+  IN_FAMILY: {type: IN_FAMILY, from: {node: Rule}, to: {node: Family}}

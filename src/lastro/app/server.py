@@ -281,10 +281,11 @@ def serve(ctx: Context, port: int = 0, open_browser: bool = True, quiet: bool = 
     threading.Thread(target=warm, daemon=True).start()
     words = {"pt": ("Lastro aberto em", "Só leitura: nada é gravado.", "Ctrl+C fecha."),
              "en": ("Lastro is open at", "Read only: nothing is written.", "Ctrl+C closes it.")}[ctx.lang]
-    print(f"{words[0]} {url}")
+    # flushed: with --no-browser and the output sent to a file, the URL and its token must be there at once
+    print(f"{words[0]} {url}", flush=True)
     if ctx.read_only:
-        print(words[1])
-    print(words[2])
+        print(words[1], flush=True)
+    print(words[2], flush=True)
     if open_browser:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:

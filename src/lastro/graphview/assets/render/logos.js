@@ -2,7 +2,7 @@
  * NOTICE.md says where each came from): the page carries their path data here, so it also
  * opens from disk, and tints them with the theme's ink. Any other agent can have its own:
  * the app lists a folder `logos/` beside the person's workspace.yaml (GET /logos/, then
- * /logos/<file>; docs/logos-dos-agentes.md) and that picture wins, drawn as it is. Without
+ * /logos/<file>; docs/agent-logos.md) and that picture wins, drawn as it is. Without
  * a logo the agent is a seal with its initial (symbols.js). An image draws once it has
  * loaded; until then, and while a new tint loads, the one before it stays: no flash. */
 
@@ -26,9 +26,10 @@ export function logoKey(name) {
 export function installLogos(v) {
   var cache = {};
   v.userLogos = {};
-  // the person's own logos: only when the Lastro app serves the page (it answers GET /logos/)
+  // the person's own logos: only when the Lastro app serves the page (it answers GET /logos/). The page
+  // `lastro graph` writes sets neither option, and a page opened from disk never asks the network.
   var base = typeof v.opts.logos === "string" ? v.opts.logos : v.opts.embedded && /^https?:$/.test(location.protocol) ? "/logos/" : "";
-  if (base && window.fetch) {
+  if (base && window.fetch && location.protocol !== "file:") {
     fetch(base, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (got) {
       if (!got || !got.logos || v.dead) return;
       Object.keys(got.logos).forEach(function (slug) { v.userLogos[slug] = base + encodeURIComponent(got.logos[slug]); });

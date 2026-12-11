@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { barTip, fileProblem, groupFacts, openItems, sameSentence } from "../../src/lastro/app/assets/screens/note-view.js";
 import { noteDecisionsHref } from "../../src/lastro/app/assets/dom.js";
+import { itemCounts, itemsLine } from "../../src/lastro/app/assets/screens/decisoes-head.js";
 
 const fact = (line, text, extra) => ({ line, line_end: line, claim: "Rule/" + line, category: "rule", status: "active", text, items: [], notebooks: ["studio"], ...extra });
 
@@ -61,6 +62,15 @@ const tests = {
     assert.equal(barTip([fact(7, "x")]), "Rule in force");
     assert.equal(barTip([fact(7, "x", { status: "superseded", items: [{ id: "r", priority: "blocking", kind: "conflict" }] })]), "Rule replaced · Conflict (blocking)");
     assert.equal(barTip([fact(7, "x"), fact(7, "y", { category: "decision", status: null })]), "Rule in force · Decision");
+  },
+  // The CLI counts queue items, Decisions counts cards (an item and its twins): the head says both
+  "cards and the items they hold"() {
+    const state = { items: [
+      { id: "a", priority: "blocking", twins: ["a2"] }, { id: "b", priority: "important", twins: [] }, { id: "c", priority: "can_wait" },
+    ] };
+    assert.deepEqual(itemCounts(state), { cards: 3, items: 4, blocking: 2 });
+    assert.equal(itemsLine(state), "3 cards · 4 items (2 blocking): twin items share one card");
+    assert.equal(itemsLine({ items: [{ id: "x", priority: "important", twins: [] }] }), "1 card · 1 item: twin items share one card");
   },
   // QA-2026-12-09-015: the server's fixed title becomes words of the app; anything else is kept
   "file errors in words"() {

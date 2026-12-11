@@ -23,7 +23,7 @@ dependencies = ["relate-db==1.4.0"]
 mcp = ["mcp==2.3.0"]
 # Reading a whole notebook (v2 audit): YAML profiles and the o200k token count.
 audit = ["pyyaml>=6", "tiktoken>=0.8"]
-dev = ["pytest>=8", "mcp==2.3.0"]
+dev = ["pytest>=8", "mcp==2.3.0", "pyyaml>=6", "tiktoken>=0.8"]
 
 [project.scripts]
 lastro = "lastro.cli:main"

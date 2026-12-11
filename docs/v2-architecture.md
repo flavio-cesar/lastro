@@ -155,11 +155,11 @@ One program owns each vault and closes it after every operation, because a secon
 
 `lastro export-graph` writes the `graph-data` contract, version 1: a skeleton (id, type, position, size, weight, flags, group) and one detail file per group (quote, file and line, history, queue entries). `lastro graph` writes the page around it. The page never talks to Relate; it reads the contract. Changing a query does not touch the page, and changing the page does not touch a query.
 
-- **A folder that opens from disk.** `index.html`, one script, one stylesheet and the data as `.js` files loaded by `<script>`. No server, no build step, no CDN, no `fetch` and no modules, because a browser blocks those on a page opened from disk.
+- **A folder that opens from disk.** `index.html`, one script, one stylesheet and the data as `.js` files loaded by `<script>`. No server, no build step, no CDN and no modules, because a browser blocks those on a page opened from disk. Opened from disk the page never asks the network: the script's one `fetch` asks the Lastro app for the person's own agent logos ([agent-logos.md](agent-logos.md)), and runs only when the app serves the map over http.
 - **Canvas 2D, drawn by its own code.** No SVG, which slows down past a thousand or two elements, and no library to keep up to date.
-- **A layout with meaning, without physics.** Rings by hierarchy (laws in the centre, then decisions, states, memories, open questions, files, agents, and research at the edge), sectors by subject, order by weight. The same input draws the same map, so today's page can be compared with last week's.
+- **A layout with meaning, without physics.** The notebook is an orb in the centre and each subject is one community around it; inside a community the heaviest note sits in the middle and the others follow by weight, with the subject's files on the outside (`src/lastro/graphview/layout.py`). The same input draws the same map, so today's page can be compared with last week's.
 - **Small at the start.** The files that set rules, grouped by kind. Research shows as one block that opens on demand. Details load on click.
-- **Reading it.** Colour is the kind of note, size is the weight, an outline means always read, a red line means two notes disagree, a dashed one means replaced, faded means it no longer holds, a yellow diamond waits for a decision.
+- **Reading it.** Each colour is one subject. Rules are drawn as seals; bigger and brighter means it weighs more; an outline means always read; a red ring blocks you and an amber ring is important, and both wait for a decision; faded means it no longer holds. When a question shows the links, a red line means two notes disagree and a dashed one means replaced. Files and agents stay hidden until a question or a click needs them.
 - **The queue is read-only on the page.** Answers are given in `lastro app` (below) or with `lastro decide`.
 
 The page writes its own timings on the `<html>` element, and `tools/measure_graph.py` reads them in a headless Chrome with a throwaway profile.
@@ -202,7 +202,7 @@ by address: `#/decisoes?i=<item>`, `#/leitor?f=<notebook>/<path>&l=<line>`, `#/m
 
 ## What this version does not do
 
-- It does not apply a decision. The queue proposes, and writing an approved item back to its file is the next step.
+- It does not write a decision by itself. The queue proposes; the person answers in `lastro app` or with `lastro decide`, and `lastro apply` shows the change as a diff and writes it only with `--write`, one git commit per item.
 - The map shows one notebook at a time.
 - It never compares one notebook with another. Only the global rules cross.
 - It reads Markdown. The binary summaries some agents keep are listed as a limit, not read.

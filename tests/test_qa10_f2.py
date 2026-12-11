@@ -259,8 +259,8 @@ def test_f13_the_logo_files_and_their_notice_are_in_the_repository() -> None:
     notice = (LOGOS / "NOTICE.md").read_text(encoding="utf-8")
     for word in ("Simple Icons", "CC0", "Lobe Icons", "MIT", "belong to their companies"):
         assert word in notice, word
-    doc = (ASSETS.parents[2].parent / "docs" / "logos-dos-agentes.md").read_text(encoding="utf-8")
-    for word in ("workspace.yaml", "logos/", ".svg", ".png", ".webp", "Português", "English"):
+    doc = (ASSETS.parents[2].parent / "docs" / "agent-logos.md").read_text(encoding="utf-8")
+    for word in ("workspace.yaml", "logos/", ".svg", ".png", ".webp", "What is always read?"):
         assert word in doc, word
 
 
