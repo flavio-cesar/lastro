@@ -1,6 +1,6 @@
 # Lastro
 
-**You removed a rule last week. Two files your agents read at every start still say it, and one of your three agents never opens your notes at all.**
+**You removed a rule last week. Two files your agents read at every start still say it, and one of your three agents starts every session with 162 tokens that lead to none of your notes.**
 
 Lastro reads everything your coding agents wrote down, in the shared notebooks and in each agent's own memory, checks every quote it extracts word for word against the file, builds one [Relate](https://github.com/relatedb/relate) graph per notebook, and puts every contradiction and stale copy in a queue ordered by how much harm it can do. Nothing in your files changes until you approve it, item by item. Built for the Relate by Neo4j hackathon.
 
