@@ -31,6 +31,11 @@ from lastro.scan import agents as agent_table
 from lastro.schema.contracts import NOTEBOOK_RE, claim_id, normalize_text, source_id, strip_markdown
 
 READER = {"claude": "none (lastro scan: one rule per line, no model)"}
+MAX_INSTRUCTION = 120            # instruction files read, the nearest the top first
+MAX_LINKED = 80                  # notes followed one hop from them
+MAX_LINKED_BYTES = 256_000
+LINKED_SUFFIXES = (".md", ".mdc", ".txt")
+MAX_RULES = 500                  # rule lines loaded into the store (the load writes one note per rule: 2 000 took 30 s)
 LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.*)$")
 MIN_RULE_WORDS = 3
 
@@ -177,7 +182,45 @@ def _check_out(root: Path, out: Path) -> None:
         raise ScanError(f"--out {out.as_posix()} is not empty; give an empty or new folder")
 
 
-def prepare(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
+def _quiet(_: str) -> None:
+    pass
+
+
+def _linked_files(root: Path, instruction: list[str], lists: dict[str, list[str]], linked: dict[str, list[str]],
+                  warnings: list[str]) -> list[str]:
+    """The notes one hop away, in the order they are named: .md/.mdc/.txt, at most MAX_LINKED_BYTES each, MAX_LINKED in all."""
+    wanted: list[str] = []
+    for rel in instruction:
+        for target in lists.get(rel, []) + linked.get(rel, []):
+            if target not in wanted and target not in instruction:
+                wanted.append(target)
+    kept, big, other = [], 0, 0
+    for target in wanted:
+        if not target.casefold().endswith(LINKED_SUFFIXES):
+            other += 1
+            continue
+        try:
+            size = (root / target).stat().st_size
+        except OSError:
+            continue
+        if size > MAX_LINKED_BYTES:
+            big += 1
+            continue
+        kept.append(target)
+    if big:
+        warnings.append(f"{big} linked file(s) over {MAX_LINKED_BYTES:,} bytes left out")
+    if other:
+        warnings.append(f"{other} linked file(s) that are not .md, .mdc or .txt left out")
+    if len(kept) > MAX_LINKED:
+        warnings.append(f"only the first {MAX_LINKED} of {len(kept)} linked files followed")
+        kept = kept[:MAX_LINKED]
+    for rel in instruction:  # a note that was cut is not in any chain
+        lists[rel] = [t for t in lists.get(rel, []) if t in kept or t in instruction]
+        linked[rel] = [t for t in linked.get(rel, []) if t in kept or t in instruction]
+    return sorted(kept)
+
+
+def prepare(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> dict[str, Any]:
     """Find the agents' files, map them as a notebook, inventory them, read their rules and load the store."""
     from lastro import inventory
     from lastro.graphload import load
@@ -191,17 +234,27 @@ def prepare(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
     _check_out(root, folder)
     folder.mkdir(parents=True, exist_ok=True)
     nb = _notebook_name(root)
-    files = agent_table.walk(root)
-    found = agent_table.instruction_files(root, files)
+    warnings: list[str] = []
+    say(f"scanning {root.as_posix()} …")
+    walked = agent_table.walk(root)
+    if walked.cut:
+        warnings.append(f"the walk stopped after {agent_table.MAX_ENTRIES:,} files and folders; some agent files may be missing")
+    found = agent_table.instruction_files(root, walked.candidates)
     names = agent_table.detected(found)
     found = {name: found[name] for name in names}
-    instruction = sorted({rel for name in names for rel in found[name]})
+    instruction = sorted({rel for name in names for rel in found[name]}, key=lambda rel: (rel.count("/"), rel))
+    if len(instruction) > MAX_INSTRUCTION:
+        warnings.append(f"only the {MAX_INSTRUCTION} instruction files nearest the top of {len(instruction)} read")
+        instruction = instruction[:MAX_INSTRUCTION]
+        found = {name: {rel: v for rel, v in found[name].items() if rel in instruction} for name in names}
+    instruction.sort()
     result: dict[str, Any] = {"path": root.as_posix(), "out": folder.as_posix(), "notebook": nb, "agents": names,
-                              "instruction": instruction, "linked": [], "store": None}
+                              "instruction": instruction, "linked": [], "store": None, "warnings": warnings}
     if not instruction:
         return result
-    lists, linked = _hops(nb, root, files, instruction)
-    extra = sorted({t for rel in instruction for t in lists.get(rel, []) + linked.get(rel, [])} - set(instruction))
+    lists, linked = _hops(nb, root, walked.notes, instruction)
+    extra = _linked_files(root, instruction, lists, linked, warnings)
+    say(f"found {len(instruction)} instruction files for {len(names)} agents and {len(extra)} linked notes; reading them …")
     chosen = instruction + extra
     profile = {
         "lastro_profile": 1, "notebook": nb, "title": root.name, "root": root.as_posix(), "language": "en",
@@ -226,17 +279,31 @@ def prepare(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
     inventory.write(folder / "inventory", records, {"version": 1, "agents": chains}, summary)
 
     claims = []
-    for record in records:
+    rank = {"always": 0, "on_task": 1, "on_demand": 2}
+    best: dict[str, int] = {}
+    for item in chains.values():
+        for entry in item["chain"]:
+            best[entry["relpath"]] = min(best.get(entry["relpath"], 3), rank[entry["mode"]])
+    # files read at every start first, then on task, then linked; the top of the project first
+    ordered = sorted(records, key=lambda r: (best.get(r["relpath"], 3), r["relpath"].count("/"), r["relpath"]))
+    total = 0
+    for record in ordered:
         if record["excluded"]:
             continue
-        for line, quote, statement in rule_lines(_text(root / record["relpath"])):
+        lines = rule_lines(_text(root / record["relpath"]))
+        total += len(lines)
+        room = max(0, MAX_RULES - len(claims))
+        for line, quote, statement in lines[:room]:
             claim = {"kind": "claim", "pack": "scan", "source": record["id"], "line_start": line, "line_end": line,
                      "quote": quote, "statement": statement, "category": "rule", "authority": "owner_quote",
                      "status": "in_force", "notebook": nb, "confidence": "high"}
             claims.append({"claim": claim, "claim_id": claim_id(record["id"], quote), "line_fix": None,
                            "platform": "claude", "pack": "scan"})
+    if total > len(claims):
+        warnings.append(f"only the first {len(claims):,} of {total:,} rule lines loaded (files read at every start first)")
     _jsonl(folder / "verified" / "verified-claims.jsonl", claims)
     _jsonl(folder / "verified" / "cards.jsonl", [])
+    say(f"loading {len(claims)} rule lines into Relate …")
     report = load.run(workspace, folder / "inventory", folder / "verified", folder / "load", models=READER, lang="en")
     if not report["ok"]:
         failed = next(v for v in report["vaults"].values() if not v["ok"])
@@ -246,15 +313,35 @@ def prepare(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
     return result
 
 
-def _suspected(folder: Path, verified: Path, workspace: Path) -> list[dict[str, Any]]:
-    """Rule pairs `lastro pairs` finds with no model, minus word-for-word copies. Never a verdict."""
-    from lastro.pairs.candidates import run_pairs
+def _suspected(folder: Path, notebook: str) -> list[dict[str, Any]]:
+    """Rule pairs the candidate finder of `lastro pairs` finds with no model, minus word-for-word copies. Never a verdict.
 
-    out = folder / "pairs"
-    run_pairs([verified], folder / "inventory" / "inventory.jsonl", workspace, out)
+    Each line read here is already one rule, so the claims go to `pairs.candidates.find` as they are: the
+    step of `run_pairs` that joins several readings of one statement compares every line of a file with
+    every other, which took minutes on a large project and has nothing to join here.
+    """
+    from lastro.pairs.candidates import find
+    from lastro.pairs.claims import SOURCE_FIELDS, write_jsonl
+
+    sources = {}
+    for line in (folder / "inventory" / "inventory.jsonl").read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        sources[record["id"]] = record
+    unified = []
+    for line in (folder / "verified" / "verified-claims.jsonl").read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        source = sources[entry["claim"]["source"]]
+        unified.append({
+            "claim_id": entry["claim_id"], "claim": entry["claim"], "platforms": [entry["platform"]], "readings": 1,
+            "merged_ids": [], "line_fix": None, "disagree": [], "route": notebook, "level": "law",
+            "read_mode": source["read_mode"], "memory_index": False, "source": {k: source.get(k) for k in SOURCE_FIELDS},
+            "source_date": None, "copies": [],
+        })
+    candidates, _ = find(sorted(unified, key=lambda item: item["claim_id"]))
+    (folder / "pairs").mkdir(parents=True, exist_ok=True)
+    write_jsonl(folder / "pairs" / "candidates.jsonl", candidates)
     found = []
-    for line in (out / "candidates.jsonl").read_text(encoding="utf-8").splitlines():
-        item = json.loads(line)
+    for item in candidates:
         if item.get("verdict") == "copy" or normalize_text(item["a"]["statement"]) == normalize_text(item["b"]["statement"]):
             continue  # the same words: one rule in the store, shown under copies, not a conflict
         found.append({
@@ -317,20 +404,23 @@ def ask(prepared: dict[str, Any]) -> dict[str, Any]:
     return {"agents": agent_list, "rules": rules, "copies": copies, "gap": gap, "gap_rules": gap_rules}
 
 
-def run(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
+def run(path: str | Path, out: str | Path | None = None, say: Any = _quiet) -> dict[str, Any]:
     """The whole scan. Returns the report (see `text`)."""
     from lastro.graphload.vault import RELATE_ENV_V2
 
-    prepared = prepare(path, out)
+    prepared = prepare(path, out, say)
     report: dict[str, Any] = {"path": prepared["path"], "out": prepared["out"], "store": prepared["store"],
-                              "workspace": prepared.get("workspace"), "instruction_files": prepared["instruction"],
+                              "workspace": prepared.get("workspace"), "warnings": prepared["warnings"],
+                              "instruction_files": prepared["instruction"],
                               "linked_files": prepared["linked"]}
     if not prepared["store"]:
         report.update(summary={"agents": 0, "instruction_files": 0, "rules": 0, "copies": 0, "drift": 0, "gap": 0,
                                "suspected": 0}, agents=[], copies=[], gap=[], gap_rules=[], suspected=[], queries={})
         return report
+    say("asking Relate …")
     answers = ask(prepared)
-    suspected = _suspected(Path(prepared["out"]), Path(prepared["out"]) / "verified", Path(prepared["workspace"]))
+    say("looking for suspected conflicts …")
+    suspected = _suspected(Path(prepared["out"]), prepared["notebook"])
     store = prepared["store"]
     posix = " ".join(f"{k}={v}" for k, v in RELATE_ENV_V2.items())
     power = "; ".join(f'$env:{k}="{v}"' for k, v in RELATE_ENV_V2.items())
@@ -344,7 +434,7 @@ def run(path: str | Path, out: str | Path | None = None) -> dict[str, Any]:
         **answers, suspected=suspected, excluded=prepared["excluded"],
         queries={
             "agents": SHOW["agents"], "copies": Q_COPIES, "gap": SHOW["gap"],
-            "suspected": "lastro pairs (no model): candidates.jsonl in " + (Path(prepared["out"]) / "pairs").as_posix(),
+            "suspected": "the candidate finder of lastro pairs (no model): candidates.jsonl in " + (Path(prepared["out"]) / "pairs").as_posix(),
         },
         relate={"bash": f'{posix} relate -d "{Path(store).as_posix()}" "{example}"',
                 "powershell": f'{power}; relate -d "{Path(store)}" "{example}"'},
@@ -384,7 +474,8 @@ def headline(report: dict[str, Any]) -> str:
 
 def text(report: dict[str, Any], limit: int = 8) -> str:
     """The report a person reads in the terminal, in English, the summary on top."""
-    lines = [f"lastro scan {report['path']}", headline(report), ""]
+    lines = [f"lastro scan {report['path']}", headline(report)]
+    lines += [f"  note: {warning}" for warning in report.get("warnings", [])] + [""]
     if not report["store"]:
         lines.append("No agent instruction file here (CLAUDE.md, AGENTS.md, GEMINI.md, .claude/, .agents/, .cursor/rules,")
         lines.append(".cursorrules, .github/copilot-instructions.md, .windsurfrules...). Nothing to compare.")

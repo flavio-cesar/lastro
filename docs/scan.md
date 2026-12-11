@@ -6,7 +6,7 @@
 lastro scan [PATH] [--json] [--out DIR] [--app]
 ```
 
-**Nothing is written in PATH.** The store and every step's files go to a new temporary folder, or to `--out DIR` (refused when it is inside PATH); a test hashes every file of the project before and after. `--app` opens `lastro app --read-only` on the result: the map and the reader of your project. It exits 0 even when it finds problems.
+**Nothing is written in PATH.** The store and every step's files go to a new temporary folder, or to `--out DIR` (refused when it is inside PATH); a test hashes every file of the project before and after. `--app` opens `lastro app --read-only` on the result: the map and the reader of your project. It exits 0 even when it finds problems. It never enters `.git`, `node_modules`, virtual envs, build output or folders your `.gitignore` names. On a large repository it reads the 120 instruction files nearest the top, follows 80 linked notes and loads 500 rule lines, and says so in a note under the summary (a monorepo with 600 agent files takes about 17 s).
 
 A rule is one list item or sentence line. Identical lines in several files are one rule in the store. Suspected conflicts come from `lastro pairs` and are never verdicts. Real output on the invented notebook (`lastro scan examples/notebook-demo`, cut short):
 

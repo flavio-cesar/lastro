@@ -854,7 +854,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     from lastro import scan
 
     try:
-        report = scan.run(args.path, args.out)
+        report = scan.run(args.path, args.out, say=lambda text: print(text, file=sys.stderr, flush=True))
     except scan.ScanError as exc:
         print(f"lastro: {exc}", file=sys.stderr)
         return 1

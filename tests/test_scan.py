@@ -180,6 +180,63 @@ def test_cursor_rule_without_always_apply_is_on_task(tmp_path):
     assert agents.placed(tmp_path, "AGENTS.md", agents.by_name("cursor")) == ("always", True)
 
 
+def test_heavy_and_ignored_folders_stay_out_and_fast(tmp_path):
+    """2 000 files in a fake node_modules (agent files among them), a gitignored folder and a hidden one: none counts."""
+    import time
+
+    project = make_project(tmp_path / "proj")
+    for i in range(400):
+        package = project / "node_modules" / f"pkg{i}"
+        package.mkdir(parents=True)
+        for name in ("CLAUDE.md", "AGENTS.md", "README.md", "index.js", "package.json"):
+            (package / name).write_text("- Never trust this package rule at all.\n", encoding="utf-8")
+    for folder in ("generated", ".cache/tool"):
+        (project / folder).mkdir(parents=True)
+        (project / folder / "CLAUDE.md").write_text("- A rule nobody should ever see here.\n", encoding="utf-8")
+    (project / ".gitignore").write_text("# build output\ngenerated/\n*.log\n", encoding="utf-8")
+    before = tree(project)
+    started = time.monotonic()
+    report = scan.run(project, tmp_path / "out")
+    assert time.monotonic() - started < 30
+    assert report["summary"]["instruction_files"] == 5 and report["summary"]["rules"] == 10
+    seen = json.dumps(report)
+    assert "node_modules" not in seen and "generated/" not in seen and ".cache" not in seen
+    assert report["warnings"] == []
+    assert tree(project) == before
+
+
+def test_limits_cut_with_a_note(tmp_path, monkeypatch):
+    project = make_project(tmp_path / "proj")
+    notes = "".join(f"- [note {i}](docs/n{i}.md)\n" for i in range(5))
+    (project / "CLAUDE.md").write_text("# Claude\n\nRead these first:\n" + notes + "- Ask before deleting any file.\n", encoding="utf-8")
+    (project / "docs").mkdir()
+    for i in range(5):
+        (project / "docs" / f"n{i}.md").write_text(f"- Note number {i} holds one rule.\n", encoding="utf-8")
+    (project / "docs" / "n4.md").write_text("- big\n" + "x" * 300, encoding="utf-8")
+    monkeypatch.setattr(scan, "MAX_LINKED", 3)
+    monkeypatch.setattr(scan, "MAX_LINKED_BYTES", 200)
+    monkeypatch.setattr(scan, "MAX_RULES", 6)
+    report = scan.run(project, tmp_path / "out")
+    assert report["linked_files"] == ["docs/n0.md", "docs/n1.md", "docs/n2.md"]
+    assert report["warnings"] == [
+        "1 linked file(s) over 200 bytes left out",
+        "only the first 3 of 4 linked files followed",
+        "only the first 6 of 17 rule lines loaded (files read at every start first)",
+    ]
+    assert report["summary"]["rules"] <= 6
+    claude = next(a for a in report["agents"] if a["name"] == "claude-code")
+    assert [f["path"] for f in claude["files"]][:4] == ["CLAUDE.md", "docs/n0.md", "docs/n1.md", "docs/n2.md"]
+    assert "note: only the first 3 of 4 linked files followed" in scan.text(report)
+
+
+def test_progress_goes_to_stderr(tmp_path, capsys):
+    project = make_project(tmp_path / "proj")
+    assert cli.main(["scan", str(project), "--out", str(tmp_path / "out"), "--json"]) == 0
+    captured = capsys.readouterr()
+    json.loads(captured.out)  # stdout stays pure JSON
+    assert "scanning" in captured.err and "loading 15 rule lines into Relate" in captured.err
+
+
 # --- --app ------------------------------------------------------------------------------------
 
 

@@ -22,6 +22,11 @@ Inside every file an agent reads, the "read these first" lists
 (`inventory.links.read_list_items`) add the files they name, with the mode of
 the file that holds the list; other links to notes add the note as
 `on_demand`. One hop: a file reached that way does not add more.
+
+The walk is one pass with `os.scandir` that never enters SKIP_DIRS, hidden
+folders other than the agents' own, or plain folder names the project's
+.gitignore lists; it keeps only file names an agent reads (KNOWN_NAMES) and
+files inside an agent folder, and stops after MAX_ENTRIES entries.
 """
 
 from __future__ import annotations
@@ -39,6 +44,10 @@ SKIP_DIRS = frozenset({
     ".gradle", "vendor",
 })
 MAX_DEPTH = 8
+MAX_ENTRIES = 400_000          # files and folders the walk looks at before it stops (and says so)
+AGENT_DIRS = frozenset({".claude", ".agents", ".agent", ".codex", ".gemini", ".cursor", ".github", ".windsurf"})
+KNOWN_NAMES = frozenset({"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".cursorrules",
+                         ".windsurfrules", "copilot-instructions.md", "skill.md"})
 
 
 @dataclass(frozen=True)
@@ -86,17 +95,72 @@ TITLES = {agent.name: agent.title for agent in AGENTS} | {"claude-code": "Claude
 ALWAYS_APPLY = re.compile(r"^alwaysApply:\s*true\s*$", re.IGNORECASE | re.MULTILINE)
 
 
-def walk(root: Path) -> list[str]:
-    """Every file below `root`, as sorted relative paths, outside the folders tools own."""
-    found: list[str] = []
-    top = len(root.parts)
-    for folder, dirs, files in os.walk(root):
-        depth = len(Path(folder).parts) - top
-        dirs[:] = sorted(d for d in dirs if d.casefold() not in SKIP_DIRS and depth < MAX_DEPTH)
-        rel = Path(folder).relative_to(root).as_posix()
-        for name in files:
-            found.append(name if rel == "." else f"{rel}/{name}")
-    return sorted(found)
+def ignored_names(root: Path) -> set[str]:
+    """Folder names the project's own .gitignore leaves out: plain names only (`dist/`, `/out`), no wildcards."""
+    try:
+        lines = (root / ".gitignore").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return set()
+    names = set()
+    for line in lines:
+        entry = line.strip()
+        if not entry or entry.startswith(("#", "!")) or any(ch in entry for ch in "*?[]"):
+            continue
+        entry = entry.strip("/")
+        if entry and "/" not in entry:
+            names.add(entry.casefold())
+    return names
+
+
+@dataclass
+class Walked:
+    """What the walk kept: files an agent may read, every Markdown note (for links), and what it skipped."""
+
+    candidates: list[str]
+    notes: list[str]
+    entries: int = 0
+    cut: bool = False
+
+
+def walk(root: Path, max_entries: int = MAX_ENTRIES) -> Walked:
+    """One pass with os.scandir, never into SKIP_DIRS or folders the .gitignore names (agent folders always).
+
+    Only names an agent reads (KNOWN_NAMES) and files inside an agent folder are kept as candidates.
+    """
+    skip = (SKIP_DIRS | ignored_names(root)) - AGENT_DIRS
+    walked = Walked([], [])
+    stack: list[tuple[Path, str, int, bool]] = [(root, "", 0, False)]
+    while stack and not walked.cut:
+        folder, rel, depth, in_agent = stack.pop()
+        try:
+            with os.scandir(folder) as listing:
+                entries = list(listing)
+        except OSError:
+            continue
+        for entry in entries:
+            walked.entries += 1
+            if walked.entries > max_entries:
+                walked.cut = True
+                break
+            name = entry.name
+            low = name.casefold()
+            relpath = f"{rel}/{name}" if rel else name
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if is_dir:
+                hidden = low.startswith(".") and low not in AGENT_DIRS  # .cache, .vscode, .npm: never instructions
+                if low not in skip and not hidden and depth < MAX_DEPTH:
+                    stack.append((Path(entry.path), relpath, depth + 1, in_agent or low in AGENT_DIRS))
+                continue
+            if low.endswith(".md"):
+                walked.notes.append(relpath)
+            if low in KNOWN_NAMES or in_agent:
+                walked.candidates.append(relpath)
+    walked.candidates.sort()
+    walked.notes.sort()
+    return walked
 
 
 def _frontmatter(path: Path) -> str:
