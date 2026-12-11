@@ -3,7 +3,7 @@
 import { api, ApiFail, STATIC, takeToken } from "./api.js";
 import { append, clear, h, icon, iconHref, setCount } from "./dom.js";
 import { setLang, t } from "./i18n.js";
-import { createRouter } from "./router.js";
+import { createRouter, home } from "./router.js";
 import { installTips } from "./tooltip.js";
 
 const $ = (id) => document.getElementById(id);
@@ -213,7 +213,7 @@ async function boot() {
       root.setAttribute("data-page-scroll", page.scrollHeight > page.clientHeight + 1 || page.scrollWidth > page.clientWidth + 1 ? "1" : "0");
     }, 1500);
   });
-  if (!location.hash) history.replaceState(null, "", "#/decisoes");
+  if (!location.hash) history.replaceState(null, "", home(state));
   await router.start();
   $("shell").removeAttribute("data-booting");
 }

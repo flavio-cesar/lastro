@@ -7,6 +7,11 @@
 
 export const ROUTES = ["decisoes", "leitor", "mapa"];
 
+// Where the app opens with no hash: the Map for `lastro scan --app` (it never decides anything), else Decisions.
+export function home(state) {
+  return state && state.source === "scan" ? "#/mapa" : "#/decisoes";
+}
+
 export function parse(hash) {
   const raw = (hash || "").replace(/^#\/?/, "");
   const [name, query] = raw.split("?");
