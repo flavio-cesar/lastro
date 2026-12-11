@@ -1,0 +1,6471 @@
+{
+  "codec": "markdown",
+  "checkpoint_lsn": 1,
+  "commit_ts": 2,
+  "value_encoding": 3,
+  "next_node_id": 44,
+  "next_rel_id": 55,
+  "indexes": [
+    {
+      "name": "name_Agent_key",
+      "labels": [
+        "Agent"
+      ],
+      "properties": [
+        "name#RANGE#name_Agent_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Anchor_key",
+      "labels": [
+        "Anchor"
+      ],
+      "properties": [
+        "name#RANGE#name_Anchor_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Decision_key",
+      "labels": [
+        "Decision"
+      ],
+      "properties": [
+        "name#RANGE#name_Decision_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Family_key",
+      "labels": [
+        "Family"
+      ],
+      "properties": [
+        "name#RANGE#name_Family_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Incident_key",
+      "labels": [
+        "Incident"
+      ],
+      "properties": [
+        "name#RANGE#name_Incident_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Memory_key",
+      "labels": [
+        "Memory"
+      ],
+      "properties": [
+        "name#RANGE#name_Memory_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Project_key",
+      "labels": [
+        "Project"
+      ],
+      "properties": [
+        "name#RANGE#name_Project_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Reference_key",
+      "labels": [
+        "Reference"
+      ],
+      "properties": [
+        "name#RANGE#name_Reference_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Resolution_key",
+      "labels": [
+        "Resolution"
+      ],
+      "properties": [
+        "name#RANGE#name_Resolution_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Rule_key",
+      "labels": [
+        "Rule"
+      ],
+      "properties": [
+        "name#RANGE#name_Rule_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Source_key",
+      "labels": [
+        "Source"
+      ],
+      "properties": [
+        "name#RANGE#name_Source_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_State_key",
+      "labels": [
+        "State"
+      ],
+      "properties": [
+        "name#RANGE#name_State_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_TaskKind_key",
+      "labels": [
+        "TaskKind"
+      ],
+      "properties": [
+        "name#RANGE#name_TaskKind_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "name_Tool_key",
+      "labels": [
+        "Tool"
+      ],
+      "properties": [
+        "name#RANGE#name_Tool_key"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "constraint_12b5639d",
+      "label": "Source",
+      "properties": [
+        "tokens"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_1432b5",
+      "label": "State",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_143ddfad",
+      "label": "Source",
+      "properties": [
+        "weight_class"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_1615b0ed",
+      "label": "Incident",
+      "properties": [
+        "what_happened"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_17b34c6c",
+      "label": "SUMMARIZED_IN",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Reference"
+    },
+    {
+      "name": "constraint_195ed876",
+      "label": "Memory",
+      "properties": [
+        "original_text"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_1ad339bd",
+      "label": "Anchor",
+      "properties": [
+        "target"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_1c583486",
+      "label": "NEXT_READ",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_1fb37692",
+      "label": "Agent",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_235ac736",
+      "label": "Rule",
+      "properties": [
+        "rule"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_25694585",
+      "label": "Rule",
+      "properties": [
+        "source"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2621ae6d",
+      "label": "State",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2840c964",
+      "label": "Decision",
+      "properties": [
+        "reason"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_290ea102",
+      "label": "Memory",
+      "properties": [
+        "authority"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2a2a9160",
+      "label": "Rule",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2a63969e",
+      "label": "IN_FAMILY",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Family"
+    },
+    {
+      "name": "constraint_2dcc4505",
+      "label": "State",
+      "properties": [
+        "quote"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2e09d735",
+      "label": "TaskKind",
+      "properties": [
+        "match"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_2f9b65ad",
+      "label": "Anchor",
+      "properties": [
+        "expect"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_330cc8d2",
+      "label": "Rule",
+      "properties": [
+        "valid_until"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_33e8c1f7",
+      "label": "Reference",
+      "properties": [
+        "has_decision"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_35be6656",
+      "label": "Resolution",
+      "properties": [
+        "kind"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_3674bf69",
+      "label": "Resolution",
+      "properties": [
+        "reason"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_37207c01",
+      "label": "Reference",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_386bfed0",
+      "label": "Decision",
+      "properties": [
+        "read_mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_39c64be2",
+      "label": "FROM_SOURCE",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_3a7a1c51",
+      "label": "Rule",
+      "properties": [
+        "subject"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_3b2d2268",
+      "label": "Reference",
+      "properties": [
+        "summary"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_3c1911c1",
+      "label": "Anchor",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_3f01e90c",
+      "label": "State",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_4001f0a2",
+      "label": "State",
+      "properties": [
+        "status"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_409e6b77",
+      "label": "State",
+      "properties": [
+        "subject"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_40aab2f6",
+      "label": "Decision",
+      "properties": [
+        "decided_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_40eb7c4d",
+      "label": "Anchor",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_415b3b5c",
+      "label": "ANCHORED_ON",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Anchor"
+    },
+    {
+      "name": "constraint_4311e11d",
+      "label": "State",
+      "properties": [
+        "weight"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_43422334",
+      "label": "CITES",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_45197b92",
+      "label": "Source",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_45c1a9a5",
+      "label": "Decision",
+      "properties": [
+        "status"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_47ff6365",
+      "label": "Memory",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_4add20c3",
+      "label": "Memory",
+      "properties": [
+        "statement"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_4fb19bf3",
+      "label": "State",
+      "properties": [
+        "confidence"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_50123ea2",
+      "label": "Rule",
+      "properties": [
+        "authority"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_507681d7",
+      "label": "Resolution",
+      "properties": [
+        "status"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5301d65e",
+      "label": "Project",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_53a1ac71",
+      "label": "Memory",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_53aa8670",
+      "label": "DERIVES_FROM",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Decision"
+    },
+    {
+      "name": "constraint_545372de",
+      "label": "Anchor",
+      "properties": [
+        "kind"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_54594c12",
+      "label": "SUMMARIZED_IN",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_576aabc6",
+      "label": "State",
+      "properties": [
+        "extracted_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_577fb722",
+      "label": "Incident",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_578ae8d",
+      "label": "Decision",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_57ee7603",
+      "label": "Rule",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_58688880",
+      "label": "Anchor",
+      "properties": [
+        "state"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_58a332da",
+      "label": "LOADS",
+      "properties": [
+        "order"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5a4fba81",
+      "label": "Rule",
+      "properties": [
+        "confirmed_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5a93111f",
+      "label": "BORN_FROM",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Incident"
+    },
+    {
+      "name": "constraint_5b405f73",
+      "label": "Rule",
+      "properties": [
+        "origin"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5b74289d",
+      "label": "Rule",
+      "properties": [
+        "review_reason"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5e52f0e4",
+      "label": "Decision",
+      "properties": [
+        "statement"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_5f78b060",
+      "label": "TaskKind",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_613ad56e",
+      "label": "Memory",
+      "properties": [
+        "quote"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6212691e",
+      "label": "Resolution",
+      "properties": [
+        "proposal"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_647d6602",
+      "label": "LOADS",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_6607618b",
+      "label": "Reference",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6b10fc3",
+      "label": "Memory",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6b274721",
+      "label": "Source",
+      "properties": [
+        "kind"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6c115cb2",
+      "label": "TaskKind",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6db75712",
+      "label": "Reference",
+      "properties": [
+        "tokens"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_6e249ebb",
+      "label": "LOADS",
+      "properties": [
+        "mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_77851083",
+      "label": "Resolution",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_77b97d24",
+      "label": "Project",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_792f354b",
+      "label": "Rule",
+      "properties": [
+        "weight"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_7938baa3",
+      "label": "Rule",
+      "properties": [
+        "needs_why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_79ed0e16",
+      "label": "Resolution",
+      "properties": [
+        "priority"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_7d5ad844",
+      "label": "Tool",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_7df87474",
+      "label": "State",
+      "properties": [
+        "weight_why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_7fe1314f",
+      "label": "Source",
+      "properties": [
+        "mtime"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8189d259",
+      "label": "Memory",
+      "properties": [
+        "subject"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_84fc56c0",
+      "label": "Resolution",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8937ffa6",
+      "label": "Rule",
+      "properties": [
+        "enforce"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8c7bcc00",
+      "label": "Decision",
+      "properties": [
+        "date_raw"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8d051203",
+      "label": "Rule",
+      "properties": [
+        "extracted_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8e2632b2",
+      "label": "Agent",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_8ffad5b0",
+      "label": "Rule",
+      "properties": [
+        "date_raw"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_908ba1d6",
+      "label": "Decision",
+      "properties": [
+        "weight"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_9240ed5d",
+      "label": "Memory",
+      "properties": [
+        "agent_origin"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_95c28d58",
+      "label": "NEXT_READ",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_987abb6b",
+      "label": "Memory",
+      "properties": [
+        "date_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_9ba41665",
+      "label": "FROM_SOURCE",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Reference"
+    },
+    {
+      "name": "constraint_a002eada",
+      "label": "Memory",
+      "properties": [
+        "read_mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_a0c6838b",
+      "label": "Resolution",
+      "properties": [
+        "decided_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_a368cae8",
+      "label": "Source",
+      "properties": [
+        "read_mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_a3be976e",
+      "label": "Incident",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_a9e15d16",
+      "label": "Memory",
+      "properties": [
+        "about"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_aa2dd135",
+      "label": "Decision",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ab67f0b4",
+      "label": "State",
+      "properties": [
+        "valid_until"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ab9ca0e2",
+      "label": "Source",
+      "properties": [
+        "layer"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b03b7d31",
+      "label": "Memory",
+      "properties": [
+        "first_seen"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b0d70efe",
+      "label": "Rule",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b353db85",
+      "label": "Rule",
+      "properties": [
+        "original_pt"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b4880137",
+      "label": "Decision",
+      "properties": [
+        "confidence"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b4ba9e7c",
+      "label": "Source",
+      "properties": [
+        "path"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b5e36fe5",
+      "label": "DERIVES_FROM",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_b6828659",
+      "label": "Reference",
+      "properties": [
+        "extracted_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_b8a885b6",
+      "label": "Decision",
+      "properties": [
+        "extracted_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_bb5a1d81",
+      "label": "Decision",
+      "properties": [
+        "authority"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_bdd65bd0",
+      "label": "Memory",
+      "properties": [
+        "date_raw"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_be908a60",
+      "label": "Resolution",
+      "properties": [
+        "decided_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_bf1cdc16",
+      "label": "Decision",
+      "properties": [
+        "decided_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c0764e38",
+      "label": "CITES",
+      "properties": [],
+      "type": "targetLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Source"
+    },
+    {
+      "name": "constraint_c139e3fb",
+      "label": "Incident",
+      "properties": [
+        "happened_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c3896307",
+      "label": "Tool",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c3a07fa3",
+      "label": "Family",
+      "properties": [
+        "name"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c40495bb",
+      "label": "Family",
+      "properties": [
+        "description"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c547d01e",
+      "label": "Memory",
+      "properties": [
+        "extracted_by"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c697dd9c",
+      "label": "State",
+      "properties": [
+        "read_mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_c8af4060",
+      "label": "Family",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_cbfb24ae",
+      "label": "Source",
+      "properties": [
+        "notebook"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d1157198",
+      "label": "BORN_FROM",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Rule"
+    },
+    {
+      "name": "constraint_d3e2fb3c",
+      "label": "Rule",
+      "properties": [
+        "date_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d44245d2",
+      "label": "Resolution",
+      "properties": [
+        "rule_applied"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d6a634d4",
+      "label": "Source",
+      "properties": [
+        "sha256"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d6eacb17",
+      "label": "State",
+      "properties": [
+        "statement"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d724f966",
+      "label": "Tool",
+      "properties": [
+        "match"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d7329ba7",
+      "label": "Anchor",
+      "properties": [
+        "checked_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d85a7aea",
+      "label": "Memory",
+      "properties": [
+        "weight"
+      ],
+      "type": "propertyType",
+      "property_type": "INTEGER",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d8a2b51e",
+      "label": "Decision",
+      "properties": [
+        "quote"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_d99d799f",
+      "label": "State",
+      "properties": [
+        "date_raw"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_dc71a3b2",
+      "label": "Reference",
+      "properties": [
+        "date_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_dd01de49",
+      "label": "Decision",
+      "properties": [
+        "weight_why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_dd740b6d",
+      "label": "ANCHORED_ON",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Rule"
+    },
+    {
+      "name": "constraint_dfcc2c7b",
+      "label": "Resolution",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_e09a36a0",
+      "label": "Rule",
+      "properties": [
+        "quote"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_e149665",
+      "label": "Rule",
+      "properties": [
+        "how_to_apply"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_e58be5a2",
+      "label": "IN_FAMILY",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Rule"
+    },
+    {
+      "name": "constraint_e7c4dfb6",
+      "label": "State",
+      "properties": [
+        "stale"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_e84816fe",
+      "label": "Rule",
+      "properties": [
+        "created_on"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_e867c0a6",
+      "label": "Rule",
+      "properties": [
+        "read_mode"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ec54c373",
+      "label": "Memory",
+      "properties": [
+        "weight_why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ecc59255",
+      "label": "Decision",
+      "properties": [
+        "subject"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ed11b385",
+      "label": "Rule",
+      "properties": [
+        "status"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_eead56aa",
+      "label": "State",
+      "properties": [
+        "as_of"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_eedee90f",
+      "label": "Source",
+      "properties": [
+        "agent_origin"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ef3e3302",
+      "label": "Agent",
+      "properties": [
+        "entry_points"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f0210bfa",
+      "label": "Memory",
+      "properties": [
+        "status"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f217b846",
+      "label": "Rule",
+      "properties": [
+        "severity"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f4293259",
+      "label": "Anchor",
+      "properties": [
+        "detail"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f63b3e29",
+      "label": "State",
+      "properties": [
+        "authority"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f7711a94",
+      "label": "Reference",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f7cd5bb8",
+      "label": "Reference",
+      "properties": [
+        "source_path"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_f95ce611",
+      "label": "LOADS",
+      "properties": [],
+      "type": "sourceLabel",
+      "property_type": null,
+      "entity_type": "RELATIONSHIP",
+      "enforced_label": "Agent"
+    },
+    {
+      "name": "constraint_fb72a1cf",
+      "label": "Rule",
+      "properties": [
+        "why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_fd45eb51",
+      "label": "Rule",
+      "properties": [
+        "confidence"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_fe941410",
+      "label": "Decision",
+      "properties": [
+        "title"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_ff28d780",
+      "label": "Memory",
+      "properties": [
+        "confidence"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "constraint_fff4686a",
+      "label": "Rule",
+      "properties": [
+        "weight_why"
+      ],
+      "type": "propertyType",
+      "property_type": "STRING",
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Agent_key",
+      "label": "Agent",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Anchor_key",
+      "label": "Anchor",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Decision_key",
+      "label": "Decision",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Family_key",
+      "label": "Family",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Incident_key",
+      "label": "Incident",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Memory_key",
+      "label": "Memory",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Project_key",
+      "label": "Project",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Reference_key",
+      "label": "Reference",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Resolution_key",
+      "label": "Resolution",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Rule_key",
+      "label": "Rule",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Source_key",
+      "label": "Source",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_State_key",
+      "label": "State",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_TaskKind_key",
+      "label": "TaskKind",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "name_Tool_key",
+      "label": "Tool",
+      "properties": [
+        "name"
+      ],
+      "type": "key",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    }
+  ],
+  "graph_type": "(:`Agent` => {`entry_points` :: STRING, `name` :: STRING, `title` :: STRING}), (:`Anchor` => {`checked_on` :: STRING, `detail` :: STRING, `expect` :: STRING, `kind` :: STRING, `name` :: STRING, `state` :: STRING, `target` :: STRING, `title` :: STRING}), (:`Decision` => {`authority` :: STRING, `confidence` :: STRING, `date_raw` :: STRING, `decided_by` :: STRING, `decided_on` :: STRING, `extracted_by` :: STRING, `name` :: STRING, `notebook` :: STRING, `quote` :: STRING, `read_mode` :: STRING, `reason` :: STRING, `statement` :: STRING, `status` :: STRING, `subject` :: STRING, `title` :: STRING, `weight_why` :: STRING, `weight` :: INTEGER}), (:`Family` => {`description` :: STRING, `name` :: STRING, `title` :: STRING}), (:`Incident` => {`happened_on` :: STRING, `name` :: STRING, `title` :: STRING, `what_happened` :: STRING}), (:`Memory` => {`about` :: STRING, `agent_origin` :: STRING, `authority` :: STRING, `confidence` :: STRING, `date_on` :: STRING, `date_raw` :: STRING, `extracted_by` :: STRING, `first_seen` :: STRING, `name` :: STRING, `notebook` :: STRING, `original_text` :: STRING, `quote` :: STRING, `read_mode` :: STRING, `statement` :: STRING, `status` :: STRING, `subject` :: STRING, `title` :: STRING, `weight_why` :: STRING, `weight` :: INTEGER}), (:`Project` => {`name` :: STRING, `title` :: STRING}), (:`Reference` => {`date_on` :: STRING, `extracted_by` :: STRING, `has_decision` :: STRING, `name` :: STRING, `notebook` :: STRING, `source_path` :: STRING, `summary` :: STRING, `title` :: STRING, `tokens` :: INTEGER}), (:`Resolution` => {`decided_by` :: STRING, `decided_on` :: STRING, `kind` :: STRING, `name` :: STRING, `notebook` :: STRING, `priority` :: STRING, `proposal` :: STRING, `reason` :: STRING, `rule_applied` :: STRING, `status` :: STRING, `title` :: STRING}), (:`Rule` => {`authority` :: STRING, `confidence` :: STRING, `confirmed_on` :: STRING, `created_on` :: STRING, `date_on` :: STRING, `date_raw` :: STRING, `enforce` :: STRING, `extracted_by` :: STRING, `how_to_apply` :: STRING, `name` :: STRING, `needs_why` :: STRING, `notebook` :: STRING, `origin` :: STRING, `original_pt` :: STRING, `quote` :: STRING, `read_mode` :: STRING, `review_reason` :: STRING, `rule` :: STRING, `severity` :: STRING, `source` :: STRING, `status` :: STRING, `subject` :: STRING, `title` :: STRING, `valid_until` :: STRING, `weight_why` :: STRING, `weight` :: INTEGER, `why` :: STRING}), (:`Source` => {`agent_origin` :: STRING, `kind` :: STRING, `layer` :: STRING, `mtime` :: STRING, `name` :: STRING, `notebook` :: STRING, `path` :: STRING, `read_mode` :: STRING, `sha256` :: STRING, `tokens` :: INTEGER, `weight_class` :: STRING}), (:`State` => {`as_of` :: STRING, `authority` :: STRING, `confidence` :: STRING, `date_raw` :: STRING, `extracted_by` :: STRING, `name` :: STRING, `notebook` :: STRING, `quote` :: STRING, `read_mode` :: STRING, `stale` :: STRING, `statement` :: STRING, `status` :: STRING, `subject` :: STRING, `title` :: STRING, `valid_until` :: STRING, `weight_why` :: STRING, `weight` :: INTEGER}), (:`TaskKind` => {`match` :: STRING, `name` :: STRING, `title` :: STRING}), (:`Tool` => {`match` :: STRING, `name` :: STRING, `title` :: STRING}), (:`Rule` =>)-[:`ANCHORED_ON` =>]->(:`Anchor` =>), (:`Rule` =>)-[:`BORN_FROM` =>]->(:`Incident` =>), (:`Source` =>)-[:`CITES` =>]->(:`Source` =>), (:`Decision` =>)-[:`DERIVES_FROM` =>]->(:`Source` =>), (:`Reference` =>)-[:`FROM_SOURCE` =>]->(:`Source` =>), (:`Rule` =>)-[:`IN_FAMILY` =>]->(:`Family` =>), (:`Agent` =>)-[:`LOADS` => {`mode` :: STRING, `order` :: INTEGER}]->(:`Source` =>), (:`Source` =>)-[:`NEXT_READ` =>]->(:`Source` =>), (:`Reference` =>)-[:`SUMMARIZED_IN` =>]->(:`Source` =>), CONSTRAINT `name_Agent_key` FOR (`n`:`Agent` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Anchor_key` FOR (`n`:`Anchor` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Decision_key` FOR (`n`:`Decision` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Family_key` FOR (`n`:`Family` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Incident_key` FOR (`n`:`Incident` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Memory_key` FOR (`n`:`Memory` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Project_key` FOR (`n`:`Project` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Reference_key` FOR (`n`:`Reference` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Resolution_key` FOR (`n`:`Resolution` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Rule_key` FOR (`n`:`Rule` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Source_key` FOR (`n`:`Source` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_State_key` FOR (`n`:`State` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_TaskKind_key` FOR (`n`:`TaskKind` =>) REQUIRE (`n`.`name`) IS KEY, CONSTRAINT `name_Tool_key` FOR (`n`:`Tool` =>) REQUIRE (`n`.`name`) IS KEY",
+  "theater": {
+    "databases": {
+      "neo4j": [
+        25,
+        false
+      ],
+      "system": [
+        25,
+        false
+      ],
+      "system_ontologies": [
+        25,
+        false
+      ]
+    },
+    "index_details": {
+      "name_Agent_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Agent"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Anchor_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Anchor"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Decision_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Decision"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Family_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Family"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Incident_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Incident"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Memory_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Memory"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Project_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Project"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Reference_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Reference"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Resolution_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Resolution"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Rule_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Rule"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Source_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Source"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_State_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "State"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_TaskKind_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "TaskKind"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "name_Tool_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Tool"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      }
+    },
+    "index_options": {
+      "name_Agent_key": {},
+      "name_Anchor_key": {},
+      "name_Decision_key": {},
+      "name_Family_key": {},
+      "name_Incident_key": {},
+      "name_Memory_key": {},
+      "name_Project_key": {},
+      "name_Reference_key": {},
+      "name_Resolution_key": {},
+      "name_Rule_key": {},
+      "name_Source_key": {},
+      "name_State_key": {},
+      "name_TaskKind_key": {},
+      "name_Tool_key": {}
+    },
+    "graph_types": {},
+    "current_graph_type": {
+      "node_types": [
+        {
+          "alias": null,
+          "identifying_label": "Rule",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "status",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "rule",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "how_to_apply",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "origin",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "created_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "confirmed_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "valid_until",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "severity",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "enforce",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "original_pt",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "review_reason",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "needs_why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "source",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "quote",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "authority",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "subject",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_raw",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight_why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "read_mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "confidence",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "extracted_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Decision",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "statement",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "status",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "decided_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "decided_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "quote",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "reason",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "authority",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "subject",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_raw",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight_why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "read_mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "confidence",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "extracted_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Memory",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "statement",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "status",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "about",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "first_seen",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "agent_origin",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "quote",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "authority",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "subject",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_raw",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight_why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "read_mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "confidence",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "extracted_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "original_text",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "State",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "statement",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "status",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "subject",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "as_of",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "valid_until",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "stale",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "quote",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "authority",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_raw",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight_why",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "read_mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "confidence",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "extracted_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Reference",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "summary",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "date_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "tokens",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "has_decision",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "source_path",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "extracted_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Source",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "path",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "sha256",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "layer",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "kind",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "tokens",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "read_mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "weight_class",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "agent_origin",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "mtime",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Resolution",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "kind",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "priority",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "proposal",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "rule_applied",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "status",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "decided_by",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "decided_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "reason",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "notebook",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Agent",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "entry_points",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Incident",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "happened_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "what_happened",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Anchor",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "kind",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "target",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "expect",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "state",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "detail",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "checked_on",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Family",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "description",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Project",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "Tool",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "match",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        },
+        {
+          "alias": null,
+          "identifying_label": "TaskKind",
+          "implied_labels": [],
+          "properties": [
+            {
+              "name": "name",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "title",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "match",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ]
+        }
+      ],
+      "edge_types": [
+        {
+          "alias": null,
+          "identifying_label": "DERIVES_FROM",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Decision",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "CITES",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "LOADS",
+          "properties": [
+            {
+              "name": "order",
+              "value_type": {
+                "Predefined": {
+                  "kind": "Integer",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            },
+            {
+              "name": "mode",
+              "value_type": {
+                "Predefined": {
+                  "kind": "String",
+                  "not_null": false
+                }
+              },
+              "default_value": null,
+              "inline_constraint": null
+            }
+          ],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Agent",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "NEXT_READ",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "SUMMARIZED_IN",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Reference",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "FROM_SOURCE",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Reference",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "BORN_FROM",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Rule",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Incident",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "ANCHORED_ON",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Rule",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Anchor",
+              "implies": true
+            }
+          }
+        },
+        {
+          "alias": null,
+          "identifying_label": "IN_FAMILY",
+          "properties": [],
+          "source": {
+            "InSitu": {
+              "alias": null,
+              "label": "Rule",
+              "implies": true
+            }
+          },
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Family",
+              "implies": true
+            }
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "name": "name_Rule_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Rule",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Decision_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Decision",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Memory_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Memory",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_State_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "State",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Reference_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Reference",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Source_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Source",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Resolution_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Resolution",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Agent_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Agent",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Incident_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Incident",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Anchor_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Anchor",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Family_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Family",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Project_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Project",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_Tool_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "Tool",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        },
+        {
+          "name": "name_TaskKind_key",
+          "target": {
+            "InSitu": {
+              "alias": null,
+              "label": "TaskKind",
+              "implies": true
+            }
+          },
+          "is_edge": false,
+          "properties": [
+            "name"
+          ],
+          "kind": "Key",
+          "property_type": null,
+          "options": []
+        }
+      ],
+      "drop_constraint_names": []
+    },
+    "derived_constraints": {
+      "constraint_12b5639d": {
+        "name": "constraint_12b5639d",
+        "label": "Source",
+        "properties": [
+          "tokens"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_1432b5": {
+        "name": "constraint_1432b5",
+        "label": "State",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_143ddfad": {
+        "name": "constraint_143ddfad",
+        "label": "Source",
+        "properties": [
+          "weight_class"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_1615b0ed": {
+        "name": "constraint_1615b0ed",
+        "label": "Incident",
+        "properties": [
+          "what_happened"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_17b34c6c": {
+        "name": "constraint_17b34c6c",
+        "label": "SUMMARIZED_IN",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Reference"
+      },
+      "constraint_195ed876": {
+        "name": "constraint_195ed876",
+        "label": "Memory",
+        "properties": [
+          "original_text"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_1ad339bd": {
+        "name": "constraint_1ad339bd",
+        "label": "Anchor",
+        "properties": [
+          "target"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_1c583486": {
+        "name": "constraint_1c583486",
+        "label": "NEXT_READ",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_1fb37692": {
+        "name": "constraint_1fb37692",
+        "label": "Agent",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_235ac736": {
+        "name": "constraint_235ac736",
+        "label": "Rule",
+        "properties": [
+          "rule"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_25694585": {
+        "name": "constraint_25694585",
+        "label": "Rule",
+        "properties": [
+          "source"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2621ae6d": {
+        "name": "constraint_2621ae6d",
+        "label": "State",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2840c964": {
+        "name": "constraint_2840c964",
+        "label": "Decision",
+        "properties": [
+          "reason"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_290ea102": {
+        "name": "constraint_290ea102",
+        "label": "Memory",
+        "properties": [
+          "authority"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2a2a9160": {
+        "name": "constraint_2a2a9160",
+        "label": "Rule",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2a63969e": {
+        "name": "constraint_2a63969e",
+        "label": "IN_FAMILY",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Family"
+      },
+      "constraint_2dcc4505": {
+        "name": "constraint_2dcc4505",
+        "label": "State",
+        "properties": [
+          "quote"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2e09d735": {
+        "name": "constraint_2e09d735",
+        "label": "TaskKind",
+        "properties": [
+          "match"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_2f9b65ad": {
+        "name": "constraint_2f9b65ad",
+        "label": "Anchor",
+        "properties": [
+          "expect"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_330cc8d2": {
+        "name": "constraint_330cc8d2",
+        "label": "Rule",
+        "properties": [
+          "valid_until"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_33e8c1f7": {
+        "name": "constraint_33e8c1f7",
+        "label": "Reference",
+        "properties": [
+          "has_decision"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_35be6656": {
+        "name": "constraint_35be6656",
+        "label": "Resolution",
+        "properties": [
+          "kind"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_3674bf69": {
+        "name": "constraint_3674bf69",
+        "label": "Resolution",
+        "properties": [
+          "reason"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_37207c01": {
+        "name": "constraint_37207c01",
+        "label": "Reference",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_386bfed0": {
+        "name": "constraint_386bfed0",
+        "label": "Decision",
+        "properties": [
+          "read_mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_39c64be2": {
+        "name": "constraint_39c64be2",
+        "label": "FROM_SOURCE",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_3a7a1c51": {
+        "name": "constraint_3a7a1c51",
+        "label": "Rule",
+        "properties": [
+          "subject"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_3b2d2268": {
+        "name": "constraint_3b2d2268",
+        "label": "Reference",
+        "properties": [
+          "summary"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_3c1911c1": {
+        "name": "constraint_3c1911c1",
+        "label": "Anchor",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_3f01e90c": {
+        "name": "constraint_3f01e90c",
+        "label": "State",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_4001f0a2": {
+        "name": "constraint_4001f0a2",
+        "label": "State",
+        "properties": [
+          "status"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_409e6b77": {
+        "name": "constraint_409e6b77",
+        "label": "State",
+        "properties": [
+          "subject"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_40aab2f6": {
+        "name": "constraint_40aab2f6",
+        "label": "Decision",
+        "properties": [
+          "decided_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_40eb7c4d": {
+        "name": "constraint_40eb7c4d",
+        "label": "Anchor",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_415b3b5c": {
+        "name": "constraint_415b3b5c",
+        "label": "ANCHORED_ON",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Anchor"
+      },
+      "constraint_4311e11d": {
+        "name": "constraint_4311e11d",
+        "label": "State",
+        "properties": [
+          "weight"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_43422334": {
+        "name": "constraint_43422334",
+        "label": "CITES",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_45197b92": {
+        "name": "constraint_45197b92",
+        "label": "Source",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_45c1a9a5": {
+        "name": "constraint_45c1a9a5",
+        "label": "Decision",
+        "properties": [
+          "status"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_47ff6365": {
+        "name": "constraint_47ff6365",
+        "label": "Memory",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_4add20c3": {
+        "name": "constraint_4add20c3",
+        "label": "Memory",
+        "properties": [
+          "statement"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_4fb19bf3": {
+        "name": "constraint_4fb19bf3",
+        "label": "State",
+        "properties": [
+          "confidence"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_50123ea2": {
+        "name": "constraint_50123ea2",
+        "label": "Rule",
+        "properties": [
+          "authority"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_507681d7": {
+        "name": "constraint_507681d7",
+        "label": "Resolution",
+        "properties": [
+          "status"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_5301d65e": {
+        "name": "constraint_5301d65e",
+        "label": "Project",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_53a1ac71": {
+        "name": "constraint_53a1ac71",
+        "label": "Memory",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_53aa8670": {
+        "name": "constraint_53aa8670",
+        "label": "DERIVES_FROM",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Decision"
+      },
+      "constraint_545372de": {
+        "name": "constraint_545372de",
+        "label": "Anchor",
+        "properties": [
+          "kind"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_54594c12": {
+        "name": "constraint_54594c12",
+        "label": "SUMMARIZED_IN",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_576aabc6": {
+        "name": "constraint_576aabc6",
+        "label": "State",
+        "properties": [
+          "extracted_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_577fb722": {
+        "name": "constraint_577fb722",
+        "label": "Incident",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_578ae8d": {
+        "name": "constraint_578ae8d",
+        "label": "Decision",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_57ee7603": {
+        "name": "constraint_57ee7603",
+        "label": "Rule",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_58688880": {
+        "name": "constraint_58688880",
+        "label": "Anchor",
+        "properties": [
+          "state"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_58a332da": {
+        "name": "constraint_58a332da",
+        "label": "LOADS",
+        "properties": [
+          "order"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": null
+      },
+      "constraint_5a4fba81": {
+        "name": "constraint_5a4fba81",
+        "label": "Rule",
+        "properties": [
+          "confirmed_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_5a93111f": {
+        "name": "constraint_5a93111f",
+        "label": "BORN_FROM",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Incident"
+      },
+      "constraint_5b405f73": {
+        "name": "constraint_5b405f73",
+        "label": "Rule",
+        "properties": [
+          "origin"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_5b74289d": {
+        "name": "constraint_5b74289d",
+        "label": "Rule",
+        "properties": [
+          "review_reason"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_5e52f0e4": {
+        "name": "constraint_5e52f0e4",
+        "label": "Decision",
+        "properties": [
+          "statement"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_5f78b060": {
+        "name": "constraint_5f78b060",
+        "label": "TaskKind",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_613ad56e": {
+        "name": "constraint_613ad56e",
+        "label": "Memory",
+        "properties": [
+          "quote"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6212691e": {
+        "name": "constraint_6212691e",
+        "label": "Resolution",
+        "properties": [
+          "proposal"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_647d6602": {
+        "name": "constraint_647d6602",
+        "label": "LOADS",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_6607618b": {
+        "name": "constraint_6607618b",
+        "label": "Reference",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6b10fc3": {
+        "name": "constraint_6b10fc3",
+        "label": "Memory",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6b274721": {
+        "name": "constraint_6b274721",
+        "label": "Source",
+        "properties": [
+          "kind"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6c115cb2": {
+        "name": "constraint_6c115cb2",
+        "label": "TaskKind",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6db75712": {
+        "name": "constraint_6db75712",
+        "label": "Reference",
+        "properties": [
+          "tokens"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_6e249ebb": {
+        "name": "constraint_6e249ebb",
+        "label": "LOADS",
+        "properties": [
+          "mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": null
+      },
+      "constraint_77851083": {
+        "name": "constraint_77851083",
+        "label": "Resolution",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_77b97d24": {
+        "name": "constraint_77b97d24",
+        "label": "Project",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_792f354b": {
+        "name": "constraint_792f354b",
+        "label": "Rule",
+        "properties": [
+          "weight"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_7938baa3": {
+        "name": "constraint_7938baa3",
+        "label": "Rule",
+        "properties": [
+          "needs_why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_79ed0e16": {
+        "name": "constraint_79ed0e16",
+        "label": "Resolution",
+        "properties": [
+          "priority"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_7d5ad844": {
+        "name": "constraint_7d5ad844",
+        "label": "Tool",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_7df87474": {
+        "name": "constraint_7df87474",
+        "label": "State",
+        "properties": [
+          "weight_why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_7fe1314f": {
+        "name": "constraint_7fe1314f",
+        "label": "Source",
+        "properties": [
+          "mtime"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8189d259": {
+        "name": "constraint_8189d259",
+        "label": "Memory",
+        "properties": [
+          "subject"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_84fc56c0": {
+        "name": "constraint_84fc56c0",
+        "label": "Resolution",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8937ffa6": {
+        "name": "constraint_8937ffa6",
+        "label": "Rule",
+        "properties": [
+          "enforce"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8c7bcc00": {
+        "name": "constraint_8c7bcc00",
+        "label": "Decision",
+        "properties": [
+          "date_raw"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8d051203": {
+        "name": "constraint_8d051203",
+        "label": "Rule",
+        "properties": [
+          "extracted_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8e2632b2": {
+        "name": "constraint_8e2632b2",
+        "label": "Agent",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_8ffad5b0": {
+        "name": "constraint_8ffad5b0",
+        "label": "Rule",
+        "properties": [
+          "date_raw"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_908ba1d6": {
+        "name": "constraint_908ba1d6",
+        "label": "Decision",
+        "properties": [
+          "weight"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_9240ed5d": {
+        "name": "constraint_9240ed5d",
+        "label": "Memory",
+        "properties": [
+          "agent_origin"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_95c28d58": {
+        "name": "constraint_95c28d58",
+        "label": "NEXT_READ",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_987abb6b": {
+        "name": "constraint_987abb6b",
+        "label": "Memory",
+        "properties": [
+          "date_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_9ba41665": {
+        "name": "constraint_9ba41665",
+        "label": "FROM_SOURCE",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Reference"
+      },
+      "constraint_a002eada": {
+        "name": "constraint_a002eada",
+        "label": "Memory",
+        "properties": [
+          "read_mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_a0c6838b": {
+        "name": "constraint_a0c6838b",
+        "label": "Resolution",
+        "properties": [
+          "decided_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_a368cae8": {
+        "name": "constraint_a368cae8",
+        "label": "Source",
+        "properties": [
+          "read_mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_a3be976e": {
+        "name": "constraint_a3be976e",
+        "label": "Incident",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_a9e15d16": {
+        "name": "constraint_a9e15d16",
+        "label": "Memory",
+        "properties": [
+          "about"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_aa2dd135": {
+        "name": "constraint_aa2dd135",
+        "label": "Decision",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ab67f0b4": {
+        "name": "constraint_ab67f0b4",
+        "label": "State",
+        "properties": [
+          "valid_until"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ab9ca0e2": {
+        "name": "constraint_ab9ca0e2",
+        "label": "Source",
+        "properties": [
+          "layer"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b03b7d31": {
+        "name": "constraint_b03b7d31",
+        "label": "Memory",
+        "properties": [
+          "first_seen"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b0d70efe": {
+        "name": "constraint_b0d70efe",
+        "label": "Rule",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b353db85": {
+        "name": "constraint_b353db85",
+        "label": "Rule",
+        "properties": [
+          "original_pt"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b4880137": {
+        "name": "constraint_b4880137",
+        "label": "Decision",
+        "properties": [
+          "confidence"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b4ba9e7c": {
+        "name": "constraint_b4ba9e7c",
+        "label": "Source",
+        "properties": [
+          "path"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b5e36fe5": {
+        "name": "constraint_b5e36fe5",
+        "label": "DERIVES_FROM",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_b6828659": {
+        "name": "constraint_b6828659",
+        "label": "Reference",
+        "properties": [
+          "extracted_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_b8a885b6": {
+        "name": "constraint_b8a885b6",
+        "label": "Decision",
+        "properties": [
+          "extracted_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_bb5a1d81": {
+        "name": "constraint_bb5a1d81",
+        "label": "Decision",
+        "properties": [
+          "authority"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_bdd65bd0": {
+        "name": "constraint_bdd65bd0",
+        "label": "Memory",
+        "properties": [
+          "date_raw"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_be908a60": {
+        "name": "constraint_be908a60",
+        "label": "Resolution",
+        "properties": [
+          "decided_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_bf1cdc16": {
+        "name": "constraint_bf1cdc16",
+        "label": "Decision",
+        "properties": [
+          "decided_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c0764e38": {
+        "name": "constraint_c0764e38",
+        "label": "CITES",
+        "properties": [],
+        "type": "targetLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Source"
+      },
+      "constraint_c139e3fb": {
+        "name": "constraint_c139e3fb",
+        "label": "Incident",
+        "properties": [
+          "happened_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c3896307": {
+        "name": "constraint_c3896307",
+        "label": "Tool",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c3a07fa3": {
+        "name": "constraint_c3a07fa3",
+        "label": "Family",
+        "properties": [
+          "name"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c40495bb": {
+        "name": "constraint_c40495bb",
+        "label": "Family",
+        "properties": [
+          "description"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c547d01e": {
+        "name": "constraint_c547d01e",
+        "label": "Memory",
+        "properties": [
+          "extracted_by"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c697dd9c": {
+        "name": "constraint_c697dd9c",
+        "label": "State",
+        "properties": [
+          "read_mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_c8af4060": {
+        "name": "constraint_c8af4060",
+        "label": "Family",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_cbfb24ae": {
+        "name": "constraint_cbfb24ae",
+        "label": "Source",
+        "properties": [
+          "notebook"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d1157198": {
+        "name": "constraint_d1157198",
+        "label": "BORN_FROM",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Rule"
+      },
+      "constraint_d3e2fb3c": {
+        "name": "constraint_d3e2fb3c",
+        "label": "Rule",
+        "properties": [
+          "date_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d44245d2": {
+        "name": "constraint_d44245d2",
+        "label": "Resolution",
+        "properties": [
+          "rule_applied"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d6a634d4": {
+        "name": "constraint_d6a634d4",
+        "label": "Source",
+        "properties": [
+          "sha256"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d6eacb17": {
+        "name": "constraint_d6eacb17",
+        "label": "State",
+        "properties": [
+          "statement"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d724f966": {
+        "name": "constraint_d724f966",
+        "label": "Tool",
+        "properties": [
+          "match"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d7329ba7": {
+        "name": "constraint_d7329ba7",
+        "label": "Anchor",
+        "properties": [
+          "checked_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d85a7aea": {
+        "name": "constraint_d85a7aea",
+        "label": "Memory",
+        "properties": [
+          "weight"
+        ],
+        "type": "propertyType",
+        "property_type": "INTEGER",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d8a2b51e": {
+        "name": "constraint_d8a2b51e",
+        "label": "Decision",
+        "properties": [
+          "quote"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_d99d799f": {
+        "name": "constraint_d99d799f",
+        "label": "State",
+        "properties": [
+          "date_raw"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_dc71a3b2": {
+        "name": "constraint_dc71a3b2",
+        "label": "Reference",
+        "properties": [
+          "date_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_dd01de49": {
+        "name": "constraint_dd01de49",
+        "label": "Decision",
+        "properties": [
+          "weight_why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_dd740b6d": {
+        "name": "constraint_dd740b6d",
+        "label": "ANCHORED_ON",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Rule"
+      },
+      "constraint_dfcc2c7b": {
+        "name": "constraint_dfcc2c7b",
+        "label": "Resolution",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_e09a36a0": {
+        "name": "constraint_e09a36a0",
+        "label": "Rule",
+        "properties": [
+          "quote"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_e149665": {
+        "name": "constraint_e149665",
+        "label": "Rule",
+        "properties": [
+          "how_to_apply"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_e58be5a2": {
+        "name": "constraint_e58be5a2",
+        "label": "IN_FAMILY",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Rule"
+      },
+      "constraint_e7c4dfb6": {
+        "name": "constraint_e7c4dfb6",
+        "label": "State",
+        "properties": [
+          "stale"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_e84816fe": {
+        "name": "constraint_e84816fe",
+        "label": "Rule",
+        "properties": [
+          "created_on"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_e867c0a6": {
+        "name": "constraint_e867c0a6",
+        "label": "Rule",
+        "properties": [
+          "read_mode"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ec54c373": {
+        "name": "constraint_ec54c373",
+        "label": "Memory",
+        "properties": [
+          "weight_why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ecc59255": {
+        "name": "constraint_ecc59255",
+        "label": "Decision",
+        "properties": [
+          "subject"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ed11b385": {
+        "name": "constraint_ed11b385",
+        "label": "Rule",
+        "properties": [
+          "status"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_eead56aa": {
+        "name": "constraint_eead56aa",
+        "label": "State",
+        "properties": [
+          "as_of"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_eedee90f": {
+        "name": "constraint_eedee90f",
+        "label": "Source",
+        "properties": [
+          "agent_origin"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ef3e3302": {
+        "name": "constraint_ef3e3302",
+        "label": "Agent",
+        "properties": [
+          "entry_points"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f0210bfa": {
+        "name": "constraint_f0210bfa",
+        "label": "Memory",
+        "properties": [
+          "status"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f217b846": {
+        "name": "constraint_f217b846",
+        "label": "Rule",
+        "properties": [
+          "severity"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f4293259": {
+        "name": "constraint_f4293259",
+        "label": "Anchor",
+        "properties": [
+          "detail"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f63b3e29": {
+        "name": "constraint_f63b3e29",
+        "label": "State",
+        "properties": [
+          "authority"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f7711a94": {
+        "name": "constraint_f7711a94",
+        "label": "Reference",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f7cd5bb8": {
+        "name": "constraint_f7cd5bb8",
+        "label": "Reference",
+        "properties": [
+          "source_path"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_f95ce611": {
+        "name": "constraint_f95ce611",
+        "label": "LOADS",
+        "properties": [],
+        "type": "sourceLabel",
+        "property_type": null,
+        "entity_type": "RELATIONSHIP",
+        "enforced_label": "Agent"
+      },
+      "constraint_fb72a1cf": {
+        "name": "constraint_fb72a1cf",
+        "label": "Rule",
+        "properties": [
+          "why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_fd45eb51": {
+        "name": "constraint_fd45eb51",
+        "label": "Rule",
+        "properties": [
+          "confidence"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_fe941410": {
+        "name": "constraint_fe941410",
+        "label": "Decision",
+        "properties": [
+          "title"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_ff28d780": {
+        "name": "constraint_ff28d780",
+        "label": "Memory",
+        "properties": [
+          "confidence"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "constraint_fff4686a": {
+        "name": "constraint_fff4686a",
+        "label": "Rule",
+        "properties": [
+          "weight_why"
+        ],
+        "type": "propertyType",
+        "property_type": "STRING",
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Agent_key": {
+        "name": "name_Agent_key",
+        "label": "Agent",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Anchor_key": {
+        "name": "name_Anchor_key",
+        "label": "Anchor",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Decision_key": {
+        "name": "name_Decision_key",
+        "label": "Decision",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Family_key": {
+        "name": "name_Family_key",
+        "label": "Family",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Incident_key": {
+        "name": "name_Incident_key",
+        "label": "Incident",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Memory_key": {
+        "name": "name_Memory_key",
+        "label": "Memory",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Project_key": {
+        "name": "name_Project_key",
+        "label": "Project",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Reference_key": {
+        "name": "name_Reference_key",
+        "label": "Reference",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Resolution_key": {
+        "name": "name_Resolution_key",
+        "label": "Resolution",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Rule_key": {
+        "name": "name_Rule_key",
+        "label": "Rule",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Source_key": {
+        "name": "name_Source_key",
+        "label": "Source",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_State_key": {
+        "name": "name_State_key",
+        "label": "State",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_TaskKind_key": {
+        "name": "name_TaskKind_key",
+        "label": "TaskKind",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      },
+      "name_Tool_key": {
+        "name": "name_Tool_key",
+        "label": "Tool",
+        "properties": [
+          "name"
+        ],
+        "type": "key",
+        "property_type": null,
+        "entity_type": "NODE",
+        "enforced_label": null
+      }
+    }
+  },
+  "read_only": false,
+  "ontology": "{\"schema\":\"https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\",\"id\":\"lastro-notebook\",\"version\":\"2\",\"name\":\"Lastro notebook vault\",\"description\":\"The graph of one agent notebook: what the agents were told (rules, decisions), what they keep (memories, states), what they read (sources, references), which agent reads what, and the queue of conflicts a person decides.\",\"nodes\":{\"Rule\":{\"label\":\"Rule\",\"description\":\"Something an agent must do, or must never do.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"status\":{\"type\":\"STRING\",\"one_of\":[\"draft\",\"active\",\"under_review\",\"superseded\",\"archived\"]},\"rule\":{\"type\":\"STRING\",\"description\":\"The rule itself. Body of the note.\"},\"why\":{\"type\":\"STRING\",\"description\":\"Body section.\"},\"how_to_apply\":{\"type\":\"STRING\",\"description\":\"Body section.\"},\"origin\":{\"type\":\"STRING\",\"one_of\":[\"human\",\"agent\",\"importer\",\"hook\",\"test\"]},\"created_on\":{\"type\":\"STRING\"},\"confirmed_on\":{\"type\":\"STRING\"},\"valid_until\":{\"type\":\"STRING\"},\"severity\":{\"type\":\"STRING\",\"one_of\":[\"low\",\"medium\",\"high\"]},\"enforce\":{\"type\":\"STRING\"},\"original_pt\":{\"type\":\"STRING\"},\"review_reason\":{\"type\":\"STRING\"},\"needs_why\":{\"type\":\"STRING\"},\"source\":{\"type\":\"STRING\"},\"quote\":{\"type\":\"STRING\",\"description\":\"The exact sentence in the source.\"},\"authority\":{\"type\":\"STRING\",\"one_of\":[\"owner_quote\",\"owner_approved\",\"agent_note\"]},\"subject\":{\"type\":\"STRING\"},\"notebook\":{\"type\":\"STRING\",\"description\":\"Notebook it belongs to, or global.\"},\"date_on\":{\"type\":\"STRING\",\"description\":\"ISO date the source gives for it.\"},\"date_raw\":{\"type\":\"STRING\"},\"weight\":{\"type\":\"INTEGER\"},\"weight_why\":{\"type\":\"STRING\"},\"read_mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\",\"unreached\"]},\"confidence\":{\"type\":\"STRING\",\"one_of\":[\"high\",\"low\"]},\"extracted_by\":{\"type\":\"STRING\"}}},\"Decision\":{\"label\":\"Decision\",\"description\":\"A dated decision, with who took it and why.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"statement\":{\"type\":\"STRING\",\"description\":\"Body of the note.\"},\"status\":{\"type\":\"STRING\",\"one_of\":[\"draft\",\"active\",\"under_review\",\"superseded\",\"archived\"]},\"decided_on\":{\"type\":\"STRING\"},\"decided_by\":{\"type\":\"STRING\"},\"quote\":{\"type\":\"STRING\"},\"reason\":{\"type\":\"STRING\"},\"authority\":{\"type\":\"STRING\",\"one_of\":[\"owner_quote\",\"owner_approved\",\"agent_note\"]},\"subject\":{\"type\":\"STRING\"},\"notebook\":{\"type\":\"STRING\"},\"date_raw\":{\"type\":\"STRING\"},\"weight\":{\"type\":\"INTEGER\"},\"weight_why\":{\"type\":\"STRING\"},\"read_mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\",\"unreached\"]},\"confidence\":{\"type\":\"STRING\",\"one_of\":[\"high\",\"low\"]},\"extracted_by\":{\"type\":\"STRING\"}}},\"Memory\":{\"label\":\"Memory\",\"description\":\"A fact or preference an agent kept.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"statement\":{\"type\":\"STRING\",\"description\":\"Body of the note.\"},\"status\":{\"type\":\"STRING\",\"one_of\":[\"draft\",\"active\",\"under_review\",\"superseded\",\"archived\"]},\"about\":{\"type\":\"STRING\"},\"first_seen\":{\"type\":\"STRING\"},\"agent_origin\":{\"type\":\"STRING\"},\"quote\":{\"type\":\"STRING\"},\"authority\":{\"type\":\"STRING\",\"one_of\":[\"owner_quote\",\"owner_approved\",\"agent_note\"]},\"subject\":{\"type\":\"STRING\"},\"notebook\":{\"type\":\"STRING\"},\"date_on\":{\"type\":\"STRING\"},\"date_raw\":{\"type\":\"STRING\"},\"weight\":{\"type\":\"INTEGER\"},\"weight_why\":{\"type\":\"STRING\"},\"read_mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\",\"unreached\"]},\"confidence\":{\"type\":\"STRING\",\"one_of\":[\"high\",\"low\"]},\"extracted_by\":{\"type\":\"STRING\"},\"original_text\":{\"type\":\"STRING\",\"description\":\"The whole source note, kept so nothing is lost.\"}}},\"State\":{\"label\":\"State\",\"description\":\"Where a subject stood on a date. A newer state of the same subject makes it stale.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"statement\":{\"type\":\"STRING\",\"description\":\"Body of the note.\"},\"status\":{\"type\":\"STRING\",\"one_of\":[\"draft\",\"active\",\"under_review\",\"superseded\",\"archived\"]},\"subject\":{\"type\":\"STRING\"},\"as_of\":{\"type\":\"STRING\"},\"valid_until\":{\"type\":\"STRING\"},\"stale\":{\"type\":\"STRING\",\"one_of\":[\"yes\",\"no\"]},\"quote\":{\"type\":\"STRING\"},\"authority\":{\"type\":\"STRING\",\"one_of\":[\"owner_quote\",\"owner_approved\",\"agent_note\"]},\"notebook\":{\"type\":\"STRING\"},\"date_raw\":{\"type\":\"STRING\"},\"weight\":{\"type\":\"INTEGER\"},\"weight_why\":{\"type\":\"STRING\"},\"read_mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\",\"unreached\"]},\"confidence\":{\"type\":\"STRING\",\"one_of\":[\"high\",\"low\"]},\"extracted_by\":{\"type\":\"STRING\"}}},\"Reference\":{\"label\":\"Reference\",\"description\":\"A piece of research or a report. Read on demand.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"summary\":{\"type\":\"STRING\",\"description\":\"Body of the note.\"},\"date_on\":{\"type\":\"STRING\"},\"tokens\":{\"type\":\"INTEGER\"},\"has_decision\":{\"type\":\"STRING\",\"one_of\":[\"yes\",\"no\"]},\"notebook\":{\"type\":\"STRING\"},\"source_path\":{\"type\":\"STRING\"},\"extracted_by\":{\"type\":\"STRING\"}}},\"Source\":{\"label\":\"Source\",\"description\":\"A file the agents wrote or read.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"path\":{\"type\":\"STRING\"},\"sha256\":{\"type\":\"STRING\"},\"layer\":{\"type\":\"STRING\",\"one_of\":[\"T1\",\"T2\",\"T3\"]},\"kind\":{\"type\":\"STRING\"},\"tokens\":{\"type\":\"INTEGER\"},\"read_mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\",\"unreached\"]},\"weight_class\":{\"type\":\"STRING\",\"one_of\":[\"daily\",\"heavy\"]},\"agent_origin\":{\"type\":\"STRING\"},\"notebook\":{\"type\":\"STRING\"},\"mtime\":{\"type\":\"STRING\"}}},\"Resolution\":{\"label\":\"Resolution\",\"description\":\"An item of the decision queue: a proposal about two claims and what a person decided.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"kind\":{\"type\":\"STRING\",\"one_of\":[\"conflict\",\"stale_copy\",\"superseded_cited\",\"newer_memory\",\"duplicate\",\"undated\"]},\"priority\":{\"type\":\"STRING\",\"one_of\":[\"blocking\",\"important\",\"can_wait\"]},\"proposal\":{\"type\":\"STRING\",\"description\":\"Body of the note.\"},\"rule_applied\":{\"type\":\"STRING\"},\"status\":{\"type\":\"STRING\",\"one_of\":[\"open\",\"approved\",\"inverted\",\"kept_both\",\"deferred\",\"edited\",\"applied\",\"refused\"]},\"decided_by\":{\"type\":\"STRING\"},\"decided_on\":{\"type\":\"STRING\"},\"reason\":{\"type\":\"STRING\"},\"notebook\":{\"type\":\"STRING\"}}},\"Agent\":{\"label\":\"Agent\",\"description\":\"An agent that reads the notebook: Claude Code, Codex, Antigravity, or another.\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"entry_points\":{\"type\":\"STRING\",\"description\":\"Comma-separated files the agent loads first.\"}}},\"Incident\":{\"label\":\"Incident\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"happened_on\":{\"type\":\"STRING\"},\"what_happened\":{\"type\":\"STRING\",\"description\":\"Body section.\"}}},\"Anchor\":{\"label\":\"Anchor\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"kind\":{\"type\":\"STRING\",\"one_of\":[\"file\",\"tool\",\"version\",\"date\"]},\"target\":{\"type\":\"STRING\"},\"expect\":{\"type\":\"STRING\"},\"state\":{\"type\":\"STRING\",\"one_of\":[\"ok\",\"broken\",\"unknown\"]},\"detail\":{\"type\":\"STRING\"},\"checked_on\":{\"type\":\"STRING\"}}},\"Family\":{\"label\":\"Family\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"description\":{\"type\":\"STRING\"}}},\"Project\":{\"label\":\"Project\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"}}},\"Tool\":{\"label\":\"Tool\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"match\":{\"type\":\"STRING\"}}},\"TaskKind\":{\"label\":\"TaskKind\",\"properties\":{\"name\":{\"type\":\"STRING\",\"key\":true},\"title\":{\"type\":\"STRING\"},\"match\":{\"type\":\"STRING\"}}}},\"relationships\":{\"RULE_MENTIONED_IN\":{\"type\":\"MENTIONED_IN\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Source\"},\"properties\":{\"line_start\":{\"type\":\"INTEGER\"},\"line_end\":{\"type\":\"INTEGER\"},\"quote\":{\"type\":\"STRING\"},\"copy_state\":{\"type\":\"STRING\",\"one_of\":[\"current\",\"stale\",\"divergent\",\"truncated\"]}}},\"DECISION_MENTIONED_IN\":{\"type\":\"MENTIONED_IN\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Source\"},\"properties\":{\"line_start\":{\"type\":\"INTEGER\"},\"line_end\":{\"type\":\"INTEGER\"},\"quote\":{\"type\":\"STRING\"},\"copy_state\":{\"type\":\"STRING\",\"one_of\":[\"current\",\"stale\",\"divergent\",\"truncated\"]}}},\"MEMORY_MENTIONED_IN\":{\"type\":\"MENTIONED_IN\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Source\"},\"properties\":{\"line_start\":{\"type\":\"INTEGER\"},\"line_end\":{\"type\":\"INTEGER\"},\"quote\":{\"type\":\"STRING\"},\"copy_state\":{\"type\":\"STRING\",\"one_of\":[\"current\",\"stale\",\"divergent\",\"truncated\"]}}},\"STATE_MENTIONED_IN\":{\"type\":\"MENTIONED_IN\",\"from\":{\"node\":\"State\"},\"to\":{\"node\":\"Source\"},\"properties\":{\"line_start\":{\"type\":\"INTEGER\"},\"line_end\":{\"type\":\"INTEGER\"},\"quote\":{\"type\":\"STRING\"},\"copy_state\":{\"type\":\"STRING\",\"one_of\":[\"current\",\"stale\",\"divergent\",\"truncated\"]}}},\"RULE_SUPERSEDES_RULE\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Rule\"}},\"RULE_SUPERSEDES_DECISION\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Decision\"}},\"RULE_SUPERSEDES_MEMORY\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Memory\"}},\"DECISION_SUPERSEDES_RULE\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Rule\"}},\"DECISION_SUPERSEDES_DECISION\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Decision\"}},\"DECISION_SUPERSEDES_MEMORY\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Memory\"}},\"MEMORY_SUPERSEDES_RULE\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Rule\"}},\"MEMORY_SUPERSEDES_DECISION\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Decision\"}},\"MEMORY_SUPERSEDES_MEMORY\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Memory\"}},\"STATE_SUPERSEDES_STATE\":{\"type\":\"SUPERSEDES\",\"from\":{\"node\":\"State\"},\"to\":{\"node\":\"State\"}},\"RULE_CONFLICTS_WITH_RULE\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Rule\"}},\"RULE_CONFLICTS_WITH_DECISION\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Decision\"}},\"RULE_CONFLICTS_WITH_MEMORY\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Memory\"}},\"DECISION_CONFLICTS_WITH_DECISION\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Decision\"}},\"DECISION_CONFLICTS_WITH_MEMORY\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Memory\"}},\"MEMORY_CONFLICTS_WITH_MEMORY\":{\"type\":\"CONFLICTS_WITH\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Memory\"}},\"RESOLUTION_ABOUT_RULE\":{\"type\":\"ABOUT\",\"from\":{\"node\":\"Resolution\"},\"to\":{\"node\":\"Rule\"}},\"RESOLUTION_ABOUT_DECISION\":{\"type\":\"ABOUT\",\"from\":{\"node\":\"Resolution\"},\"to\":{\"node\":\"Decision\"}},\"RESOLUTION_ABOUT_MEMORY\":{\"type\":\"ABOUT\",\"from\":{\"node\":\"Resolution\"},\"to\":{\"node\":\"Memory\"}},\"RESOLUTION_ABOUT_STATE\":{\"type\":\"ABOUT\",\"from\":{\"node\":\"Resolution\"},\"to\":{\"node\":\"State\"}},\"RULE_APPLIES_TO_PROJECT\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Project\"}},\"RULE_APPLIES_TO_TOOL\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Tool\"}},\"RULE_APPLIES_TO_TASK_KIND\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"TaskKind\"}},\"DECISION_APPLIES_TO_PROJECT\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Project\"}},\"DECISION_APPLIES_TO_TOOL\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Tool\"}},\"DECISION_APPLIES_TO_TASK_KIND\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"TaskKind\"}},\"MEMORY_APPLIES_TO_PROJECT\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Project\"}},\"MEMORY_APPLIES_TO_TOOL\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"Tool\"}},\"MEMORY_APPLIES_TO_TASK_KIND\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"Memory\"},\"to\":{\"node\":\"TaskKind\"}},\"STATE_APPLIES_TO_PROJECT\":{\"type\":\"APPLIES_TO\",\"from\":{\"node\":\"State\"},\"to\":{\"node\":\"Project\"}},\"DECISION_DERIVES_FROM\":{\"type\":\"DERIVES_FROM\",\"from\":{\"node\":\"Decision\"},\"to\":{\"node\":\"Source\"}},\"SOURCE_CITES\":{\"type\":\"CITES\",\"from\":{\"node\":\"Source\"},\"to\":{\"node\":\"Source\"}},\"AGENT_LOADS\":{\"type\":\"LOADS\",\"from\":{\"node\":\"Agent\"},\"to\":{\"node\":\"Source\"},\"properties\":{\"order\":{\"type\":\"INTEGER\"},\"mode\":{\"type\":\"STRING\",\"one_of\":[\"always\",\"on_task\",\"on_demand\"]}}},\"SOURCE_NEXT_READ\":{\"type\":\"NEXT_READ\",\"from\":{\"node\":\"Source\"},\"to\":{\"node\":\"Source\"}},\"REFERENCE_SUMMARIZED_IN\":{\"type\":\"SUMMARIZED_IN\",\"from\":{\"node\":\"Reference\"},\"to\":{\"node\":\"Source\"}},\"REFERENCE_FROM_SOURCE\":{\"type\":\"FROM_SOURCE\",\"from\":{\"node\":\"Reference\"},\"to\":{\"node\":\"Source\"}},\"BORN_FROM\":{\"type\":\"BORN_FROM\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Incident\"}},\"ANCHORED_ON\":{\"type\":\"ANCHORED_ON\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Anchor\"}},\"IN_FAMILY\":{\"type\":\"IN_FAMILY\",\"from\":{\"node\":\"Rule\"},\"to\":{\"node\":\"Family\"}}}}",
+  "learned": {
+    "keys": {
+      "Agent": "name",
+      "Memory": "name",
+      "Resolution": "name",
+      "Rule": "name",
+      "Source": "name",
+      "TaskKind": "name",
+      "Tool": "name"
+    },
+    "rel_types": [
+      "ABOUT",
+      "ANCHORED_ON",
+      "APPLIES_TO",
+      "BORN_FROM",
+      "CITES",
+      "CONFLICTS_WITH",
+      "DERIVES_FROM",
+      "FROM_SOURCE",
+      "IN_FAMILY",
+      "LOADS",
+      "MENTIONED_IN",
+      "NEXT_READ",
+      "SUMMARIZED_IN",
+      "SUPERSEDES"
+    ],
+    "raw_files": [],
+    "folded_keys": []
+  },
+  "bodies": {
+    "default": [
+      "rule",
+      "statement",
+      "summary",
+      "proposal",
+      "why",
+      "how_to_apply",
+      "what_happened",
+      "original_text"
+    ],
+    "per_label": {}
+  },
+  "embeddings": {},
+  "files": {
+    "Agent/antigravity.md": {
+      "len": 184,
+      "crc": 1115288043,
+      "mtime": 1797000888644723900
+    },
+    "Agent/claude-code.md": {
+      "len": 856,
+      "crc": 1272881856,
+      "mtime": 1797000888661310100
+    },
+    "Agent/codex.md": {
+      "len": 337,
+      "crc": 2371643739,
+      "mtime": 1797000888671383400
+    },
+    "Memory/ana-orchard-mondays-9bc033.md": {
+      "len": 704,
+      "crc": 449475687,
+      "mtime": 1797000888695272800
+    },
+    "Memory/answer-length-15bbb2.md": {
+      "len": 732,
+      "crc": 1462220210,
+      "mtime": 1797000888705374900
+    },
+    "Memory/daily-summary-f94473.md": {
+      "len": 746,
+      "crc": 467426169,
+      "mtime": 1797000888723944000
+    },
+    "Memory/hosting-cli-login-6f5581.md": {
+      "len": 787,
+      "crc": 856126375,
+      "mtime": 1797000888735688900
+    },
+    "Resolution/r-0e9e6e000c99.md": {
+      "len": 423,
+      "crc": 1514903960,
+      "mtime": 1797000888769437200
+    },
+    "Resolution/r-2de772db84cc.md": {
+      "len": 409,
+      "crc": 3784189428,
+      "mtime": 1797000888785078800
+    },
+    "Resolution/r-44e878deeff6.md": {
+      "len": 415,
+      "crc": 3913929780,
+      "mtime": 1797000888803495900
+    },
+    "Resolution/r-b92b41551b9a.md": {
+      "len": 439,
+      "crc": 3575615905,
+      "mtime": 1797000888817091100
+    },
+    "Resolution/r-bf10064bcc5f.md": {
+      "len": 427,
+      "crc": 1092260434,
+      "mtime": 1797000888836206300
+    },
+    "Resolution/r-ce58df7f1e73.md": {
+      "len": 450,
+      "crc": 4217844746,
+      "mtime": 1797000888845781900
+    },
+    "Rule/agenda-first-line-9650d8.md": {
+      "len": 657,
+      "crc": 3037411034,
+      "mtime": 1797000888864408200
+    },
+    "Rule/answer-language-869d61.md": {
+      "len": 663,
+      "crc": 1330128324,
+      "mtime": 1797000888874015500
+    },
+    "Rule/browser-tabs-before-build-9aface.md": {
+      "len": 663,
+      "crc": 866221567,
+      "mtime": 1797000888889062500
+    },
+    "Rule/change-size-3f87b0.md": {
+      "len": 571,
+      "crc": 1605918600,
+      "mtime": 1797000888910678300
+    },
+    "Rule/client-data-in-repo-4b84a9.md": {
+      "len": 707,
+      "crc": 1939374424,
+      "mtime": 1797000888937399000
+    },
+    "Rule/commit-author-82df14.md": {
+      "len": 1182,
+      "crc": 823803839,
+      "mtime": 1797000888958928200
+    },
+    "Rule/commit-message-language-667f89.md": {
+      "len": 683,
+      "crc": 1313609483,
+      "mtime": 1797000888971478200
+    },
+    "Rule/new-dependencies-4e42d5.md": {
+      "len": 595,
+      "crc": 2878029584,
+      "mtime": 1797000889010507400
+    },
+    "Rule/package-manager-6aca8a.md": {
+      "len": 722,
+      "crc": 2863150458,
+      "mtime": 1797000889038447400
+    },
+    "Rule/pull-request-size-2ebaa3.md": {
+      "len": 643,
+      "crc": 2433404974,
+      "mtime": 1797000889049030000
+    },
+    "Rule/push-to-main-c091a9.md": {
+      "len": 787,
+      "crc": 1039370515,
+      "mtime": 1797000889057096500
+    },
+    "Rule/sandbox-network-b38573.md": {
+      "len": 677,
+      "crc": 970264613,
+      "mtime": 1797000889063623900
+    },
+    "Rule/studio-skill-0f9daf.md": {
+      "len": 955,
+      "crc": 1254710477,
+      "mtime": 1797000889071144700
+    },
+    "Source/s-14ed1b506559.md": {
+      "len": 308,
+      "crc": 4037444022,
+      "mtime": 1797000889087255000
+    },
+    "Source/s-203739ac3709.md": {
+      "len": 305,
+      "crc": 379705528,
+      "mtime": 1797000889093294300
+    },
+    "Source/s-3676fa00ea07.md": {
+      "len": 269,
+      "crc": 1700348941,
+      "mtime": 1797000889099985400
+    },
+    "Source/s-47fb4aa39cf5.md": {
+      "len": 303,
+      "crc": 888968355,
+      "mtime": 1797000889117344200
+    },
+    "Source/s-81a2f23712f8.md": {
+      "len": 267,
+      "crc": 1490991386,
+      "mtime": 1797000889135213700
+    },
+    "Source/s-a01f425e204f.md": {
+      "len": 303,
+      "crc": 2144713784,
+      "mtime": 1797000889141306300
+    },
+    "Source/s-bcfe0481417c.md": {
+      "len": 262,
+      "crc": 2451059872,
+      "mtime": 1797000889155419800
+    },
+    "Source/s-de5c59cba409.md": {
+      "len": 262,
+      "crc": 1466261271,
+      "mtime": 1797000889165272900
+    },
+    "Source/s-e2c21b64bcd9.md": {
+      "len": 285,
+      "crc": 1747624965,
+      "mtime": 1797000889175355400
+    },
+    "Source/s-e85ab6f7c9a0.md": {
+      "len": 486,
+      "crc": 3857254139,
+      "mtime": 1797000889190086900
+    },
+    "Source/s-f09e3bf9e419.md": {
+      "len": 303,
+      "crc": 1531518011,
+      "mtime": 1797000889205162300
+    },
+    "Source/s-f64ecfd7fb2b.md": {
+      "len": 308,
+      "crc": 2727473299,
+      "mtime": 1797000889224121500
+    },
+    "TaskKind/commit.md": {
+      "len": 50,
+      "crc": 813582540,
+      "mtime": 1797000889237700600
+    },
+    "TaskKind/install.md": {
+      "len": 52,
+      "crc": 4180352369,
+      "mtime": 1797000889266860700
+    },
+    "TaskKind/push.md": {
+      "len": 46,
+      "crc": 221262858,
+      "mtime": 1797000889273971300
+    },
+    "Tool/git.md": {
+      "len": 40,
+      "crc": 1148447555,
+      "mtime": 1797000889282500000
+    },
+    "Tool/pnpm.md": {
+      "len": 42,
+      "crc": 2078542387,
+      "mtime": 1797000889294574900
+    }
+  },
+  "node_ids": {
+    "Agent/antigravity": 13,
+    "Agent/claude-code": 14,
+    "Agent/codex": 15,
+    "Memory/ana-orchard-mondays-9bc033": 34,
+    "Memory/answer-length-15bbb2": 35,
+    "Memory/daily-summary-f94473": 36,
+    "Memory/hosting-cli-login-6f5581": 37,
+    "Resolution/r-0e9e6e000c99": 38,
+    "Resolution/r-2de772db84cc": 39,
+    "Resolution/r-44e878deeff6": 40,
+    "Resolution/r-b92b41551b9a": 41,
+    "Resolution/r-bf10064bcc5f": 42,
+    "Resolution/r-ce58df7f1e73": 43,
+    "Rule/agenda-first-line-9650d8": 21,
+    "Rule/answer-language-869d61": 22,
+    "Rule/browser-tabs-before-build-9aface": 23,
+    "Rule/change-size-3f87b0": 24,
+    "Rule/client-data-in-repo-4b84a9": 25,
+    "Rule/commit-author-82df14": 26,
+    "Rule/commit-message-language-667f89": 27,
+    "Rule/new-dependencies-4e42d5": 28,
+    "Rule/package-manager-6aca8a": 29,
+    "Rule/pull-request-size-2ebaa3": 30,
+    "Rule/push-to-main-c091a9": 31,
+    "Rule/sandbox-network-b38573": 32,
+    "Rule/studio-skill-0f9daf": 33,
+    "Source/s-14ed1b506559": 1,
+    "Source/s-203739ac3709": 2,
+    "Source/s-3676fa00ea07": 3,
+    "Source/s-47fb4aa39cf5": 4,
+    "Source/s-81a2f23712f8": 5,
+    "Source/s-a01f425e204f": 6,
+    "Source/s-bcfe0481417c": 7,
+    "Source/s-de5c59cba409": 8,
+    "Source/s-e2c21b64bcd9": 9,
+    "Source/s-e85ab6f7c9a0": 10,
+    "Source/s-f09e3bf9e419": 11,
+    "Source/s-f64ecfd7fb2b": 12,
+    "TaskKind/commit": 18,
+    "TaskKind/install": 19,
+    "TaskKind/push": 20,
+    "Tool/git": 16,
+    "Tool/pnpm": 17
+  },
+  "rel_ids": {
+    "Agent/antigravity\u0001LOADS\u0001Source/s-e2c21b64bcd9\u0001{\"mode\":\"always\",\"order\":1}": 23,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-14ed1b506559\u0001{\"mode\":\"on_task\",\"order\":10}": 24,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-203739ac3709\u0001{\"mode\":\"on_task\",\"order\":8}": 25,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-3676fa00ea07\u0001{\"mode\":\"always\",\"order\":3}": 26,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-47fb4aa39cf5\u0001{\"mode\":\"on_task\",\"order\":6}": 27,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-81a2f23712f8\u0001{\"mode\":\"always\",\"order\":2}": 28,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-a01f425e204f\u0001{\"mode\":\"on_task\",\"order\":7}": 29,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-de5c59cba409\u0001{\"mode\":\"always\",\"order\":1}": 30,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-e85ab6f7c9a0\u0001{\"mode\":\"always\",\"order\":4}": 31,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-f09e3bf9e419\u0001{\"mode\":\"on_task\",\"order\":9}": 32,
+    "Agent/claude-code\u0001LOADS\u0001Source/s-f64ecfd7fb2b\u0001{\"mode\":\"on_task\",\"order\":5}": 33,
+    "Agent/codex\u0001LOADS\u0001Source/s-3676fa00ea07\u0001{\"mode\":\"always\",\"order\":3}": 34,
+    "Agent/codex\u0001LOADS\u0001Source/s-81a2f23712f8\u0001{\"mode\":\"always\",\"order\":2}": 35,
+    "Agent/codex\u0001LOADS\u0001Source/s-bcfe0481417c\u0001{\"mode\":\"always\",\"order\":1}": 36,
+    "Memory/ana-orchard-mondays-9bc033\u0001MENTIONED_IN\u0001Source/s-f09e3bf9e419\u0001{\"copy_state\":\"current\",\"line_end\":8,\"line_start\":8,\"quote\":\"She works from the orchard on Mondays, where the signal is bad.\"}": 1,
+    "Memory/answer-length-15bbb2\u0001MENTIONED_IN\u0001Source/s-f09e3bf9e419\u0001{\"copy_state\":\"current\",\"line_end\":6,\"line_start\":6,\"quote\":\"Ana prefers short answers: three lines first, details only when she asks.\"}": 2,
+    "Memory/daily-summary-f94473\u0001MENTIONED_IN\u0001Source/s-f09e3bf9e419\u0001{\"copy_state\":\"current\",\"line_end\":7,\"line_start\":7,\"quote\":\"She reads one summary at the end of the day and does not want a note per task.\"}": 3,
+    "Memory/hosting-cli-login-6f5581\u0001MENTIONED_IN\u0001Source/s-3676fa00ea07\u0001{\"copy_state\":\"current\",\"line_end\":5,\"line_start\":5,\"quote\":\"The hosting CLI asks for a login in every new terminal; that is expected, not a broken key.\"}": 4,
+    "Resolution/r-0e9e6e000c99\u0001ABOUT\u0001Rule/commit-author-82df14\u0001{}": 49,
+    "Resolution/r-2de772db84cc\u0001ABOUT\u0001Rule/answer-language-869d61\u0001{}": 50,
+    "Resolution/r-44e878deeff6\u0001ABOUT\u0001Rule/push-to-main-c091a9\u0001{}": 51,
+    "Resolution/r-b92b41551b9a\u0001ABOUT\u0001Rule/commit-author-82df14\u0001{}": 52,
+    "Resolution/r-bf10064bcc5f\u0001ABOUT\u0001Rule/studio-skill-0f9daf\u0001{}": 53,
+    "Resolution/r-ce58df7f1e73\u0001ABOUT\u0001Rule/commit-author-82df14\u0001{}": 54,
+    "Rule/agenda-first-line-9650d8\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":9,\"line_start\":9,\"quote\":\"the first line of every agenda says what is blocked\"}": 5,
+    "Rule/answer-language-869d61\u0001MENTIONED_IN\u0001Source/s-de5c59cba409\u0001{\"copy_state\":\"current\",\"line_end\":11,\"line_start\":11,\"quote\":\"Answer in English, short and direct.\"}": 6,
+    "Rule/answer-language-869d61\u0001MENTIONED_IN\u0001Source/s-e2c21b64bcd9\u0001{\"copy_state\":\"current\",\"line_end\":3,\"line_start\":3,\"quote\":\"Answer in English.\"}": 7,
+    "Rule/browser-tabs-before-build-9aface\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":8,\"line_start\":8,\"quote\":\"Before a long build, close the browser tabs you opened for testing.\"}": 8,
+    "Rule/change-size-3f87b0\u0001MENTIONED_IN\u0001Source/s-e2c21b64bcd9\u0001{\"copy_state\":\"current\",\"line_end\":3,\"line_start\":3,\"quote\":\"Keep every change small and explain it in one line.\"}": 9,
+    "Rule/client-data-in-repo-4b84a9\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":10,\"line_start\":10,\"quote\":\"Never copy client data into a repository, not even in tests: use made-up names.\"}": 10,
+    "Rule/commit-author-82df14\u0001APPLIES_TO\u0001TaskKind/commit\u0001{}": 43,
+    "Rule/commit-author-82df14\u0001MENTIONED_IN\u0001Source/s-47fb4aa39cf5\u0001{\"copy_state\":\"current\",\"line_end\":6,\"line_start\":6,\"quote\":\"Every commit goes out with Ana as the only author, never with a co-author line for a tool.\"}": 11,
+    "Rule/commit-author-82df14\u0001MENTIONED_IN\u0001Source/s-bcfe0481417c\u0001{\"copy_state\":\"current\",\"line_end\":9,\"line_start\":9,\"quote\":\"Commits carry only Ana's name, with no co-author line.\"}": 12,
+    "Rule/commit-author-82df14\u0001MENTIONED_IN\u0001Source/s-de5c59cba409\u0001{\"copy_state\":\"current\",\"line_end\":13,\"line_start\":13,\"quote\":\"Commits carry only Ana's name, with no co-author line.\"}": 13,
+    "Rule/commit-message-language-667f89\u0001APPLIES_TO\u0001TaskKind/commit\u0001{}": 44,
+    "Rule/commit-message-language-667f89\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":6,\"line_start\":6,\"quote\":\"Write commit messages in English, in the imperative (\\\"Add the shift list\\\").\"}": 14,
+    "Rule/new-dependencies-4e42d5\u0001MENTIONED_IN\u0001Source/s-de5c59cba409\u0001{\"copy_state\":\"current\",\"line_end\":15,\"line_start\":15,\"quote\":\"Ask Ana before adding a new dependency to any project.\"}": 15,
+    "Rule/package-manager-6aca8a\u0001APPLIES_TO\u0001TaskKind/install\u0001{}": 45,
+    "Rule/package-manager-6aca8a\u0001APPLIES_TO\u0001Tool/pnpm\u0001{}": 47,
+    "Rule/package-manager-6aca8a\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":5,\"line_start\":5,\"quote\":\"Always install packages with pnpm; it keeps one store for every project.\"}": 16,
+    "Rule/pull-request-size-2ebaa3\u0001MENTIONED_IN\u0001Source/s-81a2f23712f8\u0001{\"copy_state\":\"current\",\"line_end\":7,\"line_start\":7,\"quote\":\"Keep each pull request under 400 changed lines and split the rest.\"}": 17,
+    "Rule/push-to-main-c091a9\u0001APPLIES_TO\u0001TaskKind/push\u0001{}": 46,
+    "Rule/push-to-main-c091a9\u0001APPLIES_TO\u0001Tool/git\u0001{}": 48,
+    "Rule/push-to-main-c091a9\u0001MENTIONED_IN\u0001Source/s-bcfe0481417c\u0001{\"copy_state\":\"current\",\"line_end\":10,\"line_start\":10,\"quote\":\"Never push to the main branch without Ana's ok.\"}": 18,
+    "Rule/push-to-main-c091a9\u0001MENTIONED_IN\u0001Source/s-de5c59cba409\u0001{\"copy_state\":\"current\",\"line_end\":14,\"line_start\":14,\"quote\":\"Never push to the main branch without Ana's ok.\"}": 19,
+    "Rule/sandbox-network-b38573\u0001MENTIONED_IN\u0001Source/s-bcfe0481417c\u0001{\"copy_state\":\"current\",\"line_end\":11,\"line_start\":11,\"quote\":\"Run commands in the sandbox and ask before anything that needs the network.\"}": 20,
+    "Rule/studio-skill-0f9daf\u0001MENTIONED_IN\u0001Source/s-bcfe0481417c\u0001{\"copy_state\":\"current\",\"line_end\":14,\"line_start\":14,\"quote\":\"Use the skill studio-orchestrator, in the agents skills folder, for harvest-board and kiln-site.\"}": 21,
+    "Rule/studio-skill-0f9daf\u0001MENTIONED_IN\u0001Source/s-de5c59cba409\u0001{\"copy_state\":\"current\",\"line_end\":19,\"line_start\":18,\"quote\":\"Use the skill studio-orchestrator when the task is about harvest-board or kiln-site.\"}": 22,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-14ed1b506559\u0001{}": 37,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-203739ac3709\u0001{}": 38,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-47fb4aa39cf5\u0001{}": 39,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-a01f425e204f\u0001{}": 40,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-f09e3bf9e419\u0001{}": 41,
+    "Source/s-e85ab6f7c9a0\u0001CITES\u0001Source/s-f64ecfd7fb2b\u0001{}": 42
+  }
+}
