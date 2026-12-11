@@ -8,7 +8,7 @@
 // Also here: the small shared pieces of the screen (quote, skeleton, empty and failure boxes).
 
 import { ApiFail } from "../api.js";
-import { CATEGORY_ICON, KIND_ICON, h, icon, mapHref, readerHref } from "../dom.js";
+import { CATEGORY_ICON, KIND_ICON, baseName, h, icon, mapHref, readerHref } from "../dom.js";
 import { t } from "../i18n.js";
 import { inline, render } from "../markdown.js";
 
@@ -167,4 +167,32 @@ export function problem(err, retry) {
   return h("div", { class: "state-box bad" }, [icon("alert", "big"), h("h2", { text: t("errorTitle") }),
     h("p", { text: err instanceof ApiFail && err.status === 0 ? t("offline") : String(err.message || err) }),
     retry ? h("button", { type: "button", class: "opt", on: { click: retry } }, [icon("undo"), h("span", { text: t("retry") })]) : null]);
+}
+
+// `lastro scan --app`: the scan reads with no model and judges nothing, so an empty list says that, not "all decided".
+export const SCAN_EMPTY = ["lastro scan does not judge: no decisions here.",
+  "The full flow (readers, pairs and a judge) builds this queue. The Map and the Reader show what the scan found."];
+
+export function scanEmpty() {
+  return h("div", { class: "state-box" }, [icon("map", "big"), h("h2", { text: SCAN_EMPTY[0] }), h("p", { text: SCAN_EMPTY[1] }),
+    h("div", { class: "state-links" }, [
+      h("a", { class: "opt", href: "#/mapa" }, [icon("map"), h("span", { text: t("map") })]),
+      h("a", { class: "opt", href: "#/leitor" }, [icon("book"), h("span", { text: t("reader") })]),
+    ])]);
+}
+
+// where `lastro apply` puts a written answer: the file and line the server read from apply's rules
+// (cards.edit_place); both sides when the card cannot tell which one changes. Each place is its own
+// element, kept whole by the toast (QA-2026-12-09-201)
+export function keptWhere(c) {
+  const at = (p) => h("span", { class: "toast-place", text: `${baseName(p.path)}${p.line ? ":" + p.line : ""}` });
+  const places = (c.edit_at || []).filter((p) => p.path);
+  if (places.length === 1) return words(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
+  if (places.length > 1) return words("textKeptEither", at(places[0]), at(places[1]));
+  return t("textKept");
+}
+
+// a sentence of i18n.js with elements where its arguments go
+function words(key, ...parts) {
+  return t(key, ...parts.map((_, k) => `\u0000${k}\u0000`)).split(/\u0000(\d+)\u0000/).map((bit, k) => (k % 2 ? parts[+bit] : bit)).filter((bit) => bit !== "");
 }

@@ -55,11 +55,20 @@ class Browser:
                                       "--remote-debugging-port=0", "about:blank"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = Path(self.profile) / "DevToolsActivePort"
-        for _ in range(150):
-            if port_file.is_file() and port_file.read_text().strip():
+        port = ""
+        # a slow runner may take more than 15 s to start Chrome, and on Windows the file can be
+        # locked while Chrome is still writing it: wait up to 60 s and read again on a lock
+        for _ in range(600):
+            try:
+                text = port_file.read_text() if port_file.is_file() else ""
+            except PermissionError:
+                text = ""
+            if text.strip():
+                port = text.split()[0]
                 break
             time.sleep(0.1)
-        port = port_file.read_text().split()[0]
+        if not port:
+            raise RuntimeError("Chrome did not write its DevTools port in 60 s")
         page = next(p for p in json.loads(urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10).read()) if p.get("type") == "page")
         self._connect(page["webSocketDebuggerUrl"])
         self.call("Emulation.setDeviceMetricsOverride", {"width": size[0], "height": size[1], "deviceScaleFactor": 1, "mobile": size[0] < 760})

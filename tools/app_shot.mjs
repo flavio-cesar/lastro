@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function browserPort() {
   return new Promise((resolve, reject) => {
     let text = "";
-    const timer = setTimeout(() => reject(new Error("Chrome did not start")), 30000);
+    const timer = setTimeout(() => reject(new Error("Chrome did not start")), 60000);
     proc.stderr.on("data", (chunk) => {
       text += chunk;
       const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(text);

@@ -64,7 +64,7 @@ function rowSpread(row) {
 async function main() {
   const port = await new Promise((resolve, reject) => {
     let text = "";
-    const timer = setTimeout(() => reject(new Error("Chrome did not start")), 30000);
+    const timer = setTimeout(() => reject(new Error("Chrome did not start")), 60000);
     proc.stderr.on("data", (c) => { text += c; const m = /ws:\/\/127\.0\.0\.1:(\d+)\//.exec(text); if (m) { clearTimeout(timer); resolve(m[1]); } });
   });
   let page = null;

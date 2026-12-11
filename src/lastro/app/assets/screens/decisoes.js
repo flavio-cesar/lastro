@@ -10,25 +10,13 @@
 // same scroll, filter, open note and card.
 
 import { api } from "../api.js";
-import { baseName, clear, h, icon, setCount } from "../dom.js";
+import { clear, h, icon, setCount } from "../dom.js";
 import { t } from "../i18n.js";
 import { flip, play, spring } from "../motion.js";
-import { buildCard, empty, problem, skeleton } from "./decisoes-card.js";
+import { buildCard, empty, keptWhere, problem, scanEmpty, skeleton } from "./decisoes-card.js";
 import { FILTERS, drawHead as paintHead, updateCounts as rollCounts } from "./decisoes-head.js";
 import { markNote, noteFilter, onNote, readNote } from "./decisoes-note.js";
 import { createNoteDrawer } from "./note-drawer.js";
-
-// `lastro scan --app`: the scan reads with no model and judges nothing, so an empty list says that, not "all decided".
-export const SCAN_EMPTY = ["lastro scan does not judge: no decisions here.",
-  "The full flow (readers, pairs and a judge) builds this queue. The Map and the Reader show what the scan found."];
-
-function scanEmpty() {
-  return h("div", { class: "state-box" }, [icon("map", "big"), h("h2", { text: SCAN_EMPTY[0] }), h("p", { text: SCAN_EMPTY[1] }),
-    h("div", { class: "state-links" }, [
-      h("a", { class: "opt", href: "#/mapa" }, [icon("map"), h("span", { text: t("map") })]),
-      h("a", { class: "opt", href: "#/leitor" }, [icon("book"), h("span", { text: t("reader") })]),
-    ])]);
-}
 
 const UNDO_MS = 6000;
 const GROUPS = ["blocking", "important", "can_wait"];
@@ -236,22 +224,6 @@ export function mount(el, params, ctx) {
       if (!state.items.length || (state.note && !visible().length)) draw();
     }, "standard");
     passFocus(heir);
-  }
-
-  // where `lastro apply` puts a written answer: the file and line the server read from apply's rules
-  // (cards.edit_place); both sides when the card cannot tell which one changes. Each place is its own
-  // element, kept whole by the toast (QA-2026-12-09-201)
-  function keptWhere(c) {
-    const at = (p) => h("span", { class: "toast-place", text: `${baseName(p.path)}${p.line ? ":" + p.line : ""}` });
-    const places = (c.edit_at || []).filter((p) => p.path);
-    if (places.length === 1) return words(places[0].below ? "textKeptBelow" : "textKeptAt", at(places[0]));
-    if (places.length > 1) return words("textKeptEither", at(places[0]), at(places[1]));
-    return t("textKept");
-  }
-
-  // a sentence of i18n.js with elements where its arguments go
-  function words(key, ...parts) {
-    return t(key, ...parts.map((_, k) => `\u0000${k}\u0000`)).split(/\u0000(\d+)\u0000/).map((bit, k) => (k % 2 ? parts[+bit] : bit)).filter((bit) => bit !== "");
   }
 
   // "Later": the card stays in view, moves to the end of its group with the "Later" mark, and still

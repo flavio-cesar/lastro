@@ -349,7 +349,8 @@ def test_app_from_the_scan_opens_on_the_map_and_never_says_all_decided():
     assert 'history.replaceState(null, "", home(state))' in main
     decisions = (assets / "screens" / "decisoes.js").read_text(encoding="utf-8")
     assert 'ctx.state.source === "scan" ? scanEmpty() : empty()' in decisions
-    assert "lastro scan does not judge: no decisions here." in decisions
+    card = (assets / "screens" / "decisoes-card.js").read_text(encoding="utf-8")
+    assert "lastro scan does not judge: no decisions here." in card
     assert 'if (ctx.state.source === "scan" && !state.items.length) clear(head);' in decisions
     server = (assets.parents[0] / "server.py").read_text(encoding="utf-8")
     assert 'server.url("#/mapa" if ctx.source == "scan" else "#/decisoes")' in server

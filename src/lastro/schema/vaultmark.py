@@ -55,7 +55,7 @@ def init_vault(path: str | Path, notebook: str) -> Path:
     _write_ontology(root)
     (root / MARKER).write_text(
         json.dumps({"lastro_vault": MARKER_VERSION, "notebook": notebook}, indent=2) + "\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",  # the same bytes on every system: the demo store is compared byte for byte
     )
     return root
 

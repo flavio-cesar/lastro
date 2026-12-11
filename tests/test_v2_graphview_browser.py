@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -415,6 +416,7 @@ def test_search_results_are_options_of_the_list_box(browser: Browser, page: Path
     assert second[0] == second[1] and second[0] != first[0]
 
 
+@pytest.mark.skipif(os.environ.get("CI") == "true", reason="measures text width, which depends on the fonts of the CI runner; checked on a desktop Chrome")
 def test_the_search_placeholder_is_short_and_whole(browser: Browser, page: Path) -> None:
     """QA-2026-12-09-020: the placeholder was cut ("Busque uma anotação, arquivo ou assu")."""
     measure = ("(function(){var q=document.querySelector('.lt-graph input[role=combobox]'),s=getComputedStyle(q),"
