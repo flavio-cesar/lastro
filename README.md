@@ -101,9 +101,9 @@ No API key, no account, no model and no network after the install. Everything be
 
 3. **Open the app (2 minutes).** `.venv/bin/python -m lastro app --demo` opens your browser on a local server. Look at **Decisions** (14 cards for the queue's 24 items, the replaced deploy rule first: answer it, then undo), **Reader** (a card's file, with the line it points at lit up) and **Map** (ask "Where notes disagree", click a note to read it beside the map).
 
-   | Decisions | Map | Graph page |
+   | Decisions | Map | Reader, beside the card |
    |---|---|---|
-   | ![The Decisions screen: the replaced deploy rule as the first blocking card, with your new rule (A) and the old line still in the guide (B), each with its file and line, and the answers](docs/images/app-decisions.png) | ![The Map screen asked "Where notes disagree": the notebook as a lit orb in the centre, one coloured community per subject around it, and red and amber lines between the notes that contradict each other](docs/images/app-map.png) | ![The graph page of the studio notebook: the questions you can ask the map on the left, the notebook orb in the centre, communities for the constitution, the guide, the agenda and the global rules, blocking notes ringed in red](docs/images/graph-page.png) |
+   | ![The Decisions screen: the replaced deploy rule as the first blocking card, with your new rule (A) and the old line still in the guide (B), each with its file and line, and the answers](docs/images/app-decisions.png) | ![The Map screen asked "Where notes disagree": the notebook as a lit orb in the centre, one coloured community per subject around it, and red and amber lines between the notes that contradict each other](docs/images/app-map.png) | ![The note drawer beside the Decisions card: the guide working-with-agents.md open at line 10, the old deploy line lit, while the card beside it still waits for an answer](docs/images/app-reader.png) |
 
 4. **Ask the committed store (30 seconds).** The vaults the demo builds are in [examples/notebook-demo/store/](examples/notebook-demo/store/). Which rules in force does one agent read and another never see (claim, file, agent: three hops)?
 
